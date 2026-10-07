@@ -31,7 +31,14 @@ Secrets are kept in a `.env` file in the project root. It is gitignored and must
 | `DATABASE_URL` | Supabase transaction pooler connection string (port 6543) |
 | `MIGRATION_DATABASE_URL` | Supabase session pooler connection string (port 5432). Only needed by whoever applies migrations |
 
-Ask Aarush for the real values. Do not post them in the group chat, GitLab issues or anywhere public.
+**Getting the values:** ask Aarush to invite you to the team's Supabase organisation (3900-Proj). Once you have accepted, open the `ranger-field-data` project, click **Connect**, and copy the connection string you need:
+
+- `DATABASE_URL`: Method **Transaction pooler** (port 6543)
+- `MIGRATION_DATABASE_URL`: Method **Session pooler** (port 5432). Only needed if you are applying migrations.
+
+Replace `[YOUR-PASSWORD]` (including the square brackets) with the database password, which Aarush will share with you privately. Never commit `.env` or paste these values into the README, GitLab, or the group chat.
+
+There is only one database and the whole team shares it, so only use sample data, and do not run `npm run db:migrate` yourself. Aarush applies migrations after schema changes are merged.
 
 `npm run dev:api` loads `.env` automatically. Everything except database routes works without it, and tests and CI never need it.
 
@@ -134,7 +141,7 @@ Planned additions: an edit history table and review flags for conflicts and dupl
 1. Edit `server/db/schema.ts`.
 2. Run `npm run db:generate`. This writes a new SQL file to `server/db/migrations/`. Use `npx drizzle-kit generate --name short_description` to give it a readable name.
 3. Read the generated SQL and commit it with the schema change.
-4. Apply it with `npm run db:migrate`. This needs `MIGRATION_DATABASE_URL` in `.env`. Since there is only one database, only one person should apply migrations, after the change has been merged.
+4. Apply it with `npm run db:migrate`. This needs `MIGRATION_DATABASE_URL` in `.env`. Since there is only one database, only Aarush applies migrations, after the change has been merged.
 
 Never edit a migration that has already been applied. Make a new one instead.
 
