@@ -126,6 +126,8 @@ npx vercel deploy --prod     # production deployment
 
 `vercel link` creates a `.vercel/` folder and may create `.env.local`. Both are gitignored and should not be committed.
 
+`.vercelignore` stops `.env` files being uploaded when deploying from a laptop. The Vercel CLI does not read `.gitignore` and by default only skips `.env.local`.
+
 Environment variables for deployments are set in Vercel (Project Settings > Environment Variables, or `npx vercel env add`), not in a file. `DATABASE_URL` is set for Production.
 
 To check a deployment: the page should load, `<url>/api/health` should return `{"status":"ok"}`, `<url>/api/health/db` should return `{"database":"ok"}`, and the `x-vercel-id` response header on `/api/health` should contain `syd1`.

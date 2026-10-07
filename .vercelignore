@@ -1,0 +1,4 @@
+# Never upload local secrets to Vercel. By default Vercel only skips .env.local.
+.env
+.env.*
+!.env.example
