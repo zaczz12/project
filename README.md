@@ -10,10 +10,11 @@ An offline-first web app for the Ngarrangarra-li Walaaybaa Ranger team (Dharriwa
 
 - Node.js 24 (24.15 or newer). Check with `node -v`. Node 22.22.2 or newer also works, but older versions will fail when running tests.
 - Git, and access to this repository on the UNSW GitLab.
+- Access to the team's Supabase project, for testing anything that uses the database (see below).
 
-That is all. Every package the project uses is listed in `package.json` and is installed by `npm install`, so you do not need to install anything globally. You also do not need a Vercel or Supabase account to develop locally. Deployments are handled separately (see Deployment below).
+Every package the project uses is listed in `package.json` and is installed by `npm install`, so you do not need to install anything globally. You do not need a Vercel account, since deployments are handled separately (see Deployment below).
 
-There are no environment variables to set up yet.
+You do need access to the team's Supabase project to test anything that reads or writes data, such as logging in or saving observations against the real database. See Environment variables below for how to get access. The frontend on its own, `/api/health`, and the automated tests (`npm test`) all work without it.
 
 ### Setup
 
@@ -21,7 +22,28 @@ There are no environment variables to set up yet.
 git clone https://gitlab.cse.unsw.edu.au/coursework/comp3900/26t3/capstone-projects/3900-w18d-apple/project.git
 cd project
 npm install
+cp .env.example .env
 ```
+
+### Environment variables
+
+Secrets are kept in a `.env` file in the project root. It is gitignored and must never be committed. `.env.example` lists every variable the project needs, with placeholder values.
+
+| Variable | What it is |
+| --- | --- |
+| `DATABASE_URL` | Supabase transaction pooler connection string (port 6543) |
+| `MIGRATION_DATABASE_URL` | Supabase session pooler connection string (port 5432). Only needed by whoever applies migrations |
+
+**Getting the values:** ask Aarush to invite you to the team's Supabase organisation (3900-Proj). Once you have accepted, open the `ranger-field-data` project, click **Connect**, and copy the connection string you need:
+
+- `DATABASE_URL`: Method **Transaction pooler** (port 6543)
+- `MIGRATION_DATABASE_URL`: Method **Session pooler** (port 5432). Only needed if you are applying migrations.
+
+Replace `[YOUR-PASSWORD]` (including the square brackets) with the database password, which Aarush will share with you privately. Never commit `.env` or paste these values into the README, GitLab, or the group chat.
+
+There is only one database and the whole team shares it, so only use sample data, and do not run `npm run db:migrate` yourself. Aarush applies migrations after schema changes are merged.
+
+`npm run dev:api` loads `.env` automatically. Without it the API still starts, but any route that uses the database returns an error. Tests and CI never need it.
 
 ### Running locally
 
@@ -39,9 +61,14 @@ npm run build     # type checks the frontend and backend, then builds the app in
 npm run lint      # ESLint
 npm test          # runs all tests once (this is what CI runs)
 npm run test:watch  # reruns tests when files change
+npm run db:generate # creates a migration from changes to server/db/schema.ts
+npm run db:migrate  # applies migrations to the database (see Database below)
 ```
 
-Quick check that the API is up: http://localhost:3000/api/health should return `{"status":"ok"}`.
+Quick checks:
+
+- http://localhost:3000/api/health should return `{"status":"ok"}` (API is running)
+- http://localhost:3000/api/health/db should return `{"database":"ok"}` (API can reach the database, needs `.env`)
 
 ## Project structure
 
@@ -50,6 +77,10 @@ src/          React frontend
 server/       Backend code (Hono app, and later controllers, services and repositories)
   app.ts      The Hono app and its routes, all under /api
   dev.ts      Starts the API locally on port 3000 (development only)
+  db/
+    client.ts   Database connection (Drizzle + postgres.js)
+    schema.ts   All tables, defined in TypeScript
+    migrations/ SQL generated from schema.ts, applied in order
 api/
   index.ts    Vercel entry point, just exports the app from server/app.ts
 public/       Static files served as is
@@ -60,6 +91,62 @@ Backend files import each other with a `.js` extension (for example `import app 
 ## Testing
 
 Tests use Vitest and sit next to the code they test, named `*.test.ts` or `*.test.tsx`. Backend tests call the Hono app directly with `app.request()`, so no server needs to be running. Frontend tests use React Testing Library and need `// @vitest-environment jsdom` as the first line of the file so they run in a simulated browser.
+
+## Database
+
+The database is Supabase Postgres, hosted in Sydney (`ap-southeast-2`). There is one Supabase project, `ranger-field-data`.
+
+The API connects through `server/db/client.ts`, which uses Drizzle on top of the postgres.js driver. The connection is only opened the first time a database route is used, so tests and CI can import the app without a database.
+
+Supabase offers several ways to connect. We use:
+
+- **Transaction pooler (port 6543)** for the API, in `DATABASE_URL`. Vercel starts many short lived copies of the API, and if each one opened its own connection we would quickly hit Supabase's connection limit. The pooler shares a small number of connections between them. It does not support prepared statements, which is why the client sets `prepare: false`.
+- **Session pooler (port 5432)** for running migrations, in `MIGRATION_DATABASE_URL`. Migrations need a normal long lived connection.
+
+We do not use the direct connection (`db.<ref>.supabase.co`) because on the free plan it only works over IPv6.
+
+Supabase project settings:
+
+- **Data API is turned off.** Supabase can publish an automatic REST API for every table, reachable with a public key. We do not use it, since all data goes through our own API, and leaving it on would risk exposing tables.
+- **Automatic RLS is turned on.** Row Level Security is enabled on every new table, as a second safety net in case the Data API is ever turned on. It does not affect our API, which connects as the table owner.
+
+### Schema
+
+The schema is defined in `server/db/schema.ts`. Column names are camelCase in TypeScript and snake_case in Postgres (`createdAt` becomes `created_at`).
+
+| Table | Purpose |
+| --- | --- |
+| `users` | Staff accounts with a role (ranger, supervisor or administrator), password hash, lockout fields and an active flag |
+| `sites` | Named monitoring sites, e.g. the bird survey locations |
+| `species` | Species list (bird, turtle or other) with common, scientific and Gamilaraay/Yuwaalaraay names |
+| `categories` | Activity types such as Bird Survey, including ones created by Rangers |
+| `category_versions` | The field definitions for each category, as JSON. A new version is added on every change |
+| `observations` | Field observations: date and time, location, notes, and category specific values in `data` |
+| `observation_staff` | Staff present for each observation |
+| `photos` | Photo records. The images themselves will be stored in Supabase Storage |
+
+How it is designed:
+
+- **Common fields are columns, activity specific fields are JSON.** Every observation has the same columns for date, location, staff and notes, which makes searching and exporting straightforward. Fields that only some activities have (bird counts, turtle measurements, nest status) go in `observations.data`, shaped by the category's field definitions. New activity types can be added by Rangers without changing the database.
+- **Categories are versioned.** Editing a category adds a new row to `category_versions` instead of changing the old one. Each observation points at the exact version it was recorded with, so old records keep their original fields.
+- **IDs for records created in the field are generated on the device.** Observations, categories, category versions and photos can all be created offline, so their UUIDs are made on the iPad and kept when uploaded. Uploading the same record twice updates it rather than creating a duplicate. Users, sites and species are created online by administrators, so their IDs come from the database.
+- **Sync status is not stored on the server.** Pending, Synced and Failed only exist on the device. Anything in the database has been synced.
+- **Records are soft deleted.** Observations and photos get a `deleted_at` time instead of being removed, so deletions reach other devices and nothing is lost by mistake. Users, sites and species are deactivated or archived instead of deleted, because old observations still refer to them.
+- **Conflict detection fields.** `version` goes up on every edit, `created_at` and `updated_at` are the device's times, and `server_updated_at` is set by the server on every write so devices can ask for changes since their last sync.
+- **Database checks.** A complete (non draft) observation must have a date and time and either a site or a typed location name. Coordinates must be valid. Usernames, emails, site names and category names are unique ignoring case.
+
+`updated_at` and `server_updated_at` are updated by Drizzle when rows are changed through the app. Changes made directly in SQL do not update them.
+
+Planned additions: an edit history table and review flags for conflicts and duplicates (W18DAPPLE-24), and possibly a sessions table depending on how login is built (W18DAPPLE-1).
+
+### Changing the schema
+
+1. Edit `server/db/schema.ts`.
+2. Run `npm run db:generate`. This writes a new SQL file to `server/db/migrations/`. Use `npx drizzle-kit generate --name short_description` to give it a readable name.
+3. Read the generated SQL and commit it with the schema change.
+4. Apply it with `npm run db:migrate`. This needs `MIGRATION_DATABASE_URL` in `.env`. Since there is only one database, only Aarush applies migrations, after the change has been merged.
+
+Never edit a migration that has already been applied. Make a new one instead.
 
 ## Deployment
 
@@ -77,22 +164,45 @@ Static files (HTML, JavaScript, CSS) are served from Vercel's global network. Th
 
 ### Why we do not use Vercel's Git integration
 
-Our repository is on UNSW's self-hosted GitLab, and Vercel can only connect automatically to gitlab.com. Instead, deployments are run from GitLab CI using the Vercel CLI, after lint, type checks and tests have passed. Until the pipeline is set up, deployments are done manually.
+Our repository is on UNSW's self-hosted GitLab, and Vercel can only connect automatically to gitlab.com. The plan is to deploy from GitLab CI using the Vercel CLI, only after lint, type checks and tests have passed. That needs Maintainer access to add the Vercel token as a CI/CD variable, so for now deployments are done manually (see below).
 
 ### Deploying manually
 
-Only needed by whoever manages the Vercel project. Uses the Vercel CLI through `npx`, so nothing needs to be installed globally.
+Pushing or merging to `main` does not deploy anything yet. CI only runs the checks. Until the deploy stage is added to the pipeline, production is updated by running the Vercel CLI by hand. Only Aarush can do this, since the Vercel project belongs to his Vercel team.
+
+The Vercel CLI is run through `npx`, so nothing needs to be installed globally. First time on a machine:
 
 ```bash
 npx vercel login
-npx vercel link              # once per machine, links this folder to the ranger-field-data project
-npx vercel deploy            # preview deployment
-npx vercel deploy --prod     # production deployment
+npx vercel link              # links this folder to the ranger-field-data project
 ```
+
+To deploy to production:
+
+```bash
+git checkout main
+git pull
+git status                   # must say "nothing to commit, working tree clean"
+npm run lint && npm test && npm run build
+npx vercel deploy --prod
+```
+
+Always deploy from a clean, up to date `main`. `vercel deploy` uploads whatever is in your folder at that moment, including uncommitted changes and whichever branch is checked out, not what is in GitLab. Running lint, tests and build first matters because a manual deploy skips the CI checks. Alternatively, check that the GitLab pipeline for that `main` commit has passed.
+
+Use `npx vercel deploy` without `--prod` for a preview deployment. It gets its own URL and does not change the live site.
+
+After deploying, check that:
+
+- https://ranger-field-data.vercel.app loads
+- `/api/health` returns `{"status":"ok"}`
+- `/api/health/db` returns `{"database":"ok"}`
+- the `x-vercel-id` response header on `/api/health` contains `syd1` (check with `curl -sI https://ranger-field-data.vercel.app/api/health`)
 
 `vercel link` creates a `.vercel/` folder and may create `.env.local`. Both are gitignored and should not be committed.
 
-To check a deployment: the page should load, `<url>/api/health` should return `{"status":"ok"}`, and the `x-vercel-id` response header on `/api/health` should contain `syd1`.
+`.vercelignore` stops `.env` files being uploaded when deploying from a laptop. The Vercel CLI does not read `.gitignore` and by default only skips `.env.local`.
+
+Environment variables for deployments are set in Vercel (Project Settings > Environment Variables, or `npx vercel env add`), not in a file. `DATABASE_URL` is set for Production.
 
 ## Tech stack
 
@@ -102,13 +212,13 @@ To check a deployment: the page should load, `<url>/api/health` should return `{
 | Frontend | React, built with Vite | In use |
 | Backend API | Hono, deployed as Vercel Functions | In use |
 | Hosting | Vercel, functions in the Sydney region (`syd1`) | In use |
-| Database | Supabase Postgres, Sydney region | Planned |
-| Database access and migrations | Drizzle | Planned |
+| Database | Supabase Postgres, Sydney region | In use |
+| Database access and migrations | Drizzle | In use |
 | Photo storage | Supabase Storage, Sydney region | Planned |
 | Offline storage on the device | IndexedDB through Dexie | Planned |
 | Offline app loading | Service worker through `vite-plugin-pwa` | Planned |
 | Tests | Vitest | In use |
-| CI/CD | GitLab CI, deploying to Vercel only after checks pass | Planned |
+| CI/CD | GitLab CI, deploying to Vercel only after checks pass | Checks in use, deploy planned |
 
 ## Decisions so far
 
