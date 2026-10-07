@@ -45,6 +45,37 @@ Backend files import each other with a `.js` extension (for example `import app 
 
 Tests use Vitest and sit next to the code they test, named `*.test.ts` or `*.test.tsx`. Backend tests call the Hono app directly with `app.request()`, so no server needs to be running. Frontend tests use React Testing Library and need `// @vitest-environment jsdom` as the first line of the file so they run in a simulated browser.
 
+## Deployment
+
+The app is hosted on Vercel as a single project (`ranger-field-data`). Vercel builds the app with `npm run build`, serves the frontend from `dist/` as static files, and runs `api/index.ts` as a serverless function. HTTPS is provided by Vercel automatically.
+
+Settings live in `vercel.json`:
+
+- `buildCommand` is `npm run build` so that type errors fail the deployment (Vercel would otherwise run `vite build` and skip the type check).
+- `regions` is set to `syd1` so the API runs in Sydney. Vercel defaults to Washington DC, which would send Ranger data through the US and add a lot of latency on the way to the database in Sydney. The free plan allows one region, which is all we need.
+- `rewrites` sends every `/api/...` request to the single function at `api/index.ts`, and Hono does the routing from there.
+
+Static files (HTML, JavaScript, CSS) are served from Vercel's global network. They do not contain any Ranger data.
+
+### Why we do not use Vercel's Git integration
+
+Our repository is on UNSW's self-hosted GitLab, and Vercel can only connect automatically to gitlab.com. Instead, deployments are run from GitLab CI using the Vercel CLI, after lint, type checks and tests have passed. Until the pipeline is set up, deployments are done manually.
+
+### Deploying manually
+
+Only needed by whoever manages the Vercel project. Uses the Vercel CLI through `npx`, so nothing needs to be installed globally.
+
+```bash
+npx vercel login
+npx vercel link              # once per machine, links this folder to the ranger-field-data project
+npx vercel deploy            # preview deployment
+npx vercel deploy --prod     # production deployment
+```
+
+`vercel link` creates a `.vercel/` folder and may create `.env.local`. Both are gitignored and should not be committed.
+
+To check a deployment: the page should load, `<url>/api/health` should return `{"status":"ok"}`, and the `x-vercel-id` response header on `/api/health` should contain `syd1`.
+
 ## Tech stack
 
 | Part | Choice | Status |
@@ -52,7 +83,7 @@ Tests use Vitest and sit next to the code they test, named `*.test.ts` or `*.tes
 | Language | TypeScript (frontend and backend) | In use |
 | Frontend | React, built with Vite | In use |
 | Backend API | Hono, deployed as Vercel Functions | In use |
-| Hosting | Vercel, functions in the Sydney region (`syd1`) | Planned |
+| Hosting | Vercel, functions in the Sydney region (`syd1`) | In use |
 | Database | Supabase Postgres, Sydney region | Planned |
 | Database access and migrations | Drizzle | Planned |
 | Photo storage | Supabase Storage, Sydney region | Planned |
