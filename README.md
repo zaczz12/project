@@ -29,6 +29,7 @@ Secrets are kept in a `.env` file in the project root. It is gitignored and must
 | Variable | What it is |
 | --- | --- |
 | `DATABASE_URL` | Supabase transaction pooler connection string (port 6543) |
+| `MIGRATION_DATABASE_URL` | Supabase session pooler connection string (port 5432). Only needed by whoever applies migrations |
 
 Ask Aarush for the real values. Do not post them in the group chat, GitLab issues or anywhere public.
 
@@ -50,6 +51,8 @@ npm run build     # type checks the frontend and backend, then builds the app in
 npm run lint      # ESLint
 npm test          # runs all tests once (this is what CI runs)
 npm run test:watch  # reruns tests when files change
+npm run db:generate # creates a migration from changes to server/db/schema.ts
+npm run db:migrate  # applies migrations to the database (see Database below)
 ```
 
 Quick checks:
@@ -65,7 +68,9 @@ server/       Backend code (Hono app, and later controllers, services and reposi
   app.ts      The Hono app and its routes, all under /api
   dev.ts      Starts the API locally on port 3000 (development only)
   db/
-    client.ts Database connection (Drizzle + postgres.js)
+    client.ts   Database connection (Drizzle + postgres.js)
+    schema.ts   All tables, defined in TypeScript
+    migrations/ SQL generated from schema.ts, applied in order
 api/
   index.ts    Vercel entry point, just exports the app from server/app.ts
 public/       Static files served as is
@@ -86,7 +91,7 @@ The API connects through `server/db/client.ts`, which uses Drizzle on top of the
 Supabase offers several ways to connect. We use:
 
 - **Transaction pooler (port 6543)** for the API, in `DATABASE_URL`. Vercel starts many short lived copies of the API, and if each one opened its own connection we would quickly hit Supabase's connection limit. The pooler shares a small number of connections between them. It does not support prepared statements, which is why the client sets `prepare: false`.
-- **Session pooler (port 5432)** for running migrations, which need a normal long lived connection. This will be added with the schema.
+- **Session pooler (port 5432)** for running migrations, in `MIGRATION_DATABASE_URL`. Migrations need a normal long lived connection.
 
 We do not use the direct connection (`db.<ref>.supabase.co`) because on the free plan it only works over IPv6.
 
@@ -94,6 +99,44 @@ Supabase project settings:
 
 - **Data API is turned off.** Supabase can publish an automatic REST API for every table, reachable with a public key. We do not use it, since all data goes through our own API, and leaving it on would risk exposing tables.
 - **Automatic RLS is turned on.** Row Level Security is enabled on every new table, as a second safety net in case the Data API is ever turned on. It does not affect our API, which connects as the table owner.
+
+### Schema
+
+The schema is defined in `server/db/schema.ts`. Column names are camelCase in TypeScript and snake_case in Postgres (`createdAt` becomes `created_at`).
+
+| Table | Purpose |
+| --- | --- |
+| `users` | Staff accounts with a role (ranger, supervisor or administrator), password hash, lockout fields and an active flag |
+| `sites` | Named monitoring sites, e.g. the bird survey locations |
+| `species` | Species list (bird, turtle or other) with common, scientific and Gamilaraay/Yuwaalaraay names |
+| `categories` | Activity types such as Bird Survey, including ones created by Rangers |
+| `category_versions` | The field definitions for each category, as JSON. A new version is added on every change |
+| `observations` | Field observations: date and time, location, notes, and category specific values in `data` |
+| `observation_staff` | Staff present for each observation |
+| `photos` | Photo records. The images themselves will be stored in Supabase Storage |
+
+How it is designed:
+
+- **Common fields are columns, activity specific fields are JSON.** Every observation has the same columns for date, location, staff and notes, which makes searching and exporting straightforward. Fields that only some activities have (bird counts, turtle measurements, nest status) go in `observations.data`, shaped by the category's field definitions. New activity types can be added by Rangers without changing the database.
+- **Categories are versioned.** Editing a category adds a new row to `category_versions` instead of changing the old one. Each observation points at the exact version it was recorded with, so old records keep their original fields.
+- **IDs for records created in the field are generated on the device.** Observations, categories, category versions and photos can all be created offline, so their UUIDs are made on the iPad and kept when uploaded. Uploading the same record twice updates it rather than creating a duplicate. Users, sites and species are created online by administrators, so their IDs come from the database.
+- **Sync status is not stored on the server.** Pending, Synced and Failed only exist on the device. Anything in the database has been synced.
+- **Records are soft deleted.** Observations and photos get a `deleted_at` time instead of being removed, so deletions reach other devices and nothing is lost by mistake. Users, sites and species are deactivated or archived instead of deleted, because old observations still refer to them.
+- **Conflict detection fields.** `version` goes up on every edit, `created_at` and `updated_at` are the device's times, and `server_updated_at` is set by the server on every write so devices can ask for changes since their last sync.
+- **Database checks.** A complete (non draft) observation must have a date and time and either a site or a typed location name. Coordinates must be valid. Usernames, emails, site names and category names are unique ignoring case.
+
+`updated_at` and `server_updated_at` are updated by Drizzle when rows are changed through the app. Changes made directly in SQL do not update them.
+
+Planned additions: an edit history table and review flags for conflicts and duplicates (W18DAPPLE-24), and possibly a sessions table depending on how login is built (W18DAPPLE-1).
+
+### Changing the schema
+
+1. Edit `server/db/schema.ts`.
+2. Run `npm run db:generate`. This writes a new SQL file to `server/db/migrations/`. Use `npx drizzle-kit generate --name short_description` to give it a readable name.
+3. Read the generated SQL and commit it with the schema change.
+4. Apply it with `npm run db:migrate`. This needs `MIGRATION_DATABASE_URL` in `.env`. Since there is only one database, only one person should apply migrations, after the change has been merged.
+
+Never edit a migration that has already been applied. Make a new one instead.
 
 ## Deployment
 
@@ -141,7 +184,7 @@ To check a deployment: the page should load, `<url>/api/health` should return `{
 | Backend API | Hono, deployed as Vercel Functions | In use |
 | Hosting | Vercel, functions in the Sydney region (`syd1`) | In use |
 | Database | Supabase Postgres, Sydney region | In use |
-| Database access and migrations | Drizzle | In use (migrations planned) |
+| Database access and migrations | Drizzle | In use |
 | Photo storage | Supabase Storage, Sydney region | Planned |
 | Offline storage on the device | IndexedDB through Dexie | Planned |
 | Offline app loading | Service worker through `vite-plugin-pwa` | Planned |
