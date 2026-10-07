@@ -1,75 +1,117 @@
-# React + TypeScript + Vite
+# Ngarrangarra-li Walaaybaa Rangers: Field Data Collection
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+COMP3900 capstone project (3900-W18D-APPLE).
 
-Currently, two official plugins are available:
+An offline-first web app for the Ngarrangarra-li Walaaybaa Ranger team (Dharriwaa Elders Group, Walgett) to record field observations on iPads instead of on paper. Observations are saved on the device first and synced to a central database once the device has a connection again.
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## Running locally
 
-## React Compiler
+Requires Node.js 20.19 or newer (we have been using Node 24).
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
-
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
-
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-
+```bash
+npm install
+npm run dev:api   # API on http://localhost:3000/api
+npm run dev       # app on http://localhost:5173
 ```
 
-You can also install [eslint-plugin-react-x](https://npmx.dev/package/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://npmx.dev/package/eslint-plugin-react-dom) for React-specific lint rules:
+Run the API and the app in two separate terminals. While developing, Vite forwards any request starting with `/api` to the local API, so the frontend can always call `/api/...` the same way it will in production.
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
+Other scripts:
 
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+```bash
+npm run build     # type checks the frontend and backend, then builds the app into dist/
+npm run lint      # ESLint
+```
+
+Quick check that the API is up: http://localhost:3000/api/health should return `{"status":"ok"}`.
+
+## Project structure
 
 ```
+src/          React frontend
+server/       Backend code (Hono app, and later controllers, services and repositories)
+  app.ts      The Hono app and its routes, all under /api
+  dev.ts      Starts the API locally on port 3000 (development only)
+api/
+  index.ts    Vercel entry point, just exports the app from server/app.ts
+public/       Static files served as is
+```
+
+Backend files import each other with a `.js` extension (for example `import app from './app.js'`) even though the files are `.ts`. This is how Node handles ES modules and it is needed for the code to run on Vercel.
+
+## Tech stack
+
+| Part | Choice | Status |
+| --- | --- | --- |
+| Language | TypeScript (frontend and backend) | In use |
+| Frontend | React, built with Vite | In use |
+| Backend API | Hono, deployed as Vercel Functions | In use |
+| Hosting | Vercel, functions in the Sydney region (`syd1`) | Planned |
+| Database | Supabase Postgres, Sydney region | Planned |
+| Database access and migrations | Drizzle | Planned |
+| Photo storage | Supabase Storage, Sydney region | Planned |
+| Offline storage on the device | IndexedDB through Dexie | Planned |
+| Offline app loading | Service worker through `vite-plugin-pwa` | Planned |
+| Tests | Vitest | Planned |
+| CI/CD | GitLab CI, deploying to Vercel only after checks pass | Planned |
+
+## Decisions so far
+
+### A web app rather than a native app
+
+Agreed with the client. A native app would mean App Store and Play Store review and packaging, which would take time away from building the actual features in a single term. The app is still designed mainly for iPads and for working without signal.
+
+### React with Vite instead of Next.js
+
+Working offline is the most important requirement. Rangers often have no signal when they are recording observations.
+
+Next.js is built around rendering pages on the server, which does not help when there is no connection. To make it work offline we would have had to turn most of that off and set up extra tooling to cache its output. A Vite React app already runs entirely in the browser, so once its files are cached by a service worker it loads and works with no connection at all.
+
+We also looked at the T3 stack (Next.js, tRPC, Prisma, NextAuth). Apart from the Next.js point above, tRPC does not fit our design, which uses a REST/JSON API, and NextAuth is not a good fit for username and password logins with account lockout and sessions that need to keep working offline.
+
+### Hono for the API
+
+Our architecture has a separate backend split into controllers, services and repositories. Hono is a small TypeScript framework that handles the routing (controller) part of that. We chose it because:
+
+- It is built on the standard web `Request` and `Response` objects, which is what Vercel Functions use, so the same app runs on Vercel and locally without changes.
+- It is small, which helps with serverless cold starts.
+- It has middleware for things we will need later, like auth checks and CORS.
+
+Express would also have worked but needs more setup to run on Vercel.
+
+The API runs in two ways using the same app:
+
+```
+Vercel:      api/index.ts  -->  server/app.ts
+Local dev:   server/dev.ts -->  server/app.ts
+```
+
+This means team members can develop and test the API locally without needing a Vercel account.
+
+### Frontend and backend in one repository and one Vercel project
+
+Keeps setup simple. The frontend is served as static files and everything under `/api` is handled by the Hono function. Because both are on the same domain in production, we avoid cross-origin (CORS) issues.
+
+### Supabase for the database, used only as a database
+
+Supabase gives us a managed Postgres database that can be hosted in Sydney, which covers the client's requirement for data to stay in Australia. Postgres also has JSON columns, which we will need for custom observation categories where each category defines its own fields.
+
+We are only using Supabase as a database (and later for photo storage). The frontend never talks to Supabase directly and we are not using Supabase Auth. All data goes through our API so that permissions are checked in one place on the backend, as shown in our architecture.
+
+### One Supabase project for now
+
+We are using a single database for development and for the MVP to keep things simple. This works while all data in it is sample or anonymised data. Before the Rangers start using the app for real, we will either add a separate production database or clear and reseed this one. Automated tests in CI will not touch this database.
+
+### Logging in with a username
+
+Accounts are created by an administrator with a username, and users log in with that username and their password. Some Rangers may not have or regularly use an email address, and the user stories describe username based logins.
+
+### Offline approach
+
+- The app files (HTML, JavaScript, CSS) are cached on the device by a service worker after the first online visit, so the app can open with no connection.
+- Observations are always saved to IndexedDB on the device first and marked as Pending.
+- Reference data (species, sites, staff, categories) is cached on the device so forms work offline.
+- When there is a connection, pending observations are sent to the API and marked as Synced.
+- Each observation gets a UUID generated on the device. If an upload goes through but the confirmation is lost, sending it again will not create a duplicate, because the server already has that ID.
+
+Logging in needs a connection. After that, the session is kept on the device so Rangers can keep working offline.
