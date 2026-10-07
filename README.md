@@ -10,8 +10,11 @@ An offline-first web app for the Ngarrangarra-li Walaaybaa Ranger team (Dharriwa
 
 - Node.js 24 (24.15 or newer). Check with `node -v`. Node 22.22.2 or newer also works, but older versions will fail when running tests.
 - Git, and access to this repository on the UNSW GitLab.
+- Access to the team's Supabase project, for testing anything that uses the database (see below).
 
-That is all. Every package the project uses is listed in `package.json` and is installed by `npm install`, so you do not need to install anything globally. You also do not need a Vercel or Supabase account to develop locally. Deployments are handled separately (see Deployment below).
+Every package the project uses is listed in `package.json` and is installed by `npm install`, so you do not need to install anything globally. You do not need a Vercel account, since deployments are handled separately (see Deployment below).
+
+You do need access to the team's Supabase project to test anything that reads or writes data, such as logging in or saving observations against the real database. See Environment variables below for how to get access. The frontend on its own, `/api/health`, and the automated tests (`npm test`) all work without it.
 
 ### Setup
 
@@ -40,7 +43,7 @@ Replace `[YOUR-PASSWORD]` (including the square brackets) with the database pass
 
 There is only one database and the whole team shares it, so only use sample data, and do not run `npm run db:migrate` yourself. Aarush applies migrations after schema changes are merged.
 
-`npm run dev:api` loads `.env` automatically. Everything except database routes works without it, and tests and CI never need it.
+`npm run dev:api` loads `.env` automatically. Without it the API still starts, but any route that uses the database returns an error. Tests and CI never need it.
 
 ### Running locally
 
@@ -161,26 +164,45 @@ Static files (HTML, JavaScript, CSS) are served from Vercel's global network. Th
 
 ### Why we do not use Vercel's Git integration
 
-Our repository is on UNSW's self-hosted GitLab, and Vercel can only connect automatically to gitlab.com. Instead, deployments are run from GitLab CI using the Vercel CLI, after lint, type checks and tests have passed. Until the pipeline is set up, deployments are done manually.
+Our repository is on UNSW's self-hosted GitLab, and Vercel can only connect automatically to gitlab.com. The plan is to deploy from GitLab CI using the Vercel CLI, only after lint, type checks and tests have passed. That needs Maintainer access to add the Vercel token as a CI/CD variable, so for now deployments are done manually (see below).
 
 ### Deploying manually
 
-Only needed by whoever manages the Vercel project. Uses the Vercel CLI through `npx`, so nothing needs to be installed globally.
+Pushing or merging to `main` does not deploy anything yet. CI only runs the checks. Until the deploy stage is added to the pipeline, production is updated by running the Vercel CLI by hand. Only Aarush can do this, since the Vercel project belongs to his Vercel team.
+
+The Vercel CLI is run through `npx`, so nothing needs to be installed globally. First time on a machine:
 
 ```bash
 npx vercel login
-npx vercel link              # once per machine, links this folder to the ranger-field-data project
-npx vercel deploy            # preview deployment
-npx vercel deploy --prod     # production deployment
+npx vercel link              # links this folder to the ranger-field-data project
 ```
+
+To deploy to production:
+
+```bash
+git checkout main
+git pull
+git status                   # must say "nothing to commit, working tree clean"
+npm run lint && npm test && npm run build
+npx vercel deploy --prod
+```
+
+Always deploy from a clean, up to date `main`. `vercel deploy` uploads whatever is in your folder at that moment, including uncommitted changes and whichever branch is checked out, not what is in GitLab. Running lint, tests and build first matters because a manual deploy skips the CI checks. Alternatively, check that the GitLab pipeline for that `main` commit has passed.
+
+Use `npx vercel deploy` without `--prod` for a preview deployment. It gets its own URL and does not change the live site.
+
+After deploying, check that:
+
+- https://ranger-field-data.vercel.app loads
+- `/api/health` returns `{"status":"ok"}`
+- `/api/health/db` returns `{"database":"ok"}`
+- the `x-vercel-id` response header on `/api/health` contains `syd1` (check with `curl -sI https://ranger-field-data.vercel.app/api/health`)
 
 `vercel link` creates a `.vercel/` folder and may create `.env.local`. Both are gitignored and should not be committed.
 
 `.vercelignore` stops `.env` files being uploaded when deploying from a laptop. The Vercel CLI does not read `.gitignore` and by default only skips `.env.local`.
 
 Environment variables for deployments are set in Vercel (Project Settings > Environment Variables, or `npx vercel env add`), not in a file. `DATABASE_URL` is set for Production.
-
-To check a deployment: the page should load, `<url>/api/health` should return `{"status":"ok"}`, `<url>/api/health/db` should return `{"database":"ok"}`, and the `x-vercel-id` response header on `/api/health` should contain `syd1`.
 
 ## Tech stack
 
