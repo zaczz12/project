@@ -4,12 +4,28 @@ COMP3900 capstone project (3900-W18D-APPLE).
 
 An offline-first web app for the Ngarrangarra-li Walaaybaa Ranger team (Dharriwaa Elders Group, Walgett) to record field observations on iPads instead of on paper. Observations are saved on the device first and synced to a central database once the device has a connection again.
 
-## Running locally
+## Getting started
 
-Requires Node.js 20.19 or newer (we have been using Node 24).
+### What you need
+
+- Node.js 24 (24.15 or newer). Check with `node -v`. Node 22.22.2 or newer also works, but older versions will fail when running tests.
+- Git, and access to this repository on the UNSW GitLab.
+
+That is all. Every package the project uses is listed in `package.json` and is installed by `npm install`, so you do not need to install anything globally. You also do not need a Vercel or Supabase account to develop locally. Deployments are handled separately (see Deployment below).
+
+There are no environment variables to set up yet.
+
+### Setup
 
 ```bash
+git clone https://gitlab.cse.unsw.edu.au/coursework/comp3900/26t3/capstone-projects/3900-w18d-apple/project.git
+cd project
 npm install
+```
+
+### Running locally
+
+```bash
 npm run dev:api   # API on http://localhost:3000/api
 npm run dev       # app on http://localhost:5173
 ```
@@ -46,6 +62,8 @@ Backend files import each other with a `.js` extension (for example `import app 
 Tests use Vitest and sit next to the code they test, named `*.test.ts` or `*.test.tsx`. Backend tests call the Hono app directly with `app.request()`, so no server needs to be running. Frontend tests use React Testing Library and need `// @vitest-environment jsdom` as the first line of the file so they run in a simulated browser.
 
 ## Deployment
+
+Team members do not need to do anything in this section to develop locally.
 
 The app is hosted on Vercel as a single project (`ranger-field-data`). Vercel builds the app with `npm run build`, serves the frontend from `dist/` as static files, and runs `api/index.ts` as a serverless function. HTTPS is provided by Vercel automatically.
 
