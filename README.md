@@ -21,6 +21,8 @@ Other scripts:
 ```bash
 npm run build     # type checks the frontend and backend, then builds the app into dist/
 npm run lint      # ESLint
+npm test          # runs all tests once (this is what CI runs)
+npm run test:watch  # reruns tests when files change
 ```
 
 Quick check that the API is up: http://localhost:3000/api/health should return `{"status":"ok"}`.
@@ -39,6 +41,10 @@ public/       Static files served as is
 
 Backend files import each other with a `.js` extension (for example `import app from './app.js'`) even though the files are `.ts`. This is how Node handles ES modules and it is needed for the code to run on Vercel.
 
+## Testing
+
+Tests use Vitest and sit next to the code they test, named `*.test.ts` or `*.test.tsx`. Backend tests call the Hono app directly with `app.request()`, so no server needs to be running. Frontend tests use React Testing Library and need `// @vitest-environment jsdom` as the first line of the file so they run in a simulated browser.
+
 ## Tech stack
 
 | Part | Choice | Status |
@@ -52,7 +58,7 @@ Backend files import each other with a `.js` extension (for example `import app 
 | Photo storage | Supabase Storage, Sydney region | Planned |
 | Offline storage on the device | IndexedDB through Dexie | Planned |
 | Offline app loading | Service worker through `vite-plugin-pwa` | Planned |
-| Tests | Vitest | Planned |
+| Tests | Vitest | In use |
 | CI/CD | GitLab CI, deploying to Vercel only after checks pass | Planned |
 
 ## Decisions so far
