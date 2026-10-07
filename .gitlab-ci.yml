@@ -1,0 +1,19 @@
+# Runs on every push to any branch.
+# Deployment to Vercel will be added as a second stage later.
+stages:
+  - check
+
+check:
+  stage: check
+  image: node:24
+  cache:
+    key:
+      files:
+        - package-lock.json
+    paths:
+      - .npm/
+  script:
+    - npm ci --cache .npm --prefer-offline
+    - npm run lint
+    - npm test
+    - npm run build
