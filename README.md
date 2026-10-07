@@ -13,15 +13,26 @@ An offline-first web app for the Ngarrangarra-li Walaaybaa Ranger team (Dharriwa
 
 That is all. Every package the project uses is listed in `package.json` and is installed by `npm install`, so you do not need to install anything globally. You also do not need a Vercel or Supabase account to develop locally. Deployments are handled separately (see Deployment below).
 
-There are no environment variables to set up yet.
-
 ### Setup
 
 ```bash
 git clone https://gitlab.cse.unsw.edu.au/coursework/comp3900/26t3/capstone-projects/3900-w18d-apple/project.git
 cd project
 npm install
+cp .env.example .env
 ```
+
+### Environment variables
+
+Secrets are kept in a `.env` file in the project root. It is gitignored and must never be committed. `.env.example` lists every variable the project needs, with placeholder values.
+
+| Variable | What it is |
+| --- | --- |
+| `DATABASE_URL` | Supabase transaction pooler connection string (port 6543) |
+
+Ask Aarush for the real values. Do not post them in the group chat, GitLab issues or anywhere public.
+
+`npm run dev:api` loads `.env` automatically. Everything except database routes works without it, and tests and CI never need it.
 
 ### Running locally
 
@@ -41,7 +52,10 @@ npm test          # runs all tests once (this is what CI runs)
 npm run test:watch  # reruns tests when files change
 ```
 
-Quick check that the API is up: http://localhost:3000/api/health should return `{"status":"ok"}`.
+Quick checks:
+
+- http://localhost:3000/api/health should return `{"status":"ok"}` (API is running)
+- http://localhost:3000/api/health/db should return `{"database":"ok"}` (API can reach the database, needs `.env`)
 
 ## Project structure
 
@@ -50,6 +64,8 @@ src/          React frontend
 server/       Backend code (Hono app, and later controllers, services and repositories)
   app.ts      The Hono app and its routes, all under /api
   dev.ts      Starts the API locally on port 3000 (development only)
+  db/
+    client.ts Database connection (Drizzle + postgres.js)
 api/
   index.ts    Vercel entry point, just exports the app from server/app.ts
 public/       Static files served as is
@@ -60,6 +76,24 @@ Backend files import each other with a `.js` extension (for example `import app 
 ## Testing
 
 Tests use Vitest and sit next to the code they test, named `*.test.ts` or `*.test.tsx`. Backend tests call the Hono app directly with `app.request()`, so no server needs to be running. Frontend tests use React Testing Library and need `// @vitest-environment jsdom` as the first line of the file so they run in a simulated browser.
+
+## Database
+
+The database is Supabase Postgres, hosted in Sydney (`ap-southeast-2`). There is one Supabase project, `ranger-field-data`.
+
+The API connects through `server/db/client.ts`, which uses Drizzle on top of the postgres.js driver. The connection is only opened the first time a database route is used, so tests and CI can import the app without a database.
+
+Supabase offers several ways to connect. We use:
+
+- **Transaction pooler (port 6543)** for the API, in `DATABASE_URL`. Vercel starts many short lived copies of the API, and if each one opened its own connection we would quickly hit Supabase's connection limit. The pooler shares a small number of connections between them. It does not support prepared statements, which is why the client sets `prepare: false`.
+- **Session pooler (port 5432)** for running migrations, which need a normal long lived connection. This will be added with the schema.
+
+We do not use the direct connection (`db.<ref>.supabase.co`) because on the free plan it only works over IPv6.
+
+Supabase project settings:
+
+- **Data API is turned off.** Supabase can publish an automatic REST API for every table, reachable with a public key. We do not use it, since all data goes through our own API, and leaving it on would risk exposing tables.
+- **Automatic RLS is turned on.** Row Level Security is enabled on every new table, as a second safety net in case the Data API is ever turned on. It does not affect our API, which connects as the table owner.
 
 ## Deployment
 
@@ -92,7 +126,9 @@ npx vercel deploy --prod     # production deployment
 
 `vercel link` creates a `.vercel/` folder and may create `.env.local`. Both are gitignored and should not be committed.
 
-To check a deployment: the page should load, `<url>/api/health` should return `{"status":"ok"}`, and the `x-vercel-id` response header on `/api/health` should contain `syd1`.
+Environment variables for deployments are set in Vercel (Project Settings > Environment Variables, or `npx vercel env add`), not in a file. `DATABASE_URL` is set for Production.
+
+To check a deployment: the page should load, `<url>/api/health` should return `{"status":"ok"}`, `<url>/api/health/db` should return `{"database":"ok"}`, and the `x-vercel-id` response header on `/api/health` should contain `syd1`.
 
 ## Tech stack
 
@@ -102,13 +138,13 @@ To check a deployment: the page should load, `<url>/api/health` should return `{
 | Frontend | React, built with Vite | In use |
 | Backend API | Hono, deployed as Vercel Functions | In use |
 | Hosting | Vercel, functions in the Sydney region (`syd1`) | In use |
-| Database | Supabase Postgres, Sydney region | Planned |
-| Database access and migrations | Drizzle | Planned |
+| Database | Supabase Postgres, Sydney region | In use |
+| Database access and migrations | Drizzle | In use (migrations planned) |
 | Photo storage | Supabase Storage, Sydney region | Planned |
 | Offline storage on the device | IndexedDB through Dexie | Planned |
 | Offline app loading | Service worker through `vite-plugin-pwa` | Planned |
 | Tests | Vitest | In use |
-| CI/CD | GitLab CI, deploying to Vercel only after checks pass | Planned |
+| CI/CD | GitLab CI, deploying to Vercel only after checks pass | Checks in use, deploy planned |
 
 ## Decisions so far
 
