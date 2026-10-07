@@ -1,93 +1,172 @@
-# project
+# Ngarrangarra-li Walaaybaa Rangers: Field Data Collection
 
+COMP3900 capstone project (3900-W18D-APPLE).
 
+An offline-first web app for the Ngarrangarra-li Walaaybaa Ranger team (Dharriwaa Elders Group, Walgett) to record field observations on iPads instead of on paper. Observations are saved on the device first and synced to a central database once the device has a connection again.
 
 ## Getting started
 
-To make it easy for you to get started with GitLab, here's a list of recommended next steps.
+### What you need
 
-Already a pro? Just edit this README.md and make it your own. Want to make it easy? [Use the template at the bottom](#editing-this-readme)!
+- Node.js 24 (24.15 or newer). Check with `node -v`. Node 22.22.2 or newer also works, but older versions will fail when running tests.
+- Git, and access to this repository on the UNSW GitLab.
 
-## Add your files
+That is all. Every package the project uses is listed in `package.json` and is installed by `npm install`, so you do not need to install anything globally. You also do not need a Vercel or Supabase account to develop locally. Deployments are handled separately (see Deployment below).
 
-* [Create](https://docs.gitlab.com/user/project/repository/web_editor/#create-a-file) or [upload](https://docs.gitlab.com/user/project/repository/web_editor/#upload-a-file) files
-* [Add files using the command line](https://docs.gitlab.com/topics/git/add_files/#add-files-to-a-git-repository) or push an existing Git repository with the following command:
+There are no environment variables to set up yet.
+
+### Setup
+
+```bash
+git clone https://gitlab.cse.unsw.edu.au/coursework/comp3900/26t3/capstone-projects/3900-w18d-apple/project.git
+cd project
+npm install
+```
+
+### Running locally
+
+```bash
+npm run dev:api   # API on http://localhost:3000/api
+npm run dev       # app on http://localhost:5173
+```
+
+Run the API and the app in two separate terminals. While developing, Vite forwards any request starting with `/api` to the local API, so the frontend can always call `/api/...` the same way it will in production.
+
+Other scripts:
+
+```bash
+npm run build     # type checks the frontend and backend, then builds the app into dist/
+npm run lint      # ESLint
+npm test          # runs all tests once (this is what CI runs)
+npm run test:watch  # reruns tests when files change
+```
+
+Quick check that the API is up: http://localhost:3000/api/health should return `{"status":"ok"}`.
+
+## Project structure
 
 ```
-cd existing_repo
-git remote add origin https://gitlab.cse.unsw.edu.au/coursework/comp3900/26t3/capstone-projects/3900-w18d-apple/project.git
-git branch -M main
-git push -uf origin main
+src/          React frontend
+server/       Backend code (Hono app, and later controllers, services and repositories)
+  app.ts      The Hono app and its routes, all under /api
+  dev.ts      Starts the API locally on port 3000 (development only)
+api/
+  index.ts    Vercel entry point, just exports the app from server/app.ts
+public/       Static files served as is
 ```
 
-## Integrate with your tools
+Backend files import each other with a `.js` extension (for example `import app from './app.js'`) even though the files are `.ts`. This is how Node handles ES modules and it is needed for the code to run on Vercel.
 
-* [Set up project integrations](https://gitlab.cse.unsw.edu.au/coursework/comp3900/26t3/capstone-projects/3900-w18d-apple/project/-/settings/integrations)
+## Testing
 
-## Collaborate with your team
+Tests use Vitest and sit next to the code they test, named `*.test.ts` or `*.test.tsx`. Backend tests call the Hono app directly with `app.request()`, so no server needs to be running. Frontend tests use React Testing Library and need `// @vitest-environment jsdom` as the first line of the file so they run in a simulated browser.
 
-* [Invite team members and collaborators](https://docs.gitlab.com/user/project/members/)
-* [Create a new merge request](https://docs.gitlab.com/user/project/merge_requests/creating_merge_requests/)
-* [Automatically close issues from merge requests](https://docs.gitlab.com/user/project/issues/managing_issues/#closing-issues-automatically)
-* [Enable merge request approvals](https://docs.gitlab.com/user/project/merge_requests/approvals/)
-* [Set auto-merge](https://docs.gitlab.com/user/project/merge_requests/auto_merge/)
+## Deployment
 
-## Test and Deploy
+Team members do not need to do anything in this section to develop locally.
 
-Use the built-in continuous integration in GitLab.
+The app is hosted on Vercel as a single project (`ranger-field-data`). Vercel builds the app with `npm run build`, serves the frontend from `dist/` as static files, and runs `api/index.ts` as a serverless function. HTTPS is provided by Vercel automatically.
 
-* [Get started with GitLab CI/CD](https://docs.gitlab.com/ci/quick_start/)
-* [Analyze your code for known vulnerabilities with Static Application Security Testing (SAST)](https://docs.gitlab.com/user/application_security/sast/)
-* [Deploy to Kubernetes, Amazon EC2, or Amazon ECS using Auto Deploy](https://docs.gitlab.com/topics/autodevops/requirements/)
-* [Use pull-based deployments for improved Kubernetes management](https://docs.gitlab.com/user/clusters/agent/)
-* [Set up protected environments](https://docs.gitlab.com/ci/environments/protected_environments/)
+Settings live in `vercel.json`:
 
-***
+- `buildCommand` is `npm run build` so that type errors fail the deployment (Vercel would otherwise run `vite build` and skip the type check).
+- `regions` is set to `syd1` so the API runs in Sydney. Vercel defaults to Washington DC, which would send Ranger data through the US and add a lot of latency on the way to the database in Sydney. The free plan allows one region, which is all we need.
+- `rewrites` sends every `/api/...` request to the single function at `api/index.ts`, and Hono does the routing from there.
 
-# Editing this README
+Static files (HTML, JavaScript, CSS) are served from Vercel's global network. They do not contain any Ranger data.
 
-When you're ready to make this README your own, just edit this file and use the handy template below (or feel free to structure it however you want - this is just a starting point!). Thanks to [makeareadme.com](https://www.makeareadme.com/) for this template.
+### Why we do not use Vercel's Git integration
 
-## Suggestions for a good README
+Our repository is on UNSW's self-hosted GitLab, and Vercel can only connect automatically to gitlab.com. Instead, deployments are run from GitLab CI using the Vercel CLI, after lint, type checks and tests have passed. Until the pipeline is set up, deployments are done manually.
 
-Every project is different, so consider which of these sections apply to yours. The sections used in the template are suggestions for most open source projects. Also keep in mind that while a README can be too long and detailed, too long is better than too short. If you think your README is too long, consider utilizing another form of documentation rather than cutting out information.
+### Deploying manually
 
-## Name
-Choose a self-explaining name for your project.
+Only needed by whoever manages the Vercel project. Uses the Vercel CLI through `npx`, so nothing needs to be installed globally.
 
-## Description
-Let people know what your project can do specifically. Provide context and add a link to any reference visitors might be unfamiliar with. A list of Features or a Background subsection can also be added here. If there are alternatives to your project, this is a good place to list differentiating factors.
+```bash
+npx vercel login
+npx vercel link              # once per machine, links this folder to the ranger-field-data project
+npx vercel deploy            # preview deployment
+npx vercel deploy --prod     # production deployment
+```
 
-## Badges
-On some READMEs, you may see small images that convey metadata, such as whether or not all the tests are passing for the project. You can use Shields to add some to your README. Many services also have instructions for adding a badge.
+`vercel link` creates a `.vercel/` folder and may create `.env.local`. Both are gitignored and should not be committed.
 
-## Visuals
-Depending on what you are making, it can be a good idea to include screenshots or even a video (you'll frequently see GIFs rather than actual videos). Tools like ttygif can help, but check out Asciinema for a more sophisticated method.
+To check a deployment: the page should load, `<url>/api/health` should return `{"status":"ok"}`, and the `x-vercel-id` response header on `/api/health` should contain `syd1`.
 
-## Installation
-Within a particular ecosystem, there may be a common way of installing things, such as using Yarn, NuGet, or Homebrew. However, consider the possibility that whoever is reading your README is a novice and would like more guidance. Listing specific steps helps remove ambiguity and gets people to using your project as quickly as possible. If it only runs in a specific context like a particular programming language version or operating system or has dependencies that have to be installed manually, also add a Requirements subsection.
+## Tech stack
 
-## Usage
-Use examples liberally, and show the expected output if you can. It's helpful to have inline the smallest example of usage that you can demonstrate, while providing links to more sophisticated examples if they are too long to reasonably include in the README.
+| Part | Choice | Status |
+| --- | --- | --- |
+| Language | TypeScript (frontend and backend) | In use |
+| Frontend | React, built with Vite | In use |
+| Backend API | Hono, deployed as Vercel Functions | In use |
+| Hosting | Vercel, functions in the Sydney region (`syd1`) | In use |
+| Database | Supabase Postgres, Sydney region | Planned |
+| Database access and migrations | Drizzle | Planned |
+| Photo storage | Supabase Storage, Sydney region | Planned |
+| Offline storage on the device | IndexedDB through Dexie | Planned |
+| Offline app loading | Service worker through `vite-plugin-pwa` | Planned |
+| Tests | Vitest | In use |
+| CI/CD | GitLab CI, deploying to Vercel only after checks pass | Planned |
 
-## Support
-Tell people where they can go to for help. It can be any combination of an issue tracker, a chat room, an email address, etc.
+## Decisions so far
 
-## Roadmap
-If you have ideas for releases in the future, it is a good idea to list them in the README.
+### A web app rather than a native app
 
-## Contributing
-State if you are open to contributions and what your requirements are for accepting them.
+Agreed with the client. A native app would mean App Store and Play Store review and packaging, which would take time away from building the actual features in a single term. The app is still designed mainly for iPads and for working without signal.
 
-For people who want to make changes to your project, it's helpful to have some documentation on how to get started. Perhaps there is a script that they should run or some environment variables that they need to set. Make these steps explicit. These instructions could also be useful to your future self.
+### React with Vite instead of Next.js
 
-You can also document commands to lint the code or run tests. These steps help to ensure high code quality and reduce the likelihood that the changes inadvertently break something. Having instructions for running tests is especially helpful if it requires external setup, such as starting a Selenium server for testing in a browser.
+Working offline is the most important requirement. Rangers often have no signal when they are recording observations.
 
-## Authors and acknowledgment
-Show your appreciation to those who have contributed to the project.
+Next.js is built around rendering pages on the server, which does not help when there is no connection. To make it work offline we would have had to turn most of that off and set up extra tooling to cache its output. A Vite React app already runs entirely in the browser, so once its files are cached by a service worker it loads and works with no connection at all.
 
-## License
-For open source projects, say how it is licensed.
+We also looked at the T3 stack (Next.js, tRPC, Prisma, NextAuth). Apart from the Next.js point above, tRPC does not fit our design, which uses a REST/JSON API, and NextAuth is not a good fit for username and password logins with account lockout and sessions that need to keep working offline.
 
-## Project status
-If you have run out of energy or time for your project, put a note at the top of the README saying that development has slowed down or stopped completely. Someone may choose to fork your project or volunteer to step in as a maintainer or owner, allowing your project to keep going. You can also make an explicit request for maintainers.
+### Hono for the API
+
+Our architecture has a separate backend split into controllers, services and repositories. Hono is a small TypeScript framework that handles the routing (controller) part of that. We chose it because:
+
+- It is built on the standard web `Request` and `Response` objects, which is what Vercel Functions use, so the same app runs on Vercel and locally without changes.
+- It is small, which helps with serverless cold starts.
+- It has middleware for things we will need later, like auth checks and CORS.
+
+Express would also have worked but needs more setup to run on Vercel.
+
+The API runs in two ways using the same app:
+
+```
+Vercel:      api/index.ts  -->  server/app.ts
+Local dev:   server/dev.ts -->  server/app.ts
+```
+
+This means team members can develop and test the API locally without needing a Vercel account.
+
+### Frontend and backend in one repository and one Vercel project
+
+Keeps setup simple. The frontend is served as static files and everything under `/api` is handled by the Hono function. Because both are on the same domain in production, we avoid cross-origin (CORS) issues.
+
+### Supabase for the database, used only as a database
+
+Supabase gives us a managed Postgres database that can be hosted in Sydney, which covers the client's requirement for data to stay in Australia. Postgres also has JSON columns, which we will need for custom observation categories where each category defines its own fields.
+
+We are only using Supabase as a database (and later for photo storage). The frontend never talks to Supabase directly and we are not using Supabase Auth. All data goes through our API so that permissions are checked in one place on the backend, as shown in our architecture.
+
+### One Supabase project for now
+
+We are using a single database for development and for the MVP to keep things simple. This works while all data in it is sample or anonymised data. Before the Rangers start using the app for real, we will either add a separate production database or clear and reseed this one. Automated tests in CI will not touch this database.
+
+### Logging in with a username
+
+Accounts are created by an administrator with a username, and users log in with that username and their password. Some Rangers may not have or regularly use an email address, and the user stories describe username based logins.
+
+### Offline approach
+
+- The app files (HTML, JavaScript, CSS) are cached on the device by a service worker after the first online visit, so the app can open with no connection.
+- Observations are always saved to IndexedDB on the device first and marked as Pending.
+- Reference data (species, sites, staff, categories) is cached on the device so forms work offline.
+- When there is a connection, pending observations are sent to the API and marked as Synced.
+- Each observation gets a UUID generated on the device. If an upload goes through but the confirmation is lost, sending it again will not create a duplicate, because the server already has that ID.
+
+Logging in needs a connection. After that, the session is kept on the device so Rangers can keep working offline.
