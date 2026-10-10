@@ -12,7 +12,8 @@
     "test:watch": "vitest",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "dev:api:fake": "tsx watch server/dev-fake.ts"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",
