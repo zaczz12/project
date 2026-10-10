@@ -8,6 +8,10 @@ import type {
 
 export class MemoryObservationRepository implements ObservationRepository {
   observations = new Map<string, Observation>()
+  // Category ID to its version IDs
+  categoryVersions = new Map<string, string[]>()
+  siteIds = new Set<string>()
+  userIds = new Set<string>()
 
   async findById(id: string) {
     const observation = this.observations.get(id)
@@ -43,5 +47,17 @@ export class MemoryObservationRepository implements ObservationRepository {
     }
     this.observations.set(observation.id, structuredClone(observation))
     return observation
+  }
+
+  async categoryVersionExists(categoryId: string, categoryVersionId: string) {
+    return this.categoryVersions.get(categoryId)?.includes(categoryVersionId) ?? false
+  }
+
+  async activeSiteExists(siteId: string) {
+    return this.siteIds.has(siteId)
+  }
+
+  async findActiveUserIds(userIds: string[]) {
+    return userIds.filter((id) => this.userIds.has(id))
   }
 }

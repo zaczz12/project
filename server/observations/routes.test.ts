@@ -15,6 +15,9 @@ let app: Hono
 
 beforeEach(() => {
   repo = new MemoryObservationRepository()
+  repo.categoryVersions.set(categoryId, [categoryVersionId])
+  repo.siteIds.add(siteId)
+  repo.userIds.add(rangerId)
   app = new Hono()
     .basePath('/api')
     .route('/observations', observationRoutes(repo))
@@ -100,6 +103,42 @@ describe('POST /api/observations', () => {
     expect((await readJson(res)).details).toEqual({ missing: ['categoryId'] })
   })
 
+  test('removes duplicate staff', async () => {
+    const otherId = randomUUID()
+    repo.userIds.add(otherId)
+
+    const res = await send('POST', '', completeBody({ staffIds: [rangerId, otherId, rangerId] }))
+
+    expect((await readJson(res)).staffIds).toEqual([rangerId, otherId])
+  })
+
+  test('returns 400 for unknown staff', async () => {
+    const stranger = randomUUID()
+
+    const res = await send('POST', '', completeBody({ staffIds: [rangerId, stranger] }))
+
+    expect(res.status).toBe(400)
+    expect((await readJson(res)).details).toEqual({ staffIds: [stranger] })
+  })
+
+  test('returns 400 for an unknown site', async () => {
+    const res = await send('POST', '', completeBody({ siteId: randomUUID() }))
+
+    expect(res.status).toBe(400)
+  })
+
+  test('returns 400 for a category version from another category', async () => {
+    const res = await send('POST', '', completeBody({ categoryVersionId: randomUUID() }))
+
+    expect(res.status).toBe(400)
+  })
+
+  test('returns 400 for a category without a version', async () => {
+    const res = await send('POST', '', completeBody({ status: 'draft', categoryVersionId: null }))
+
+    expect(res.status).toBe(400)
+  })
+
   test('returns 401 when not logged in', async () => {
     const res = await app.request('/api/observations', { method: 'POST', body: JSON.stringify(completeBody()) })
 
@@ -182,6 +221,7 @@ describe('GET /api/observations/:id', () => {
 
   test("returns 403 for someone else's observation", async () => {
     const otherId = randomUUID()
+    repo.userIds.add(otherId)
     const body = completeBody({ staffIds: [otherId] })
     await send('POST', '', body, otherId)
 

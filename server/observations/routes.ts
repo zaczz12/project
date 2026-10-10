@@ -43,6 +43,43 @@ async function findOwn(repo: ObservationRepository, user: CurrentUser, id: strin
   return observation
 }
 
+type ReferenceFields = {
+  categoryId?: string | null
+  categoryVersionId?: string | null
+  siteId?: string | null
+  staffIds?: string[]
+}
+
+// Makes sure the category, site and staff the observation refers to exist,
+// so a bad ID gets a clear error instead of a database error.
+async function checkReferences(repo: ObservationRepository, fields: ReferenceFields) {
+  const { categoryId, categoryVersionId, siteId, staffIds } = fields
+
+  if (categoryVersionId && !categoryId) {
+    throw badRequest('categoryVersionId needs a categoryId')
+  }
+  if (categoryId) {
+    if (!categoryVersionId) {
+      throw badRequest('categoryId needs a categoryVersionId')
+    }
+    if (!(await repo.categoryVersionExists(categoryId, categoryVersionId))) {
+      throw badRequest('Unknown activity category or version')
+    }
+  }
+
+  if (siteId && !(await repo.activeSiteExists(siteId))) {
+    throw badRequest('Unknown monitoring site')
+  }
+
+  if (staffIds && staffIds.length > 0) {
+    const found = new Set(await repo.findActiveUserIds(staffIds))
+    const unknown = staffIds.filter((id) => !found.has(id))
+    if (unknown.length > 0) {
+      throw badRequest('Unknown staff members', { staffIds: unknown })
+    }
+  }
+}
+
 export function observationRoutes(repo: ObservationRepository) {
   const routes = new Hono<AuthEnv>()
 
@@ -62,14 +99,17 @@ export function observationRoutes(repo: ObservationRepository) {
 
   routes.post('/', async (c) => {
     const input = await parseBody(c, createObservationBody)
+    const staffIds = [...new Set(input.staffIds)]
     if (input.status === 'complete') {
-      const missing = missingRequiredFields(input)
+      const missing = missingRequiredFields({ ...input, staffIds })
       if (missing.length > 0) {
         throw badRequest('Observation is missing required fields', { missing })
       }
     }
+    await checkReferences(repo, { ...input, staffIds })
+
     const user = c.get('user')
-    const observation = await repo.insert({ ...input, createdBy: user.id, updatedBy: user.id })
+    const observation = await repo.insert({ ...input, staffIds, createdBy: user.id, updatedBy: user.id })
     return c.json(observation, 201)
   })
 

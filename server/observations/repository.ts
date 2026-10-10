@@ -2,7 +2,7 @@
 // interface so they can be tested without a database.
 import { and, desc, eq, inArray, isNull } from 'drizzle-orm'
 import { getDb } from '../db/client.js'
-import { observationStaff, observations } from '../db/schema.js'
+import { categoryVersions, observationStaff, observations, sites, users } from '../db/schema.js'
 
 export type ObservationRow = typeof observations.$inferSelect
 
@@ -21,6 +21,11 @@ export interface ObservationRepository {
   // Observations the user created that have not been deleted, most recently edited first
   listByCreator(userId: string, status?: ObservationStatus): Promise<Observation[]>
   insert(observation: NewObservation): Promise<Observation>
+
+  // Checks for the records an observation refers to
+  categoryVersionExists(categoryId: string, categoryVersionId: string): Promise<boolean>
+  activeSiteExists(siteId: string): Promise<boolean>
+  findActiveUserIds(userIds: string[]): Promise<string[]>
 }
 
 export class DrizzleObservationRepository implements ObservationRepository {
@@ -76,5 +81,30 @@ export class DrizzleObservationRepository implements ObservationRepository {
       }
       return { ...row, staffIds }
     })
+  }
+
+  async categoryVersionExists(categoryId: string, categoryVersionId: string) {
+    const [row] = await getDb()
+      .select({ id: categoryVersions.id })
+      .from(categoryVersions)
+      .where(and(eq(categoryVersions.id, categoryVersionId), eq(categoryVersions.categoryId, categoryId)))
+    return row !== undefined
+  }
+
+  async activeSiteExists(siteId: string) {
+    const [row] = await getDb()
+      .select({ id: sites.id })
+      .from(sites)
+      .where(and(eq(sites.id, siteId), eq(sites.isActive, true)))
+    return row !== undefined
+  }
+
+  async findActiveUserIds(userIds: string[]) {
+    if (userIds.length === 0) return []
+    const rows = await getDb()
+      .select({ id: users.id })
+      .from(users)
+      .where(and(inArray(users.id, userIds), eq(users.isActive, true)))
+    return rows.map((r) => r.id)
   }
 }
