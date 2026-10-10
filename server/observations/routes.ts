@@ -3,7 +3,7 @@ import type { z } from 'zod'
 import { badRequest, forbidden, notFound } from '../errors.js'
 import { requireUser, type AuthEnv, type CurrentUser } from '../middleware/current-user.js'
 import type { ObservationRepository } from './repository.js'
-import { createObservationBody, observationIdParam } from './validation.js'
+import { createObservationBody, listObservationsQuery, observationIdParam } from './validation.js'
 
 async function parseBody<T extends z.ZodType>(c: Context, schema: T): Promise<z.infer<T>> {
   const body: unknown = await c.req.json().catch(() => {
@@ -42,6 +42,14 @@ export function observationRoutes(repo: ObservationRepository) {
   const routes = new Hono<AuthEnv>()
 
   routes.use(requireUser)
+
+  routes.get('/', async (c) => {
+    const query = listObservationsQuery.safeParse(c.req.query())
+    if (!query.success) {
+      throw badRequest('Invalid query', query.error.issues)
+    }
+    return c.json(await repo.listByCreator(c.get('user').id, query.data.status))
+  })
 
   routes.get('/:id', async (c) => {
     return c.json(await findOwn(repo, c.get('user'), idParam(c)))

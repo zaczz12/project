@@ -102,6 +102,7 @@ All routes are under `/api`. Request and response bodies are JSON.
 
 | Method | Path | What it does |
 | --- | --- | --- |
+| `GET` | `/observations` | The current user's observations, most recently edited first. `?status=draft` or `?status=complete` filters them |
 | `GET` | `/observations/:id` | One observation, with everything recorded for it |
 | `POST` | `/observations` | Saves a new observation. Returns 201 |
 

@@ -1,5 +1,10 @@
 // In memory ObservationRepository for tests.
-import type { NewObservation, Observation, ObservationRepository } from './repository.js'
+import type {
+  NewObservation,
+  Observation,
+  ObservationRepository,
+  ObservationStatus,
+} from './repository.js'
 
 export class MemoryObservationRepository implements ObservationRepository {
   observations = new Map<string, Observation>()
@@ -7,6 +12,13 @@ export class MemoryObservationRepository implements ObservationRepository {
   async findById(id: string) {
     const observation = this.observations.get(id)
     return observation && structuredClone(observation)
+  }
+
+  async listByCreator(userId: string, status?: ObservationStatus) {
+    return [...this.observations.values()]
+      .filter((o) => o.createdBy === userId && o.deletedAt === null && (!status || o.status === status))
+      .sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime())
+      .map((o) => structuredClone(o))
   }
 
   async insert(values: NewObservation) {
