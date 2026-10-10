@@ -21,6 +21,14 @@ export default function Home() {
         <Link to="/maps">Maps & Locations</Link>
         <Link to="/report">Reports</Link>
       </section>
+
+      <section>
+        <div className="recent-header">
+          <h2>Recent Observations</h2>
+
+          <Link to="/records">See all →</Link>
+        </div>
+      </section>
     </section>
   )
 }

@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-
 import ObservationForm from '../components/ObservationForm'
 import { categoryName } from '../data/mockData'
 import { emptyObservation } from '../helper/ObservationCheck'
