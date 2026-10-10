@@ -4,6 +4,7 @@ import Home from './pages/Home'
 import Maps from './pages/Maps'
 import Records from './pages/Records'
 import Report from './pages/Report'
+import NewObservation from './pages/NewObservation'
 
 export default function App() {
   return (
@@ -15,6 +16,7 @@ export default function App() {
           <Route path="/maps" element={<Maps />} />
           <Route path="/report" element={<Report />} />
           <Route path="*" element={<Home />} />
+          <Route path="/new-observation" element={<NewObservation />} />
         </Route>
       </Routes>
     </BrowserRouter>

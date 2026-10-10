@@ -7,7 +7,20 @@ export default function Home() {
 
       <p>Home page for Rangers App</p>
 
-      <Link to="/records">View Records</Link>
+      <Link to="/new-observation">
+        + New Observation<br />
+        <span>
+          Record a new field observation
+        </span>
+      </Link>
+
+      <section>
+        <h2>Quick actions</h2>
+
+        <Link to="/records">View Records</Link>
+        <Link to="/maps">Maps & Locations</Link>
+        <Link to="/report">Reports</Link>
+      </section>
     </section>
   )
 }
