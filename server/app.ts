@@ -1,20 +1,42 @@
 import { sql } from 'drizzle-orm'
 import { Hono } from 'hono'
+import { createAuthController } from './controllers/auth.controller.js'
 import { getDb } from './db/client.js'
+import { type AppEnv, requireAuth } from './middleware/auth.js'
+import { type AuthRepository, drizzleAuthRepository } from './repositories/auth.repository.js'
+import { createAuthService } from './services/auth.service.js'
 
-const app = new Hono().basePath('/api')
+export type AppDependencies = {
+  authRepository: AuthRepository
+}
 
-app.get('/health', (c) => c.json({ status: 'ok' }))
+// Tests pass in-memory repositories
+export function createApp({ authRepository }: AppDependencies = { authRepository: drizzleAuthRepository }) {
+  const app = new Hono<AppEnv>().basePath('/api')
 
-// Checks the API can reach the database. Error details are logged, not returned.
-app.get('/health/db', async (c) => {
-  try {
-    await getDb().execute(sql`select 1`)
-    return c.json({ database: 'ok' })
-  } catch (err) {
-    console.error('Database health check failed:', err)
-    return c.json({ database: 'error' }, 503)
-  }
-})
+  const authService = createAuthService(authRepository)
+
+  app.get('/health', (c) => c.json({ status: 'ok' }))
+
+  // Checks the API can reach the database. Error details are logged, not returned.
+  app.get('/health/db', async (c) => {
+    try {
+      await getDb().execute(sql`select 1`)
+      return c.json({ database: 'ok' })
+    } catch (err) {
+      console.error('Database health check failed:', err)
+      return c.json({ database: 'error' }, 503)
+    }
+  })
+
+  app.route('/auth', createAuthController(authService))
+
+  // All routes registered below require a logged in user
+  app.use('*', requireAuth(authService))
+
+  return app
+}
+
+const app = createApp()
 
 export default app
