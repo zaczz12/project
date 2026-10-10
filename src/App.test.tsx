@@ -7,6 +7,6 @@ test('renders the app heading', () => {
   render(<App />)
 
   expect(
-    screen.getByRole('heading', { name: 'Ngarrangarra-li Walaaybaa Rangers' }),
+    screen.getByRole('heading', { name: 'Good morning, Ranger' }),
   ).toBeDefined()
 })
