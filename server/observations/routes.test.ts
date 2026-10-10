@@ -90,3 +90,37 @@ describe('POST /api/observations', () => {
     expect(res.status).toBe(401)
   })
 })
+
+describe('GET /api/observations/:id', () => {
+  test('returns the observation', async () => {
+    const body = completeBody()
+    await send('POST', '', body)
+
+    const res = await send('GET', `/${body.id}`)
+
+    expect(res.status).toBe(200)
+    expect(await res.json()).toMatchObject({ id: body.id, notes: body.notes, staffIds: [rangerId] })
+  })
+
+  test('returns 404 for an unknown observation', async () => {
+    const res = await send('GET', `/${randomUUID()}`)
+
+    expect(res.status).toBe(404)
+  })
+
+  test('returns 404 when the ID is not a UUID', async () => {
+    const res = await send('GET', '/not-an-id')
+
+    expect(res.status).toBe(404)
+  })
+
+  test("returns 403 for someone else's observation", async () => {
+    const otherId = randomUUID()
+    const body = completeBody({ staffIds: [otherId] })
+    await send('POST', '', body, otherId)
+
+    const res = await send('GET', `/${body.id}`)
+
+    expect(res.status).toBe(403)
+  })
+})

@@ -1,9 +1,9 @@
 import { Hono, type Context } from 'hono'
 import type { z } from 'zod'
-import { badRequest } from '../errors.js'
-import { requireUser, type AuthEnv } from '../middleware/current-user.js'
+import { badRequest, forbidden, notFound } from '../errors.js'
+import { requireUser, type AuthEnv, type CurrentUser } from '../middleware/current-user.js'
 import type { ObservationRepository } from './repository.js'
-import { createObservationBody } from './validation.js'
+import { createObservationBody, observationIdParam } from './validation.js'
 
 async function parseBody<T extends z.ZodType>(c: Context, schema: T): Promise<z.infer<T>> {
   const body: unknown = await c.req.json().catch(() => {
@@ -16,10 +16,36 @@ async function parseBody<T extends z.ZodType>(c: Context, schema: T): Promise<z.
   return result.data
 }
 
+// An ID that is not a UUID cannot match an observation
+function idParam(c: Context) {
+  const result = observationIdParam.safeParse(c.req.param())
+  if (!result.success) {
+    throw notFound('Observation not found')
+  }
+  return result.data.id
+}
+
+// Rangers can only see observations they created. Wider access for
+// supervisors and administrators comes with W18DAPPLE-3.
+async function findOwn(repo: ObservationRepository, user: CurrentUser, id: string) {
+  const observation = await repo.findById(id)
+  if (!observation || observation.deletedAt) {
+    throw notFound('Observation not found')
+  }
+  if (observation.createdBy !== user.id) {
+    throw forbidden('You can only access observations you created')
+  }
+  return observation
+}
+
 export function observationRoutes(repo: ObservationRepository) {
   const routes = new Hono<AuthEnv>()
 
   routes.use(requireUser)
+
+  routes.get('/:id', async (c) => {
+    return c.json(await findOwn(repo, c.get('user'), idParam(c)))
+  })
 
   routes.post('/', async (c) => {
     const input = await parseBody(c, createObservationBody)

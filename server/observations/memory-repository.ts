@@ -4,6 +4,11 @@ import type { NewObservation, Observation, ObservationRepository } from './repos
 export class MemoryObservationRepository implements ObservationRepository {
   observations = new Map<string, Observation>()
 
+  async findById(id: string) {
+    const observation = this.observations.get(id)
+    return observation && structuredClone(observation)
+  }
+
   async insert(values: NewObservation) {
     const observation: Observation = {
       status: 'draft',

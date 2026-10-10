@@ -1,5 +1,6 @@
 // Database access for observations. Routes talk to the ObservationRepository
 // interface so they can be tested without a database.
+import { eq } from 'drizzle-orm'
 import { getDb } from '../db/client.js'
 import { observationStaff, observations } from '../db/schema.js'
 
@@ -14,10 +15,23 @@ export type NewObservation = Omit<
 > & { staffIds: string[] }
 
 export interface ObservationRepository {
+  findById(id: string): Promise<Observation | undefined>
   insert(observation: NewObservation): Promise<Observation>
 }
 
 export class DrizzleObservationRepository implements ObservationRepository {
+  async findById(id: string) {
+    const db = getDb()
+    const [row] = await db.select().from(observations).where(eq(observations.id, id))
+    if (!row) return undefined
+
+    const staff = await db
+      .select({ userId: observationStaff.userId })
+      .from(observationStaff)
+      .where(eq(observationStaff.observationId, id))
+    return { ...row, staffIds: staff.map((s) => s.userId) }
+  }
+
   async insert({ staffIds, ...values }: NewObservation) {
     return getDb().transaction(async (tx) => {
       const [row] = await tx.insert(observations).values(values).returning()

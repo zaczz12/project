@@ -102,9 +102,12 @@ All routes are under `/api`. Request and response bodies are JSON.
 
 | Method | Path | What it does |
 | --- | --- | --- |
+| `GET` | `/observations/:id` | One observation, with everything recorded for it |
 | `POST` | `/observations` | Saves a new observation. Returns 201 |
 
 The observation's `id`, `createdAt` and `updatedAt` come from the device, since observations are created offline. Times must include a timezone, e.g. `2026-10-09T09:30:00+11:00`.
+
+Rangers can only view observations they created (403 otherwise).
 
 Errors look like `{ "error": "Observation not found" }`, sometimes with a `details` field.
 

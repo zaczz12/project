@@ -36,3 +36,5 @@ export const createObservationBody = z.object({
 })
 
 export type CreateObservationInput = z.infer<typeof createObservationBody>
+
+export const observationIdParam = z.object({ id: z.uuid() })
