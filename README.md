@@ -77,6 +77,8 @@ src/          React frontend
 server/       Backend code (Hono app, and later controllers, services and repositories)
   app.ts      The Hono app and its routes, all under /api
   dev.ts      Starts the API locally on port 3000 (development only)
+  errors.ts   Errors thrown by services, and the handler that turns them into JSON responses
+  middleware/ Hono middleware, e.g. working out the current user
   db/
     client.ts   Database connection (Drizzle + postgres.js)
     schema.ts   All tables, defined in TypeScript
@@ -87,6 +89,14 @@ public/       Static files served as is
 ```
 
 Backend files import each other with a `.js` extension (for example `import app from './app.js'`) even though the files are `.ts`. This is how Node handles ES modules and it is needed for the code to run on Vercel.
+
+## API
+
+All routes are under `/api`. Request and response bodies are JSON.
+
+Errors look like `{ "error": "Observation not found" }`, sometimes with a `details` field.
+
+**Logging in is not built yet (W18DAPPLE-1).** Until it is, send the user's ID in an `X-User-Id` header. Requests without it get a 401. This is temporary and is handled in `server/middleware/current-user.ts`.
 
 ## Testing
 
