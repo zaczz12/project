@@ -1,7 +1,7 @@
 import type {
-  ActivityCategory,
+  User,
   Location,
-  User
+  ActivityCategory
 } from '../types/observation'
 
 export const currentUser: User = {

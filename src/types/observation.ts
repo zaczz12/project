@@ -19,8 +19,8 @@ export type ActivityCategory = {
 export type ObservationForm = {
   category: string
   observedAt: string
-  staffIds: string[]
-  siteId: string
+  userIds: string[]
+  locationId: string
   locationName: string
   notes: string
 }
