@@ -3,7 +3,12 @@ import type { z } from 'zod'
 import { badRequest, forbidden, notFound } from '../errors.js'
 import { requireUser, type AuthEnv, type CurrentUser } from '../middleware/current-user.js'
 import type { ObservationRepository } from './repository.js'
-import { createObservationBody, listObservationsQuery, observationIdParam } from './validation.js'
+import {
+  createObservationBody,
+  listObservationsQuery,
+  missingRequiredFields,
+  observationIdParam,
+} from './validation.js'
 
 async function parseBody<T extends z.ZodType>(c: Context, schema: T): Promise<z.infer<T>> {
   const body: unknown = await c.req.json().catch(() => {
@@ -57,6 +62,12 @@ export function observationRoutes(repo: ObservationRepository) {
 
   routes.post('/', async (c) => {
     const input = await parseBody(c, createObservationBody)
+    if (input.status === 'complete') {
+      const missing = missingRequiredFields(input)
+      if (missing.length > 0) {
+        throw badRequest('Observation is missing required fields', { missing })
+      }
+    }
     const user = c.get('user')
     const observation = await repo.insert({ ...input, createdBy: user.id, updatedBy: user.id })
     return c.json(observation, 201)

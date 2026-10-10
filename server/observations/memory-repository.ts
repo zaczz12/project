@@ -23,6 +23,8 @@ export class MemoryObservationRepository implements ObservationRepository {
 
   async insert(values: NewObservation) {
     const observation: Observation = {
+      categoryId: null,
+      categoryVersionId: null,
       status: 'draft',
       observedAt: null,
       siteId: null,

@@ -67,6 +67,15 @@ describe('POST /api/observations', () => {
     })
   })
 
+  test('creates a draft with only the device fields', async () => {
+    const now = new Date().toISOString()
+
+    const res = await send('POST', '', { id: randomUUID(), status: 'draft', createdAt: now, updatedAt: now })
+
+    expect(res.status).toBe(201)
+    expect((await readJson(res)).status).toBe('draft')
+  })
+
   test('returns 400 for an invalid body', async () => {
     const res = await send('POST', '', { ...completeBody(), status: 'finished' })
 
@@ -82,6 +91,13 @@ describe('POST /api/observations', () => {
     })
 
     expect(res.status).toBe(400)
+  })
+
+  test('returns 400 listing the fields a complete observation is missing', async () => {
+    const res = await send('POST', '', completeBody({ categoryId: null, categoryVersionId: null }))
+
+    expect(res.status).toBe(400)
+    expect((await readJson(res)).details).toEqual({ missing: ['categoryId'] })
   })
 
   test('returns 401 when not logged in', async () => {

@@ -81,7 +81,7 @@ server/       Backend code (Hono app, and later controllers, services and reposi
   middleware/ Hono middleware, e.g. working out the current user
   observations/
     routes.ts      Controller: the /api/observations routes
-    validation.ts  Request body checks
+    validation.ts  Request body checks and the rules for a complete observation
     repository.ts  Database queries, behind an interface so they can be tested without a database
   db/
     client.ts   Database connection (Drizzle + postgres.js)
@@ -104,9 +104,11 @@ All routes are under `/api`. Request and response bodies are JSON.
 | --- | --- | --- |
 | `GET` | `/observations` | The current user's observations, most recently edited first. `?status=draft` or `?status=complete` filters them |
 | `GET` | `/observations/:id` | One observation, with everything recorded for it |
-| `POST` | `/observations` | Saves a new observation. Returns 201 |
+| `POST` | `/observations` | Saves a new observation (draft or complete). Returns 201 |
 
 The observation's `id`, `createdAt` and `updatedAt` come from the device, since observations are created offline. Times must include a timezone, e.g. `2026-10-09T09:30:00+11:00`.
+
+A draft can be saved with nothing filled in. Saving with `"status": "complete"` needs an activity category (`categoryId` and `categoryVersionId`), `observedAt`, at least one ID in `staffIds`, and either a `siteId` or a typed `locationName`. Otherwise the response is 400 with the missing fields in `details.missing`.
 
 Rangers can only view observations they created (403 otherwise).
 
@@ -159,7 +161,7 @@ How it is designed:
 - **Sync status is not stored on the server.** Pending, Synced and Failed only exist on the device. Anything in the database has been synced.
 - **Records are soft deleted.** Observations and photos get a `deleted_at` time instead of being removed, so deletions reach other devices and nothing is lost by mistake. Users, sites and species are deactivated or archived instead of deleted, because old observations still refer to them.
 - **Conflict detection fields.** `version` goes up on every edit, `created_at` and `updated_at` are the device's times, and `server_updated_at` is set by the server on every write so devices can ask for changes since their last sync.
-- **Database checks.** A complete (non draft) observation must have a date and time and either a site or a typed location name. Coordinates must be valid. Usernames, emails, site names and category names are unique ignoring case.
+- **Database checks.** A complete (non draft) observation must have an activity category, a date and time and either a site or a typed location name. Drafts can be saved without any of these. Coordinates must be valid. Usernames, emails, site names and category names are unique ignoring case.
 
 `updated_at` and `server_updated_at` are updated by Drizzle when rows are changed through the app. Changes made directly in SQL do not update them.
 

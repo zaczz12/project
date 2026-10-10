@@ -136,12 +136,9 @@ export const observations = pgTable(
   'observations',
   {
     id: uuid().primaryKey(),
-    categoryId: uuid()
-      .notNull()
-      .references(() => categories.id),
-    categoryVersionId: uuid()
-      .notNull()
-      .references(() => categoryVersions.id),
+    // Optional so a draft can be saved before an activity is chosen
+    categoryId: uuid().references(() => categories.id),
+    categoryVersionId: uuid().references(() => categoryVersions.id),
     status: observationStatus().notNull().default('draft'),
     observedAt: timestamp({ withTimezone: true }),
 
@@ -185,7 +182,7 @@ export const observations = pgTable(
     index('observations_server_updated_at_idx').on(t.serverUpdatedAt),
     check(
       'observations_complete_check',
-      sql`${t.status} = 'draft' or (${t.observedAt} is not null and (${t.siteId} is not null or ${t.locationName} is not null))`,
+      sql`${t.status} = 'draft' or (${t.categoryId} is not null and ${t.categoryVersionId} is not null and ${t.observedAt} is not null and (${t.siteId} is not null or ${t.locationName} is not null))`,
     ),
     check('observations_latitude_check', sql`${t.latitude} between -90 and 90`),
     check('observations_longitude_check', sql`${t.longitude} between -180 and 180`),
