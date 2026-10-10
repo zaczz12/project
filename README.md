@@ -79,6 +79,10 @@ server/       Backend code (Hono app, and later controllers, services and reposi
   dev.ts      Starts the API locally on port 3000 (development only)
   errors.ts   Errors thrown by services, and the handler that turns them into JSON responses
   middleware/ Hono middleware, e.g. working out the current user
+  observations/
+    routes.ts      Controller: the /api/observations routes
+    validation.ts  Request body checks
+    repository.ts  Database queries, behind an interface so they can be tested without a database
   db/
     client.ts   Database connection (Drizzle + postgres.js)
     schema.ts   All tables, defined in TypeScript
@@ -93,6 +97,14 @@ Backend files import each other with a `.js` extension (for example `import app 
 ## API
 
 All routes are under `/api`. Request and response bodies are JSON.
+
+### Observations
+
+| Method | Path | What it does |
+| --- | --- | --- |
+| `POST` | `/observations` | Saves a new observation. Returns 201 |
+
+The observation's `id`, `createdAt` and `updatedAt` come from the device, since observations are created offline. Times must include a timezone, e.g. `2026-10-09T09:30:00+11:00`.
 
 Errors look like `{ "error": "Observation not found" }`, sometimes with a `details` field.
 
