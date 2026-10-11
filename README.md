@@ -74,7 +74,7 @@ Quick checks:
 
 ```
 src/          React frontend
-server/       Backend code (Hono app, and later controllers, services and repositories)
+server/       Backend code (Hono app, controllers, services and repositories)
   app.ts      The Hono app and its routes, all under /api
   dev.ts      Starts the API locally on port 3000 (development only)
   errors.ts   Errors thrown by services, and the handler that turns them into JSON responses
@@ -82,7 +82,8 @@ server/       Backend code (Hono app, and later controllers, services and reposi
   observations/
     routes.ts      Controller: the /api/observations routes
     validation.ts  Request body checks and the rules for a complete observation
-    repository.ts  Database queries, behind an interface so they can be tested without a database
+    service.ts     Business rules (drafts, ownership)
+    repository.ts  Database queries, behind an interface so the service can be tested without a database
   db/
     client.ts   Database connection (Drizzle + postgres.js)
     schema.ts   All tables, defined in TypeScript

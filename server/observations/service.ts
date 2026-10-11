@@ -1,0 +1,104 @@
+import { badRequest, conflict, forbidden, notFound } from '../errors.js'
+import type { CurrentUser } from '../middleware/current-user.js'
+import type { Observation, ObservationRepository, ObservationStatus } from './repository.js'
+import { missingRequiredFields, type CreateObservationInput } from './validation.js'
+
+type ReferenceFields = {
+  categoryId?: string | null
+  categoryVersionId?: string | null
+  siteId?: string | null
+  staffIds?: string[]
+}
+
+export class ObservationService {
+  private readonly repo: ObservationRepository
+
+  constructor(repo: ObservationRepository) {
+    this.repo = repo
+  }
+
+  // The user's own observations, including drafts
+  list(user: CurrentUser, status?: ObservationStatus) {
+    return this.repo.listByCreator(user.id, status)
+  }
+
+  get(user: CurrentUser, id: string) {
+    return this.findOwn(user, id)
+  }
+
+  // Saves a new observation. The device may send the same observation again if it
+  // never got the response, so an ID the user already uploaded returns the existing record.
+  async create(user: CurrentUser, input: CreateObservationInput): Promise<{ observation: Observation; created: boolean }> {
+    const existing = await this.repo.findById(input.id)
+    if (existing) {
+      if (existing.createdBy !== user.id) {
+        throw conflict('An observation with this ID already exists')
+      }
+      return { observation: existing, created: false }
+    }
+
+    const staffIds = [...new Set(input.staffIds)]
+    if (input.status === 'complete') {
+      this.checkComplete({ ...input, staffIds })
+    }
+    await this.checkReferences({ ...input, staffIds })
+
+    const observation = await this.repo.insert({
+      ...input,
+      staffIds,
+      createdBy: user.id,
+      updatedBy: user.id,
+    })
+    return { observation, created: true }
+  }
+
+  // Rangers can only see observations they created. Wider access for
+  // supervisors and administrators comes with W18DAPPLE-3.
+  private async findOwn(user: CurrentUser, id: string) {
+    const observation = await this.repo.findById(id)
+    if (!observation || observation.deletedAt) {
+      throw notFound('Observation not found')
+    }
+    if (observation.createdBy !== user.id) {
+      throw forbidden('You can only access observations you created')
+    }
+    return observation
+  }
+
+  private checkComplete(fields: Parameters<typeof missingRequiredFields>[0]) {
+    const missing = missingRequiredFields(fields)
+    if (missing.length > 0) {
+      throw badRequest('Observation is missing required fields', { missing })
+    }
+  }
+
+  // Makes sure the category, site and staff the observation refers to exist,
+  // so a bad ID gets a clear error instead of a database error.
+  private async checkReferences(fields: ReferenceFields) {
+    const { categoryId, categoryVersionId, siteId, staffIds } = fields
+
+    if (categoryVersionId && !categoryId) {
+      throw badRequest('categoryVersionId needs a categoryId')
+    }
+    if (categoryId) {
+      if (!categoryVersionId) {
+        throw badRequest('categoryId needs a categoryVersionId')
+      }
+      if (!(await this.repo.categoryVersionExists(categoryId, categoryVersionId))) {
+        throw badRequest('Unknown activity category or version')
+      }
+    }
+
+    if (siteId && !(await this.repo.activeSiteExists(siteId))) {
+      throw badRequest('Unknown monitoring site')
+    }
+
+    if (staffIds && staffIds.length > 0) {
+      const found = new Set(await this.repo.findActiveUserIds(staffIds))
+      const unknown = staffIds.filter((id) => !found.has(id))
+      if (unknown.length > 0) {
+        throw badRequest('Unknown staff members', { staffIds: unknown })
+      }
+    }
+  }
+}

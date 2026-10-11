@@ -1,5 +1,5 @@
-// Database access for observations. Routes talk to the ObservationRepository
-// interface so they can be tested without a database.
+// Database access for observations. The service talks to the ObservationRepository
+// interface so it can be tested without a database.
 import { and, desc, eq, inArray, isNull } from 'drizzle-orm'
 import { getDb } from '../db/client.js'
 import { categoryVersions, observationStaff, observations, sites, users } from '../db/schema.js'

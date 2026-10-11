@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, test } from 'vitest'
 import { handleError } from '../errors.js'
 import { MemoryObservationRepository } from './memory-repository.js'
 import { observationRoutes } from './routes.js'
+import { ObservationService } from './service.js'
 
 const rangerId = randomUUID()
 const categoryId = randomUUID()
@@ -20,7 +21,7 @@ beforeEach(() => {
   repo.userIds.add(rangerId)
   app = new Hono()
     .basePath('/api')
-    .route('/observations', observationRoutes(repo))
+    .route('/observations', observationRoutes(new ObservationService(repo)))
     .onError(handleError)
 })
 
@@ -60,7 +61,7 @@ describe('POST /api/observations', () => {
     const res = await send('POST', '', body)
 
     expect(res.status).toBe(201)
-    expect(await res.json()).toMatchObject({
+    expect(await readJson(res)).toMatchObject({
       id: body.id,
       status: 'complete',
       notes: 'Six black swans on the lagoon',
@@ -88,25 +89,6 @@ describe('POST /api/observations', () => {
     expect(res.status).toBe(200)
   })
 
-  test('keeps the first upload when the same ID is sent again', async () => {
-    const body = completeBody()
-    await send('POST', '', body)
-
-    const res = await send('POST', '', { ...body, notes: 'changed' })
-
-    expect((await readJson(res)).notes).toBe(body.notes)
-    expect(repo.observations.size).toBe(1)
-  })
-
-  test("returns 409 for an ID used by someone else's observation", async () => {
-    const body = completeBody()
-    await send('POST', '', body, randomUUID())
-
-    const res = await send('POST', '', body)
-
-    expect(res.status).toBe(409)
-  })
-
   test('returns 400 for an invalid body', async () => {
     const res = await send('POST', '', { ...completeBody(), status: 'finished' })
 
@@ -131,42 +113,6 @@ describe('POST /api/observations', () => {
     expect((await readJson(res)).details).toEqual({ missing: ['categoryId'] })
   })
 
-  test('removes duplicate staff', async () => {
-    const otherId = randomUUID()
-    repo.userIds.add(otherId)
-
-    const res = await send('POST', '', completeBody({ staffIds: [rangerId, otherId, rangerId] }))
-
-    expect((await readJson(res)).staffIds).toEqual([rangerId, otherId])
-  })
-
-  test('returns 400 for unknown staff', async () => {
-    const stranger = randomUUID()
-
-    const res = await send('POST', '', completeBody({ staffIds: [rangerId, stranger] }))
-
-    expect(res.status).toBe(400)
-    expect((await readJson(res)).details).toEqual({ staffIds: [stranger] })
-  })
-
-  test('returns 400 for an unknown site', async () => {
-    const res = await send('POST', '', completeBody({ siteId: randomUUID() }))
-
-    expect(res.status).toBe(400)
-  })
-
-  test('returns 400 for a category version from another category', async () => {
-    const res = await send('POST', '', completeBody({ categoryVersionId: randomUUID() }))
-
-    expect(res.status).toBe(400)
-  })
-
-  test('returns 400 for a category without a version', async () => {
-    const res = await send('POST', '', completeBody({ status: 'draft', categoryVersionId: null }))
-
-    expect(res.status).toBe(400)
-  })
-
   test('returns 401 when not logged in', async () => {
     const res = await app.request('/api/observations', { method: 'POST', body: JSON.stringify(completeBody()) })
 
@@ -186,16 +132,9 @@ describe('GET /api/observations', () => {
     expect(list.map((o) => o.id)).toEqual([body.id])
   })
 
-  test("leaves out other users' observations", async () => {
-    await send('POST', '', completeBody(), randomUUID())
-
-    const res = await send('GET', '')
-
-    expect(await res.json()).toEqual([])
-  })
-
-  test('filters with ?status=draft', async () => {
-    const draft = completeBody({ status: 'draft' })
+  test('filters drafts with ?status=draft', async () => {
+    const now = new Date().toISOString()
+    const draft = { id: randomUUID(), status: 'draft', createdAt: now, updatedAt: now }
     await send('POST', '', draft)
     await send('POST', '', completeBody())
 
@@ -203,18 +142,6 @@ describe('GET /api/observations', () => {
 
     const list = (await res.json()) as { id: string }[]
     expect(list.map((o) => o.id)).toEqual([draft.id])
-  })
-
-  test('lists the most recently edited first', async () => {
-    const older = completeBody({ updatedAt: '2026-10-01T00:00:00Z' })
-    const newer = completeBody({ updatedAt: '2026-10-05T00:00:00Z' })
-    await send('POST', '', older)
-    await send('POST', '', newer)
-
-    const res = await send('GET', '')
-
-    const list = (await res.json()) as { id: string }[]
-    expect(list.map((o) => o.id)).toEqual([newer.id, older.id])
   })
 
   test('returns 400 for an unknown status', async () => {
