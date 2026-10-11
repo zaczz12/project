@@ -30,6 +30,29 @@ export default function ObservationForm({
     updateField('userIds', updatedStaff)
   }
 
+  function gpsLocation() {
+    if (!navigator.geolocation) {
+      alert("GPS Location not supported");
+      return;
+    }
+    navigator.geolocation.getCurrentPosition(
+      (coordinates) => {
+        const latitude = coordinates.coords.latitude;
+        const longitude = coordinates.coords.longitude;
+        console.log("Got GPS coordinates:", latitude, longitude);
+        onChange({
+          ...form,
+          latitude: latitude,
+          longitude: longitude,
+        });
+      },
+      (error) => {
+        console.error("Error retrieving location:", error);
+        alert("Unable to retrieve GPS location.");
+      }
+    );
+  }
+
   return (
     <section>
       <h2>
@@ -150,6 +173,7 @@ export default function ObservationForm({
       <div className="gps-section">
         <button 
           type="button" 
+          onClick={gpsLocation}
         >
           Get Current Coordinates
         </button>
