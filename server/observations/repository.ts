@@ -1,6 +1,6 @@
 // Database access for observations. The service talks to the ObservationRepository
 // interface so it can be tested without a database.
-import { and, desc, eq, inArray, isNull } from 'drizzle-orm'
+import { and, desc, eq, inArray, isNull, sql } from 'drizzle-orm'
 import { getDb } from '../db/client.js'
 import { categoryVersions, observationStaff, observations, sites, users } from '../db/schema.js'
 
@@ -14,6 +14,13 @@ export type NewObservation = Omit<
   'version' | 'serverUpdatedAt' | 'deletedAt'
 > & { staffIds: string[] }
 
+export type ObservationChanges = Partial<
+  Pick<
+    NewObservation,
+    'status' | 'categoryId' | 'categoryVersionId' | 'observedAt' | 'siteId' | 'locationName' | 'notes' | 'data' | 'staffIds'
+  >
+> & { updatedBy: string; updatedAt: Date }
+
 export type ObservationStatus = ObservationRow['status']
 
 export interface ObservationRepository {
@@ -21,6 +28,8 @@ export interface ObservationRepository {
   // Observations the user created that have not been deleted, most recently edited first
   listByCreator(userId: string, status?: ObservationStatus): Promise<Observation[]>
   insert(observation: NewObservation): Promise<Observation>
+  // Applies the changes and increases the version. Staff are replaced if staffIds is given.
+  update(id: string, changes: ObservationChanges): Promise<Observation>
 
   // Checks for the records an observation refers to
   categoryVersionExists(categoryId: string, categoryVersionId: string): Promise<boolean>
@@ -80,6 +89,30 @@ export class DrizzleObservationRepository implements ObservationRepository {
           .values(staffIds.map((userId) => ({ observationId: row.id, userId })))
       }
       return { ...row, staffIds }
+    })
+  }
+
+  async update(id: string, { staffIds, ...changes }: ObservationChanges) {
+    return getDb().transaction(async (tx) => {
+      const [row] = await tx
+        .update(observations)
+        .set({ ...changes, version: sql`${observations.version} + 1` })
+        .where(eq(observations.id, id))
+        .returning()
+
+      if (staffIds) {
+        await tx.delete(observationStaff).where(eq(observationStaff.observationId, id))
+        if (staffIds.length > 0) {
+          await tx.insert(observationStaff).values(staffIds.map((userId) => ({ observationId: id, userId })))
+        }
+        return { ...row, staffIds }
+      }
+
+      const staff = await tx
+        .select({ userId: observationStaff.userId })
+        .from(observationStaff)
+        .where(eq(observationStaff.observationId, id))
+      return { ...row, staffIds: staff.map((s) => s.userId) }
     })
   }
 

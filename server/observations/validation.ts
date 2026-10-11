@@ -37,6 +37,16 @@ export const createObservationBody = z.object({
 
 export type CreateObservationInput = z.infer<typeof createObservationBody>
 
+// Only the fields that are sent are changed. updatedAt is the device's time of the edit.
+export const updateObservationBody = z
+  .object({
+    ...observationFields,
+    updatedAt: deviceTime,
+  })
+  .partial()
+
+export type UpdateObservationInput = z.infer<typeof updateObservationBody>
+
 export const observationIdParam = z.object({ id: z.uuid() })
 
 export const listObservationsQuery = z.object({

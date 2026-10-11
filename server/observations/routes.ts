@@ -3,7 +3,12 @@ import type { z } from 'zod'
 import { badRequest, notFound } from '../errors.js'
 import { requireUser, type AuthEnv } from '../middleware/current-user.js'
 import type { ObservationService } from './service.js'
-import { createObservationBody, listObservationsQuery, observationIdParam } from './validation.js'
+import {
+  createObservationBody,
+  listObservationsQuery,
+  observationIdParam,
+  updateObservationBody,
+} from './validation.js'
 
 async function parseBody<T extends z.ZodType>(c: Context, schema: T): Promise<z.infer<T>> {
   const body: unknown = await c.req.json().catch(() => {
@@ -46,6 +51,12 @@ export function observationRoutes(service: ObservationService) {
     const input = await parseBody(c, createObservationBody)
     const { observation, created } = await service.create(c.get('user'), input)
     return c.json(observation, created ? 201 : 200)
+  })
+
+  routes.patch('/:id', async (c) => {
+    const id = idParam(c)
+    const input = await parseBody(c, updateObservationBody)
+    return c.json(await service.update(c.get('user'), id, input))
   })
 
   return routes

@@ -225,3 +225,94 @@ describe('ObservationService.get', () => {
     await expectApiError(service.get(ranger, observation.id), 403)
   })
 })
+
+describe('ObservationService.update', () => {
+  test('changes only the fields sent', async () => {
+    const input = complete({ notes: 'First count' })
+    await service.create(ranger, input)
+
+    const updated = await service.update(ranger, input.id, { notes: 'Recounted: 14 egrets' })
+
+    expect(updated).toMatchObject({ notes: 'Recounted: 14 egrets', siteId, staffIds: [ranger.id] })
+    expect((await service.get(ranger, input.id)).notes).toBe('Recounted: 14 egrets')
+  })
+
+  test('increases the version and records who edited it', async () => {
+    const input = complete()
+    await service.create(ranger, input)
+    const editedAt = new Date('2026-10-09T10:00:00Z')
+
+    const updated = await service.update(ranger, input.id, { notes: 'Edited', updatedAt: editedAt })
+
+    expect(updated.version).toBe(2)
+    expect(updated.updatedBy).toBe(ranger.id)
+    expect(updated.updatedAt).toEqual(editedAt)
+  })
+
+  test('completes a draft', async () => {
+    const input = draft({ notes: 'Started at the lagoon' })
+    await service.create(ranger, input)
+
+    const updated = await service.update(ranger, input.id, {
+      status: 'complete',
+      categoryId,
+      categoryVersionId,
+      observedAt: new Date(),
+      siteId,
+      staffIds: [ranger.id],
+    })
+
+    expect(updated.status).toBe('complete')
+    expect(updated.notes).toBe('Started at the lagoon')
+  })
+
+  test('will not complete a draft that is missing fields', async () => {
+    const input = draft()
+    await service.create(ranger, input)
+
+    const err = await expectApiError(service.update(ranger, input.id, { status: 'complete', siteId }), 400)
+
+    expect(err.details).toEqual({ missing: ['categoryId', 'observedAt', 'staffIds'] })
+  })
+
+  test('will not remove a required field from a complete observation', async () => {
+    const input = complete()
+    await service.create(ranger, input)
+
+    await expectApiError(service.update(ranger, input.id, { siteId: null }), 400)
+  })
+
+  test('will not turn a complete observation back into a draft', async () => {
+    const input = complete()
+    await service.create(ranger, input)
+
+    await expectApiError(service.update(ranger, input.id, { status: 'draft' }), 400)
+  })
+
+  test('replaces the staff present', async () => {
+    const input = complete()
+    await service.create(ranger, input)
+
+    const updated = await service.update(ranger, input.id, { staffIds: [otherRanger.id, otherRanger.id] })
+
+    expect(updated.staffIds).toEqual([otherRanger.id])
+  })
+
+  test('checks a changed site exists', async () => {
+    const input = complete()
+    await service.create(ranger, input)
+
+    await expectApiError(service.update(ranger, input.id, { siteId: randomUUID() }), 400)
+  })
+
+  test("returns 403 for someone else's observation", async () => {
+    const input = complete()
+    await service.create(otherRanger, input)
+
+    await expectApiError(service.update(ranger, input.id, { notes: 'Not mine' }), 403)
+  })
+
+  test('returns 404 for an unknown observation', async () => {
+    await expectApiError(service.update(ranger, randomUUID(), { notes: 'Missing' }), 404)
+  })
+})

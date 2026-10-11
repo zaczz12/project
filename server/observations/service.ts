@@ -1,7 +1,11 @@
 import { badRequest, conflict, forbidden, notFound } from '../errors.js'
 import type { CurrentUser } from '../middleware/current-user.js'
 import type { Observation, ObservationRepository, ObservationStatus } from './repository.js'
-import { missingRequiredFields, type CreateObservationInput } from './validation.js'
+import {
+  missingRequiredFields,
+  type CreateObservationInput,
+  type UpdateObservationInput,
+} from './validation.js'
 
 type ReferenceFields = {
   categoryId?: string | null
@@ -52,7 +56,32 @@ export class ObservationService {
     return { observation, created: true }
   }
 
-  // Rangers can only see observations they created. Wider access for
+  // Edits an observation the user created. Used both to correct a saved
+  // observation and to finish a draft.
+  async update(user: CurrentUser, id: string, input: UpdateObservationInput) {
+    const existing = await this.findOwn(user, id)
+
+    if (existing.status === 'complete' && input.status === 'draft') {
+      throw badRequest('A complete observation cannot be changed back to a draft')
+    }
+
+    const staffIds = input.staffIds && [...new Set(input.staffIds)]
+    const merged = { ...existing, ...input, staffIds: staffIds ?? existing.staffIds }
+    if (merged.status === 'complete') {
+      this.checkComplete(merged)
+    }
+
+    await this.checkReferences(merged)
+
+    return this.repo.update(id, {
+      ...input,
+      staffIds,
+      updatedBy: user.id,
+      updatedAt: input.updatedAt ?? new Date(),
+    })
+  }
+
+  // Rangers can only see and change observations they created. Wider access for
   // supervisors and administrators comes with W18DAPPLE-3.
   private async findOwn(user: CurrentUser, id: string) {
     const observation = await this.repo.findById(id)

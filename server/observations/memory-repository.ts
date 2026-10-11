@@ -1,6 +1,7 @@
 // In memory ObservationRepository for tests.
 import type {
   NewObservation,
+  ObservationChanges,
   Observation,
   ObservationRepository,
   ObservationStatus,
@@ -47,6 +48,21 @@ export class MemoryObservationRepository implements ObservationRepository {
     }
     this.observations.set(observation.id, structuredClone(observation))
     return observation
+  }
+
+  async update(id: string, { staffIds, ...changes }: ObservationChanges) {
+    const existing = this.observations.get(id)
+    if (!existing) throw new Error(`No observation ${id}`)
+
+    const updated: Observation = {
+      ...existing,
+      ...changes,
+      staffIds: staffIds ?? existing.staffIds,
+      version: existing.version + 1,
+      serverUpdatedAt: new Date(),
+    }
+    this.observations.set(id, structuredClone(updated))
+    return updated
   }
 
   async categoryVersionExists(categoryId: string, categoryVersionId: string) {

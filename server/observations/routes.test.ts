@@ -185,3 +185,41 @@ describe('GET /api/observations/:id', () => {
     expect(res.status).toBe(403)
   })
 })
+
+describe('PATCH /api/observations/:id', () => {
+  test('edits the observation and the change is there when reopened', async () => {
+    const body = completeBody()
+    await send('POST', '', body)
+
+    const res = await send('PATCH', `/${body.id}`, { notes: 'Seven black swans' })
+
+    expect(res.status).toBe(200)
+    expect(await res.json()).toMatchObject({ notes: 'Seven black swans', version: 2 })
+    const reopened = await send('GET', `/${body.id}`)
+    expect((await readJson(reopened)).notes).toBe('Seven black swans')
+  })
+
+  test('ignores fields that cannot be edited', async () => {
+    const body = completeBody()
+    await send('POST', '', body)
+
+    const res = await send('PATCH', `/${body.id}`, { createdBy: randomUUID(), version: 99 })
+
+    expect(await res.json()).toMatchObject({ createdBy: rangerId, version: 2 })
+  })
+
+  test('returns 400 for an invalid body', async () => {
+    const body = completeBody()
+    await send('POST', '', body)
+
+    const res = await send('PATCH', `/${body.id}`, { observedAt: 'yesterday' })
+
+    expect(res.status).toBe(400)
+  })
+
+  test('returns 404 for an unknown observation', async () => {
+    const res = await send('PATCH', `/${randomUUID()}`, { notes: 'Missing' })
+
+    expect(res.status).toBe(404)
+  })
+})
