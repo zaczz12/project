@@ -5,6 +5,8 @@ import { handleError } from './errors.js'
 import { DrizzleObservationRepository } from './observations/repository.js'
 import { observationRoutes } from './observations/routes.js'
 import { ObservationService } from './observations/service.js'
+import { DrizzleReferenceRepository } from './reference/repository.js'
+import { referenceRoutes } from './reference/routes.js'
 
 const app = new Hono().basePath('/api')
 
@@ -22,6 +24,8 @@ app.get('/health/db', async (c) => {
 })
 
 app.route('/observations', observationRoutes(new ObservationService(new DrizzleObservationRepository())))
+
+app.route('/', referenceRoutes(new DrizzleReferenceRepository()))
 
 app.onError(handleError)
 

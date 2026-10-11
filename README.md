@@ -79,6 +79,7 @@ server/       Backend code (Hono app, controllers, services and repositories)
   dev.ts      Starts the API locally on port 3000 (development only)
   errors.ts   Errors thrown by services, and the handler that turns them into JSON responses
   middleware/ Hono middleware, e.g. working out the current user
+  reference/  Lists for the observation form: categories, sites and staff
   observations/
     routes.ts      Controller: the /api/observations routes
     validation.ts  Request body checks and the rules for a complete observation
@@ -98,6 +99,16 @@ Backend files import each other with a `.js` extension (for example `import app 
 ## API
 
 All routes are under `/api`. Request and response bodies are JSON.
+
+### Lists for the observation form
+
+| Method | Path | What it does |
+| --- | --- | --- |
+| `GET` | `/categories` | Activity categories that are not archived, each with its latest `categoryVersionId` and field definitions. Save new observations with that version |
+| `GET` | `/sites` | Active named monitoring sites |
+| `GET` | `/staff` | Active staff accounts for choosing staff present (ID, display name and role only) |
+
+These will be cached on the device for offline use in W18DAPPLE-28.
 
 ### Observations
 
