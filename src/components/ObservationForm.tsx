@@ -1,0 +1,159 @@
+import {activityCategories, locations, allUsers} from '../data/mockData'
+import type {ObservationForm} from '../types/observation'
+import './ObservationForm.css'
+
+type Props = {
+  form: ObservationForm
+  onChange: (form: ObservationForm) => void
+}
+
+export default function ObservationForm({
+  form,
+  onChange
+}: Props) {
+
+  function updateField<Key extends keyof ObservationForm>(
+    field: Key,
+    value: ObservationForm[Key]
+  ) {
+    onChange({
+      ...form,
+      [field]: value
+    })
+  }
+
+  function toggleStaff(id: string) {
+    const updatedStaff = form.userIds.includes(id)
+      ? form.userIds.filter((staffId) => staffId !== id)
+      : [...form.userIds, id]
+
+    updateField('userIds', updatedStaff)
+  }
+
+  return (
+    <section>
+      <h2>
+        Observation details
+      </h2>
+      
+      {/* Activity category */}
+      <div>
+        <label> 
+          Activity category 
+        </label>
+
+        <select
+          id="activity-category"
+          value={form.category}
+          onChange={(event) =>
+            updateField('category', event.target.value)
+          }
+        >
+          <option value="">Select an activity</option>
+
+          {activityCategories.map((category) => (
+            <option
+              key={category.id}
+              value={category.id}
+            >
+              {category.name}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      {/* Date and time */}
+      <div>
+        <label htmlFor="observation-date">
+          Date and time 
+        </label>
+
+        <input
+          id="observation-date"
+          type="datetime-local"
+          value={form.observedAt}
+          onChange={(event) =>
+            updateField('observedAt', event.target.value)
+          }
+        />
+      </div>
+
+      {/* Staff selection */}
+      <fieldset>
+        <legend>Staff present </legend>
+
+        <div className="staff-scrolling">
+        {allUsers.map((user) => (
+          <label className="staff-1" key={user.id}>
+            <input
+              type="checkbox"
+              checked={form.userIds.includes(user.id)}
+              onChange={() => toggleStaff(user.id)}
+            />
+            {user.name}
+          </label>
+        ))}
+        </div>
+      </fieldset>
+
+      {/* Location */}
+      <div>
+        <label>
+          Location
+        </label>
+
+        <select
+          id="location"
+          value={form.locationId}
+          onChange={(event) =>
+            updateField('locationId', event.target.value)
+          }
+        >
+          <option value="">
+            Choose a location (or type a location below)
+          </option>
+
+          {locations.map((loc) => (
+            <option key={loc.id} value={loc.id}>
+              {loc.name}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      {/* Manual location entry */}
+      <div>
+        <label htmlFor="location-name">
+          Enter a location name: 
+        </label>
+
+        <input
+          id="location-name"
+          type="text"
+          placeholder="Enter a location name"
+          value={form.locationName}
+          onChange={(event) =>
+            updateField('locationName', event.target.value)
+          }
+        />
+      </div>
+
+      {/* Notes */}
+      <div>
+        <label>
+          Notes (optional)
+        </label>
+
+        <textarea
+          id="observation-notes"
+          rows={4}
+          value={form.notes}
+          onChange={(event) =>
+            updateField('notes', event.target.value)
+          }
+          placeholder="Enter additional notes"
+        />
+      </div>
+    </section>
+  )
+}
