@@ -305,6 +305,16 @@ describe('ObservationService.update', () => {
     await expectApiError(service.update(ranger, input.id, { siteId: randomUUID() }), 400)
   })
 
+  test('still allows edits after the site is archived', async () => {
+    const input = complete()
+    await service.create(ranger, input)
+    repo.siteIds.delete(siteId)
+
+    const updated = await service.update(ranger, input.id, { notes: 'Fixed a typo' })
+
+    expect(updated.notes).toBe('Fixed a typo')
+  })
+
   test("returns 403 for someone else's observation", async () => {
     const input = complete()
     await service.create(otherRanger, input)

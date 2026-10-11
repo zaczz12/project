@@ -71,7 +71,14 @@ export class ObservationService {
       this.checkComplete(merged)
     }
 
-    await this.checkReferences(merged)
+    // Only check what changed, so an observation at a site that has since been
+    // archived can still be edited
+    const categoryChanged = input.categoryId !== undefined || input.categoryVersionId !== undefined
+    await this.checkReferences({
+      ...(categoryChanged && { categoryId: merged.categoryId, categoryVersionId: merged.categoryVersionId }),
+      siteId: input.siteId,
+      staffIds,
+    })
 
     return this.repo.update(id, {
       ...input,
