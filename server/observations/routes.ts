@@ -1,6 +1,6 @@
 import { Hono, type Context } from 'hono'
 import type { z } from 'zod'
-import { badRequest, forbidden, notFound } from '../errors.js'
+import { badRequest, conflict, forbidden, notFound } from '../errors.js'
 import { requireUser, type AuthEnv, type CurrentUser } from '../middleware/current-user.js'
 import type { ObservationRepository } from './repository.js'
 import {
@@ -99,6 +99,18 @@ export function observationRoutes(repo: ObservationRepository) {
 
   routes.post('/', async (c) => {
     const input = await parseBody(c, createObservationBody)
+    const user = c.get('user')
+
+    // The device may send the same observation again if it never got the response,
+    // so an ID the user already uploaded returns the existing record
+    const existing = await repo.findById(input.id)
+    if (existing) {
+      if (existing.createdBy !== user.id) {
+        throw conflict('An observation with this ID already exists')
+      }
+      return c.json(existing, 200)
+    }
+
     const staffIds = [...new Set(input.staffIds)]
     if (input.status === 'complete') {
       const missing = missingRequiredFields({ ...input, staffIds })
@@ -108,7 +120,6 @@ export function observationRoutes(repo: ObservationRepository) {
     }
     await checkReferences(repo, { ...input, staffIds })
 
-    const user = c.get('user')
     const observation = await repo.insert({ ...input, staffIds, createdBy: user.id, updatedBy: user.id })
     return c.json(observation, 201)
   })

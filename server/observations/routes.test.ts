@@ -79,6 +79,34 @@ describe('POST /api/observations', () => {
     expect((await readJson(res)).status).toBe('draft')
   })
 
+  test('returns 200 when the same observation is uploaded again', async () => {
+    const body = completeBody()
+    await send('POST', '', body)
+
+    const res = await send('POST', '', body)
+
+    expect(res.status).toBe(200)
+  })
+
+  test('keeps the first upload when the same ID is sent again', async () => {
+    const body = completeBody()
+    await send('POST', '', body)
+
+    const res = await send('POST', '', { ...body, notes: 'changed' })
+
+    expect((await readJson(res)).notes).toBe(body.notes)
+    expect(repo.observations.size).toBe(1)
+  })
+
+  test("returns 409 for an ID used by someone else's observation", async () => {
+    const body = completeBody()
+    await send('POST', '', body, randomUUID())
+
+    const res = await send('POST', '', body)
+
+    expect(res.status).toBe(409)
+  })
+
   test('returns 400 for an invalid body', async () => {
     const res = await send('POST', '', { ...completeBody(), status: 'finished' })
 

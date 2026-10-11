@@ -104,7 +104,7 @@ All routes are under `/api`. Request and response bodies are JSON.
 | --- | --- | --- |
 | `GET` | `/observations` | The current user's observations, most recently edited first. `?status=draft` or `?status=complete` filters them |
 | `GET` | `/observations/:id` | One observation, with everything recorded for it |
-| `POST` | `/observations` | Saves a new observation (draft or complete). Returns 201 |
+| `POST` | `/observations` | Saves a new observation (draft or complete). Returns 201, or 200 if this ID was already uploaded |
 
 The observation's `id`, `createdAt` and `updatedAt` come from the device, since observations are created offline. Times must include a timezone, e.g. `2026-10-09T09:30:00+11:00`.
 
