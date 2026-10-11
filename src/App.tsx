@@ -1,6 +1,7 @@
 import { BrowserRouter, Route, Routes } from 'react-router-dom'
 import HeaderAndFooter from './layouts/HeaderAndFooter'
 import Home from './pages/Home'
+import Login from './pages/Login'
 import Maps from './pages/Maps'
 import Records from './pages/Records'
 import Report from './pages/Report'
@@ -11,6 +12,7 @@ export default function App() {
   return (
     <BrowserRouter>
       <Routes>
+        <Route path="/login" element={<Login />} />
         <Route element={<HeaderAndFooter />}>
           <Route path="/" element={<Home />} />
           <Route path="/records" element={<Records />} />
