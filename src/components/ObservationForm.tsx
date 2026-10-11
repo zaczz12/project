@@ -136,6 +136,23 @@ export default function ObservationForm({
             updateField('locationName', event.target.value)
           }
         />
+
+      </div>
+
+      {/* Coordinates */}
+      {form.latitude != null && form.longitude != null ? (
+          <label className="gps-coordinates-text">
+            Latitude: {form.latitude.toFixed(5)} | Longitude: {form.longitude.toFixed(5)}
+          </label>
+        ) : (
+          <label>No Coordinates</label>
+        )} 
+      <div className="gps-section">
+        <button 
+          type="button" 
+        >
+          Get Current Coordinates
+        </button>
       </div>
 
       {/* Notes */}
