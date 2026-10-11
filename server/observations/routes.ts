@@ -59,5 +59,10 @@ export function observationRoutes(service: ObservationService) {
     return c.json(await service.update(c.get('user'), id, input))
   })
 
+  routes.delete('/:id', async (c) => {
+    await service.delete(c.get('user'), idParam(c))
+    return c.body(null, 204)
+  })
+
   return routes
 }

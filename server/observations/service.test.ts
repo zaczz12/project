@@ -326,3 +326,52 @@ describe('ObservationService.update', () => {
     await expectApiError(service.update(ranger, randomUUID(), { notes: 'Missing' }), 404)
   })
 })
+
+describe('ObservationService.delete', () => {
+  test('soft deletes the observation', async () => {
+    const input = complete()
+    await service.create(ranger, input)
+
+    await service.delete(ranger, input.id)
+
+    const stored = repo.observations.get(input.id)
+    expect(stored?.deletedAt).toBeInstanceOf(Date)
+    expect(stored?.version).toBe(2)
+  })
+
+  test('a deleted observation can no longer be seen or edited', async () => {
+    const input = complete()
+    await service.create(ranger, input)
+
+    await service.delete(ranger, input.id)
+
+    expect(await service.list(ranger)).toEqual([])
+    await expectApiError(service.get(ranger, input.id), 404)
+    await expectApiError(service.update(ranger, input.id, { notes: 'Too late' }), 404)
+  })
+
+  test('drafts can be deleted', async () => {
+    const input = draft()
+    await service.create(ranger, input)
+
+    await service.delete(ranger, input.id)
+
+    expect(await service.list(ranger)).toEqual([])
+  })
+
+  test("returns 403 for someone else's observation", async () => {
+    const input = complete()
+    await service.create(otherRanger, input)
+
+    await expectApiError(service.delete(ranger, input.id), 403)
+    expect(repo.observations.get(input.id)?.deletedAt).toBeNull()
+  })
+
+  test('returns 404 when already deleted', async () => {
+    const input = complete()
+    await service.create(ranger, input)
+    await service.delete(ranger, input.id)
+
+    await expectApiError(service.delete(ranger, input.id), 404)
+  })
+})

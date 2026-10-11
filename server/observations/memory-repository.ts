@@ -65,6 +65,19 @@ export class MemoryObservationRepository implements ObservationRepository {
     return updated
   }
 
+  async softDelete(id: string, userId: string, at: Date) {
+    const existing = this.observations.get(id)
+    if (!existing) throw new Error(`No observation ${id}`)
+
+    this.observations.set(id, {
+      ...existing,
+      deletedAt: at,
+      updatedAt: at,
+      updatedBy: userId,
+      version: existing.version + 1,
+    })
+  }
+
   async categoryVersionExists(categoryId: string, categoryVersionId: string) {
     return this.categoryVersions.get(categoryId)?.includes(categoryVersionId) ?? false
   }

@@ -223,3 +223,21 @@ describe('PATCH /api/observations/:id', () => {
     expect(res.status).toBe(404)
   })
 })
+
+describe('DELETE /api/observations/:id', () => {
+  test('deletes the observation', async () => {
+    const body = completeBody()
+    await send('POST', '', body)
+
+    const res = await send('DELETE', `/${body.id}`)
+
+    expect(res.status).toBe(204)
+    expect((await send('GET', `/${body.id}`)).status).toBe(404)
+  })
+
+  test('returns 404 for an unknown observation', async () => {
+    const res = await send('DELETE', `/${randomUUID()}`)
+
+    expect(res.status).toBe(404)
+  })
+})

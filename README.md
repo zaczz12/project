@@ -82,7 +82,7 @@ server/       Backend code (Hono app, controllers, services and repositories)
   observations/
     routes.ts      Controller: the /api/observations routes
     validation.ts  Request body checks and the rules for a complete observation
-    service.ts     Business rules (drafts, ownership, editing)
+    service.ts     Business rules (drafts, ownership, editing, deleting)
     repository.ts  Database queries, behind an interface so the service can be tested without a database
   db/
     client.ts   Database connection (Drizzle + postgres.js)
@@ -107,12 +107,13 @@ All routes are under `/api`. Request and response bodies are JSON.
 | `GET` | `/observations/:id` | One observation, with everything recorded for it |
 | `POST` | `/observations` | Saves a new observation (draft or complete). Returns 201, or 200 if this ID was already uploaded |
 | `PATCH` | `/observations/:id` | Edits an observation. Only the fields sent are changed. Also used to finish a draft |
+| `DELETE` | `/observations/:id` | Deletes an observation (soft delete). Returns 204 |
 
 The observation's `id`, `createdAt` and `updatedAt` come from the device, since observations are created offline. Times must include a timezone, e.g. `2026-10-09T09:30:00+11:00`.
 
 A draft can be saved with nothing filled in. Saving with `"status": "complete"` (or changing a draft to complete) needs an activity category (`categoryId` and `categoryVersionId`), `observedAt`, at least one ID in `staffIds`, and either a `siteId` or a typed `locationName`. Otherwise the response is 400 with the missing fields in `details.missing`. A complete observation cannot be turned back into a draft.
 
-Rangers can only view and edit observations they created (403 otherwise).
+Rangers can only view, edit and delete observations they created (403 otherwise). Deleted observations return 404.
 
 Errors look like `{ "error": "Observation not found" }`, sometimes with a `details` field.
 

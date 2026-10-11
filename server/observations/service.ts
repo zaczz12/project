@@ -88,6 +88,12 @@ export class ObservationService {
     })
   }
 
+  // The app asks the user to confirm before calling this
+  async delete(user: CurrentUser, id: string) {
+    await this.findOwn(user, id)
+    await this.repo.softDelete(id, user.id, new Date())
+  }
+
   // Rangers can only see and change observations they created. Wider access for
   // supervisors and administrators comes with W18DAPPLE-3.
   private async findOwn(user: CurrentUser, id: string) {

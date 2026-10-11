@@ -30,6 +30,8 @@ export interface ObservationRepository {
   insert(observation: NewObservation): Promise<Observation>
   // Applies the changes and increases the version. Staff are replaced if staffIds is given.
   update(id: string, changes: ObservationChanges): Promise<Observation>
+  // Marks the observation as deleted. The row is kept so the deletion can sync to other devices.
+  softDelete(id: string, userId: string, at: Date): Promise<void>
 
   // Checks for the records an observation refers to
   categoryVersionExists(categoryId: string, categoryVersionId: string): Promise<boolean>
@@ -114,6 +116,13 @@ export class DrizzleObservationRepository implements ObservationRepository {
         .where(eq(observationStaff.observationId, id))
       return { ...row, staffIds: staff.map((s) => s.userId) }
     })
+  }
+
+  async softDelete(id: string, userId: string, at: Date) {
+    await getDb()
+      .update(observations)
+      .set({ deletedAt: at, updatedAt: at, updatedBy: userId, version: sql`${observations.version} + 1` })
+      .where(eq(observations.id, id))
   }
 
   async categoryVersionExists(categoryId: string, categoryVersionId: string) {
