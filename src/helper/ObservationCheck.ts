@@ -21,22 +21,3 @@ export function emptyObservation(
   }
 }
 
-// export function validateObservation(
-//   form: ObservationForm
-// ): string | null {
-//   if (!form.category) {
-//     return 'Select an activity category.'
-//   }
-
-//   if (
-//     !form.observedAt ||
-//     Number.isNaN(new Date(form.observedAt).getTime())
-//   ) {
-//     return 'Enter a valid date and time.'
-//   }
-
-//   if (form.userIds.length === 0) {
-//     return 'Select at least one staff member.'
-//   }
-//   return null
-// }

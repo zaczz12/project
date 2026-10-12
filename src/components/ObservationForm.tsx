@@ -1,5 +1,6 @@
 import {activityCategories, locations, allUsers} from '../data/mockData'
 import type {ObservationForm} from '../types/observation'
+import CoordinateInput from './Coordinate'
 import './ObservationForm.css'
 
 type Props = {
@@ -163,20 +164,29 @@ export default function ObservationForm({
       </div>
 
       {/* Coordinates */}
-      {form.latitude != null && form.longitude != null ? (
-          <label className="gps-coordinates-text">
-            Latitude: {form.latitude.toFixed(5)} | Longitude: {form.longitude.toFixed(5)}
-          </label>
-        ) : (
-          <label>No Coordinates</label>
-        )} 
       <div className="gps-section">
+        <CoordinateInput
+          id="latitude-value"
+          label="latitude: "
+          value={form.latitude}
+          min={-90}
+          max={90}
+          onChange={(value) => updateField("latitude", value)}
+        />
+
+        <CoordinateInput
+          id="longitude-value"
+          label="longitude: "
+          value={form.longitude}
+          min={-180}
+          max={180}
+          onChange={(value) => updateField("longitude", value)}
+        />    
+
         <button 
           type="button" 
           onClick={gpsLocation}
-        >
-          Get Current Coordinates
-        </button>
+        >Get Current Coordinates</button>
       </div>
 
       {/* Notes */}
