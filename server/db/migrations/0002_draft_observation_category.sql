@@ -1,0 +1,4 @@
+ALTER TABLE "observations" DROP CONSTRAINT "observations_complete_check";--> statement-breakpoint
+ALTER TABLE "observations" ALTER COLUMN "category_id" DROP NOT NULL;--> statement-breakpoint
+ALTER TABLE "observations" ALTER COLUMN "category_version_id" DROP NOT NULL;--> statement-breakpoint
+ALTER TABLE "observations" ADD CONSTRAINT "observations_complete_check" CHECK ("observations"."status" = 'draft' or ("observations"."category_id" is not null and "observations"."category_version_id" is not null and "observations"."observed_at" is not null and ("observations"."site_id" is not null or "observations"."location_name" is not null)));

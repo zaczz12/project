@@ -239,13 +239,13 @@ describe('protected routes (AC5)', () => {
   })
 
   test('every other API route needs a session too', async () => {
-    expect((await get('/api/observations')).status).toBe(401)
+    expect((await get('/api/does-not-exist')).status).toBe(401)
 
     const cookie = await (async () => {
       repo.addUser({ username: 'kevin', password: PASSWORD })
       return loggedInCookie()
     })()
-    expect((await get('/api/observations', cookie)).status).toBe(404)
+    expect((await get('/api/does-not-exist', cookie)).status).toBe(404)
   })
 
   test('/health stays public', async () => {
@@ -332,7 +332,7 @@ describe('temporary passwords and POST /api/auth/change-password', () => {
     const cookie = sessionCookie(res)
 
     expect((await get('/api/auth/me', cookie)).status).toBe(200)
-    const other = await get('/api/observations', cookie)
+    const other = await get('/api/does-not-exist', cookie)
     expect(other.status).toBe(403)
     expect((await json(other)).error).toBe('password_change_required')
   })
@@ -352,7 +352,7 @@ describe('temporary passwords and POST /api/auth/change-password', () => {
     expect((await json(res)).user.mustChangePassword).toBe(false)
     expect(user.mustChangePassword).toBe(false)
 
-    expect((await get('/api/observations', cookie)).status).toBe(404)
+    expect((await get('/api/does-not-exist', cookie)).status).toBe(404)
     expect((await get('/api/auth/me', otherDevice)).status).toBe(401)
 
     expect((await login('kevin', PASSWORD)).status).toBe(401)

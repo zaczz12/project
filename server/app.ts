@@ -2,7 +2,13 @@ import { sql } from 'drizzle-orm'
 import { Hono } from 'hono'
 import { createAuthController } from './controllers/auth.controller.js'
 import { getDb } from './db/client.js'
+import { handleError } from './errors.js'
 import { type AppEnv, requireAuth } from './middleware/auth.js'
+import { DrizzleObservationRepository } from './observations/repository.js'
+import { observationRoutes } from './observations/routes.js'
+import { ObservationService } from './observations/service.js'
+import { DrizzleReferenceRepository } from './reference/repository.js'
+import { referenceRoutes } from './reference/routes.js'
 import { type AuthRepository, drizzleAuthRepository } from './repositories/auth.repository.js'
 import { createAuthService } from './services/auth.service.js'
 
@@ -33,6 +39,11 @@ export function createApp({ authRepository }: AppDependencies = { authRepository
 
   // All routes registered below require a logged in user
   app.use('*', requireAuth(authService))
+
+  app.route('/observations', observationRoutes(new ObservationService(new DrizzleObservationRepository())))
+  app.route('/', referenceRoutes(new DrizzleReferenceRepository()))
+
+  app.onError(handleError)
 
   return app
 }

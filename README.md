@@ -77,11 +77,18 @@ src/          React frontend
 server/       Backend code
   app.ts      Builds the Hono app and mounts the routes, all under /api
   dev.ts      Starts the API locally on port 3000 (development only)
+  errors.ts     Errors thrown by services, and the handler that turns them into JSON responses
   controllers/  HTTP routes: read the request, call a service, send the response
   services/     Business rules (e.g. login and lockout), no HTTP or SQL
   repositories/ Database queries. *.fake.ts files are in-memory versions for tests
   middleware/   Code that runs before routes, e.g. requireAuth and requireRole
   lib/          Small helpers (password hashing, session tokens and cookies)
+  reference/    Lists for the observation form: categories, sites and staff
+  observations/
+    routes.ts      Controller: the /api/observations routes
+    validation.ts  Request body checks and the rules for a complete observation
+    service.ts     Business rules (drafts, ownership, editing, deleting)
+    repository.ts  Database queries, behind an interface so the service can be tested without a database
   db/
     client.ts   Database connection (Drizzle + postgres.js)
     schema.ts   All tables, defined in TypeScript
@@ -92,6 +99,52 @@ public/       Static files served as is
 ```
 
 Backend files import each other with a `.js` extension (for example `import app from './app.js'`) even though the files are `.ts`. This is how Node handles ES modules and it is needed for the code to run on Vercel.
+
+## API
+
+All routes are under `/api`. Request and response bodies are JSON. The routes below need a login (see Authentication); requests without a session get a 401.
+
+### Lists for the observation form
+
+| Method | Path | What it does |
+| --- | --- | --- |
+| `GET` | `/categories` | Activity categories that are not archived, each with its latest `categoryVersionId` and field definitions. Save new observations with that version |
+| `GET` | `/sites` | Active named monitoring sites |
+| `GET` | `/staff` | Active staff accounts for choosing staff present (ID, display name and role only) |
+
+These will be cached on the device for offline use in W18DAPPLE-28.
+
+### Observations
+
+| Method | Path | What it does |
+| --- | --- | --- |
+| `GET` | `/observations` | The current user's observations, most recently edited first. `?status=draft` or `?status=complete` filters them |
+| `GET` | `/observations/:id` | One observation, with everything recorded for it |
+| `POST` | `/observations` | Saves a new observation (draft or complete). Returns 201, or 200 if this ID was already uploaded |
+| `PATCH` | `/observations/:id` | Edits an observation. Only the fields sent are changed. Also used to finish a draft |
+| `DELETE` | `/observations/:id` | Deletes an observation (soft delete). Returns 204 |
+
+The observation's `id`, `createdAt` and `updatedAt` come from the device, since observations are created offline. Times must include a timezone, e.g. `2026-10-09T09:30:00+11:00`.
+
+A draft can be saved with nothing filled in. Saving with `"status": "complete"` (or changing a draft to complete) needs an activity category (`categoryId` and `categoryVersionId`), `observedAt`, at least one ID in `staffIds`, and either a `siteId` or a typed `locationName`. Otherwise the response is 400 with the missing fields in `details.missing`. A complete observation cannot be turned back into a draft.
+
+Rangers can only view, edit and delete observations they created (403 otherwise). Deleted observations return 404.
+
+Errors use the same format as the auth routes: `{ "error": "<code>", "message": "<text>" }`, sometimes with a `details` field. Check `error` in code; `message` can be shown to the user as is.
+
+| Code | Status | When |
+| --- | --- | --- |
+| `invalid_json` | 400 | The body is not JSON |
+| `invalid_request` | 400 | A field or query value is not valid. `details` lists the problems |
+| `missing_required_fields` | 400 | A complete observation is missing fields. `details.missing` lists them |
+| `complete_to_draft` | 400 | Trying to change a complete observation back to a draft |
+| `invalid_category` | 400 | `categoryId` was sent without `categoryVersionId`, or the other way round |
+| `unknown_category` | 400 | The category or version does not exist |
+| `unknown_site` | 400 | The site does not exist or has been archived |
+| `unknown_staff` | 400 | Some staff are not active users. `details.staffIds` lists them |
+| `not_permitted` | 403 | The observation belongs to someone else |
+| `not_found` | 404 | The observation does not exist or was deleted |
+| `duplicate_id` | 409 | Another user's observation already has this ID |
 
 ## Testing
 
@@ -139,7 +192,7 @@ How it is designed:
 - **Sync status is not stored on the server.** Pending, Synced and Failed only exist on the device. Anything in the database has been synced.
 - **Records are soft deleted.** Observations and photos get a `deleted_at` time instead of being removed, so deletions reach other devices and nothing is lost by mistake. Users, sites and species are deactivated or archived instead of deleted, because old observations still refer to them.
 - **Conflict detection fields.** `version` goes up on every edit, `created_at` and `updated_at` are the device's times, and `server_updated_at` is set by the server on every write so devices can ask for changes since their last sync.
-- **Database checks.** A complete (non draft) observation must have a date and time and either a site or a typed location name. Coordinates must be valid. Usernames, emails, site names and category names are unique ignoring case.
+- **Database checks.** A complete (non draft) observation must have an activity category, a date and time and either a site or a typed location name. Drafts can be saved without any of these. Coordinates must be valid. Usernames, emails, site names and category names are unique ignoring case.
 
 `updated_at` and `server_updated_at` are updated by Drizzle when rows are changed through the app. Changes made directly in SQL do not update them.
 

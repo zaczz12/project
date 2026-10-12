@@ -1,0 +1,255 @@
+import { randomUUID } from 'node:crypto'
+import { Hono } from 'hono'
+import { beforeEach, describe, expect, test } from 'vitest'
+import { handleError } from '../errors.js'
+import type { AppEnv } from '../middleware/auth.js'
+import type { AuthContext } from '../services/auth.service.js'
+import { MemoryObservationRepository } from './memory-repository.js'
+import { observationRoutes } from './routes.js'
+import { ObservationService } from './service.js'
+
+const rangerId = randomUUID()
+const categoryId = randomUUID()
+const categoryVersionId = randomUUID()
+const siteId = randomUUID()
+
+let repo: MemoryObservationRepository
+let app: Hono<AppEnv>
+
+beforeEach(() => {
+  repo = new MemoryObservationRepository()
+  repo.categoryVersions.set(categoryId, [categoryVersionId])
+  repo.siteIds.add(siteId)
+  repo.userIds.add(rangerId)
+  app = new Hono<AppEnv>()
+    .basePath('/api')
+    // Stands in for requireAuth: logs in the user named in the X-Test-User header
+    .use('*', async (c, next) => {
+      c.set('auth', loggedIn(c.req.header('X-Test-User') ?? rangerId))
+      await next()
+    })
+    .route('/observations', observationRoutes(new ObservationService(repo)))
+    .onError(handleError)
+})
+
+function loggedIn(id: string): AuthContext {
+  return {
+    user: { id, username: 'ranger', displayName: 'Test Ranger', role: 'ranger', mustChangePassword: false },
+    sessionId: randomUUID(),
+    expiresAt: new Date(Date.now() + 60_000),
+  }
+}
+
+function send(method: string, path: string, body?: unknown, userId = rangerId) {
+  return app.request(`/api/observations${path}`, {
+    method,
+    headers: { 'Content-Type': 'application/json', 'X-Test-User': userId },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  })
+}
+
+function readJson(res: Response) {
+  return res.json() as Promise<Record<string, unknown>>
+}
+
+function completeBody(overrides: Record<string, unknown> = {}) {
+  const now = new Date().toISOString()
+  return {
+    id: randomUUID(),
+    status: 'complete',
+    categoryId,
+    categoryVersionId,
+    observedAt: now,
+    siteId,
+    staffIds: [rangerId],
+    notes: 'Six black swans on the lagoon',
+    createdAt: now,
+    updatedAt: now,
+    ...overrides,
+  }
+}
+
+describe('POST /api/observations', () => {
+  test('creates an observation', async () => {
+    const body = completeBody()
+
+    const res = await send('POST', '', body)
+
+    expect(res.status).toBe(201)
+    expect(await readJson(res)).toMatchObject({
+      id: body.id,
+      status: 'complete',
+      notes: 'Six black swans on the lagoon',
+      staffIds: [rangerId],
+      createdBy: rangerId,
+      version: 1,
+    })
+  })
+
+  test('creates a draft with only the device fields', async () => {
+    const now = new Date().toISOString()
+
+    const res = await send('POST', '', { id: randomUUID(), status: 'draft', createdAt: now, updatedAt: now })
+
+    expect(res.status).toBe(201)
+    expect((await readJson(res)).status).toBe('draft')
+  })
+
+  test('returns 200 when the same observation is uploaded again', async () => {
+    const body = completeBody()
+    await send('POST', '', body)
+
+    const res = await send('POST', '', body)
+
+    expect(res.status).toBe(200)
+  })
+
+  test('returns 400 for an invalid body', async () => {
+    const res = await send('POST', '', { ...completeBody(), status: 'finished' })
+
+    expect(res.status).toBe(400)
+    expect((await readJson(res)).error).toBe('invalid_request')
+  })
+
+  test('returns 400 when the body is not JSON', async () => {
+    const res = await app.request('/api/observations', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: '{not json',
+    })
+
+    expect(res.status).toBe(400)
+    expect((await readJson(res)).error).toBe('invalid_json')
+  })
+
+  test('returns 400 listing the fields a complete observation is missing', async () => {
+    const res = await send('POST', '', completeBody({ categoryId: null, categoryVersionId: null }))
+
+    expect(res.status).toBe(400)
+    expect(await readJson(res)).toMatchObject({ error: 'missing_required_fields', details: { missing: ['categoryId'] } })
+  })
+})
+
+describe('GET /api/observations', () => {
+  test("lists the user's observations", async () => {
+    const body = completeBody()
+    await send('POST', '', body)
+
+    const res = await send('GET', '')
+
+    expect(res.status).toBe(200)
+    const list = (await res.json()) as { id: string }[]
+    expect(list.map((o) => o.id)).toEqual([body.id])
+  })
+
+  test('filters drafts with ?status=draft', async () => {
+    const now = new Date().toISOString()
+    const draft = { id: randomUUID(), status: 'draft', createdAt: now, updatedAt: now }
+    await send('POST', '', draft)
+    await send('POST', '', completeBody())
+
+    const res = await send('GET', '?status=draft')
+
+    const list = (await res.json()) as { id: string }[]
+    expect(list.map((o) => o.id)).toEqual([draft.id])
+  })
+
+  test('returns 400 for an unknown status', async () => {
+    const res = await send('GET', '?status=pending')
+
+    expect(res.status).toBe(400)
+  })
+})
+
+describe('GET /api/observations/:id', () => {
+  test('returns the observation', async () => {
+    const body = completeBody()
+    await send('POST', '', body)
+
+    const res = await send('GET', `/${body.id}`)
+
+    expect(res.status).toBe(200)
+    expect(await res.json()).toMatchObject({ id: body.id, notes: body.notes, staffIds: [rangerId] })
+  })
+
+  test('returns 404 for an unknown observation', async () => {
+    const res = await send('GET', `/${randomUUID()}`)
+
+    expect(res.status).toBe(404)
+    expect((await readJson(res)).error).toBe('not_found')
+  })
+
+  test('returns 404 when the ID is not a UUID', async () => {
+    const res = await send('GET', '/not-an-id')
+
+    expect(res.status).toBe(404)
+  })
+
+  test("returns 403 for someone else's observation", async () => {
+    const otherId = randomUUID()
+    repo.userIds.add(otherId)
+    const body = completeBody({ staffIds: [otherId] })
+    await send('POST', '', body, otherId)
+
+    const res = await send('GET', `/${body.id}`)
+
+    expect(res.status).toBe(403)
+    expect((await readJson(res)).error).toBe('not_permitted')
+  })
+})
+
+describe('PATCH /api/observations/:id', () => {
+  test('edits the observation and the change is there when reopened', async () => {
+    const body = completeBody()
+    await send('POST', '', body)
+
+    const res = await send('PATCH', `/${body.id}`, { notes: 'Seven black swans' })
+
+    expect(res.status).toBe(200)
+    expect(await res.json()).toMatchObject({ notes: 'Seven black swans', version: 2 })
+    const reopened = await send('GET', `/${body.id}`)
+    expect((await readJson(reopened)).notes).toBe('Seven black swans')
+  })
+
+  test('ignores fields that cannot be edited', async () => {
+    const body = completeBody()
+    await send('POST', '', body)
+
+    const res = await send('PATCH', `/${body.id}`, { createdBy: randomUUID(), version: 99 })
+
+    expect(await res.json()).toMatchObject({ createdBy: rangerId, version: 2 })
+  })
+
+  test('returns 400 for an invalid body', async () => {
+    const body = completeBody()
+    await send('POST', '', body)
+
+    const res = await send('PATCH', `/${body.id}`, { observedAt: 'yesterday' })
+
+    expect(res.status).toBe(400)
+  })
+
+  test('returns 404 for an unknown observation', async () => {
+    const res = await send('PATCH', `/${randomUUID()}`, { notes: 'Missing' })
+
+    expect(res.status).toBe(404)
+  })
+})
+
+describe('DELETE /api/observations/:id', () => {
+  test('deletes the observation', async () => {
+    const body = completeBody()
+    await send('POST', '', body)
+
+    const res = await send('DELETE', `/${body.id}`)
+
+    expect(res.status).toBe(204)
+    expect((await send('GET', `/${body.id}`)).status).toBe(404)
+  })
+
+  test('returns 404 for an unknown observation', async () => {
+    const res = await send('DELETE', `/${randomUUID()}`)
+
+    expect(res.status).toBe(404)
+  })
+})
