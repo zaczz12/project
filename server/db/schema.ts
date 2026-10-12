@@ -55,6 +55,24 @@ export const users = pgTable(
   ],
 )
 
+// Login sessions. Stores a SHA-256 hash of the token, never the token itself.
+export const sessions = pgTable(
+  'sessions',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    userId: uuid()
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    tokenHash: text().notNull(),
+    expiresAt: timestamp({ withTimezone: true }).notNull(),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('sessions_token_hash_unique').on(t.tokenHash),
+    index('sessions_user_id_idx').on(t.userId),
+  ],
+)
+
 // Named monitoring sites. Archived (isActive = false) rather than deleted.
 export const sites = pgTable(
   'sites',

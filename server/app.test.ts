@@ -9,9 +9,9 @@ describe('API', () => {
     expect(await res.json()).toEqual({ status: 'ok' })
   })
 
-  test('unknown routes return 404', async () => {
+  test('unknown routes need a login', async () => {
     const res = await app.request('/api/does-not-exist')
 
-    expect(res.status).toBe(404)
+    expect(res.status).toBe(401)
   })
 })

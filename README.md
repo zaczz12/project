@@ -74,12 +74,16 @@ Quick checks:
 
 ```
 src/          React frontend
-server/       Backend code (Hono app, controllers, services and repositories)
-  app.ts      The Hono app and its routes, all under /api
+server/       Backend code
+  app.ts      Builds the Hono app and mounts the routes, all under /api
   dev.ts      Starts the API locally on port 3000 (development only)
-  errors.ts   Errors thrown by services, and the handler that turns them into JSON responses
-  middleware/ Hono middleware, e.g. working out the current user
-  reference/  Lists for the observation form: categories, sites and staff
+  errors.ts     Errors thrown by services, and the handler that turns them into JSON responses
+  controllers/  HTTP routes: read the request, call a service, send the response
+  services/     Business rules (e.g. login and lockout), no HTTP or SQL
+  repositories/ Database queries. *.fake.ts files are in-memory versions for tests
+  middleware/   Code that runs before routes, e.g. requireAuth and requireRole
+  lib/          Small helpers (password hashing, session tokens and cookies)
+  reference/    Lists for the observation form: categories, sites and staff
   observations/
     routes.ts      Controller: the /api/observations routes
     validation.ts  Request body checks and the rules for a complete observation
@@ -166,6 +170,7 @@ The schema is defined in `server/db/schema.ts`. Column names are camelCase in Ty
 | `observations` | Field observations: date and time, location, notes, and category specific values in `data` |
 | `observation_staff` | Staff present for each observation |
 | `photos` | Photo records. The images themselves will be stored in Supabase Storage |
+| `sessions` | Login sessions: the user, a SHA-256 hash of the session token, and when it expires |
 
 How it is designed:
 
@@ -179,7 +184,7 @@ How it is designed:
 
 `updated_at` and `server_updated_at` are updated by Drizzle when rows are changed through the app. Changes made directly in SQL do not update them.
 
-Planned additions: an edit history table and review flags for conflicts and duplicates (W18DAPPLE-24), and possibly a sessions table depending on how login is built (W18DAPPLE-1).
+Planned additions: an edit history table and review flags for conflicts and duplicates (W18DAPPLE-24).
 
 ### Changing the schema
 
@@ -189,6 +194,36 @@ Planned additions: an edit history table and review flags for conflicts and dupl
 4. Apply it with `npm run db:migrate`. This needs `MIGRATION_DATABASE_URL` in `.env`. Since there is only one database, only Aarush applies migrations, after the change has been merged.
 
 Never edit a migration that has already been applied. Make a new one instead.
+
+## Authentication
+
+Login is built in our own API (W18DAPPLE-1). We do not use Supabase Auth.
+
+| Route | What it does |
+| --- | --- |
+| `POST /api/auth/login` | Body `{ username, password }`. Returns `{ user, expiresAt }` and sets the session cookie |
+| `POST /api/auth/logout` | Ends the session and clears the cookie |
+| `GET /api/auth/me` | Returns `{ user, expiresAt }` for the logged in user, or 401 |
+| `POST /api/auth/change-password` | Body `{ currentPassword, newPassword }`. Returns `{ user }` |
+
+`user` is `{ id, username, displayName, role, mustChangePassword }`. Errors are `{ error, message }`, where `error` is a fixed code for the frontend to check (`invalid_credentials`, `account_locked`, `not_authenticated`, `password_change_required`, `not_permitted`, ...) and `message` is plain-English text that can be shown to the user as is.
+
+How it works:
+
+- **Passwords** are hashed with bcrypt (cost 12) using `bcryptjs`, which is pure JavaScript and so works on Vercel without native builds.
+- **Sessions.** Logging in creates a random 256-bit token. The browser keeps it in an `HttpOnly`, `SameSite=Strict` cookie (and `Secure` over HTTPS) limited to `/api`. The `sessions` table only stores its SHA-256 hash. A session lasts 30 days and is extended (at most once a day) whenever it is used, so a Ranger who uses the app regularly stays logged in. Logging out deletes the session, and a deactivated user is logged out straight away.
+- **Lockout.** 5 wrong passwords in a row lock the account for 15 minutes, during which even the right password is refused. Wrong usernames and wrong passwords get the same reply and take the same time.
+- **Temporary passwords.** While `must_change_password` is true, the user can only use `/auth/me` and `/auth/change-password`; every other route returns 403 `password_change_required`.
+- **New passwords** need at least 8 characters, spaces allowed, and are refused if they are very common or the same as the username. There are no "must include a symbol" rules, since several words together are easier to remember and harder to guess.
+
+**Protecting routes.** Every route added in `createApp` after `requireAuth` needs a login, so new routes are protected by default. Inside a route, `c.get('auth').user` is the logged in user. For role checks (W18DAPPLE-3) add `requireRole`:
+
+```ts
+app.get('/observations', listObservations)                         // any logged in user
+app.post('/users', requireRole('administrator'), createUser)       // administrators only
+```
+
+**Offline.** The server can only check a session when the device is online. After logging in, the frontend should keep the returned `user` and `expiresAt` on the device so the app can be used offline. When it syncs and gets a 401, the session has expired: keep the pending observations and ask the user to log in again (W18DAPPLE-1 AC7).
 
 ## Deployment
 

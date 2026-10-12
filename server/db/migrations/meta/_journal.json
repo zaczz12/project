@@ -12,8 +12,15 @@
     {
       "idx": 1,
       "version": "7",
-      "when": 1791533881045,
-      "tag": "0001_draft_observation_category",
+      "when": 1791591521180,
+      "tag": "0001_add_sessions",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1791770981063,
+      "tag": "0002_draft_observation_category",
       "breakpoints": true
     }
   ]

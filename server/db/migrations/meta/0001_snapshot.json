@@ -1,5 +1,5 @@
 {
-  "id": "452f20b5-05c1-4024-8695-c2ca9d52d64c",
+  "id": "1234ae2d-54bb-4aeb-82e7-ec0dd584d5a2",
   "prevId": "780bfa96-6f07-49ed-85f8-54a4db1f94c6",
   "version": "7",
   "dialect": "postgresql",
@@ -293,13 +293,13 @@
           "name": "category_id",
           "type": "uuid",
           "primaryKey": false,
-          "notNull": false
+          "notNull": true
         },
         "category_version_id": {
           "name": "category_version_id",
           "type": "uuid",
           "primaryKey": false,
-          "notNull": false
+          "notNull": true
         },
         "status": {
           "name": "status",
@@ -566,7 +566,7 @@
       "checkConstraints": {
         "observations_complete_check": {
           "name": "observations_complete_check",
-          "value": "\"observations\".\"status\" = 'draft' or (\"observations\".\"category_id\" is not null and \"observations\".\"category_version_id\" is not null and \"observations\".\"observed_at\" is not null and (\"observations\".\"site_id\" is not null or \"observations\".\"location_name\" is not null))"
+          "value": "\"observations\".\"status\" = 'draft' or (\"observations\".\"observed_at\" is not null and (\"observations\".\"site_id\" is not null or \"observations\".\"location_name\" is not null))"
         },
         "observations_latitude_check": {
           "name": "observations_latitude_check",
@@ -696,6 +696,96 @@
           "value": "\"photos\".\"size_bytes\" >= 0"
         }
       },
+      "isRLSEnabled": false
+    },
+    "public.sessions": {
+      "name": "sessions",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "token_hash": {
+          "name": "token_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "sessions_token_hash_unique": {
+          "name": "sessions_token_hash_unique",
+          "columns": [
+            {
+              "expression": "token_hash",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "sessions_user_id_idx": {
+          "name": "sessions_user_id_idx",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "sessions_user_id_users_id_fk": {
+          "name": "sessions_user_id_users_id_fk",
+          "tableFrom": "sessions",
+          "tableTo": "users",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "public.sites": {
