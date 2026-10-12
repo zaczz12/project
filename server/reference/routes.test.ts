@@ -25,8 +25,8 @@ const repo: ReferenceRepository = {
 
 const app = new Hono().basePath('/api').route('/', referenceRoutes(repo)).onError(handleError)
 
-function get(path: string, headers: Record<string, string> = { 'X-User-Id': randomUUID() }) {
-  return app.request(`/api${path}`, { headers })
+function get(path: string) {
+  return app.request(`/api${path}`)
 }
 
 describe('reference lists', () => {
@@ -49,11 +49,5 @@ describe('reference lists', () => {
 
     expect(res.status).toBe(200)
     expect(await res.json()).toEqual([staff])
-  })
-
-  test.each(['/categories', '/sites', '/staff'])('GET /api%s returns 401 when not logged in', async (path) => {
-    const res = await get(path, {})
-
-    expect(res.status).toBe(401)
   })
 })

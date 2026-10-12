@@ -1,5 +1,5 @@
 import { badRequest, conflict, forbidden, notFound } from '../errors.js'
-import type { CurrentUser } from '../middleware/current-user.js'
+import type { PublicUser } from '../services/auth.service.js'
 import type { Observation, ObservationRepository, ObservationStatus } from './repository.js'
 import {
   missingRequiredFields,
@@ -13,6 +13,9 @@ type ReferenceFields = {
   siteId?: string | null
   staffIds?: string[]
 }
+
+// The logged in user. Only the ID is needed until roles are checked (W18DAPPLE-3).
+export type CurrentUser = Pick<PublicUser, 'id'>
 
 export class ObservationService {
   private readonly repo: ObservationRepository

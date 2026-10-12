@@ -102,7 +102,7 @@ Backend files import each other with a `.js` extension (for example `import app 
 
 ## API
 
-All routes are under `/api`. Request and response bodies are JSON.
+All routes are under `/api`. Request and response bodies are JSON. The routes below need a login (see Authentication); requests without a session get a 401.
 
 ### Lists for the observation form
 
@@ -131,8 +131,6 @@ A draft can be saved with nothing filled in. Saving with `"status": "complete"` 
 Rangers can only view, edit and delete observations they created (403 otherwise). Deleted observations return 404.
 
 Errors look like `{ "error": "Observation not found" }`, sometimes with a `details` field.
-
-**Logging in is not built yet (W18DAPPLE-1).** Until it is, send the user's ID in an `X-User-Id` header. Requests without it get a 401. This is temporary and is handled in `server/middleware/current-user.ts`.
 
 ## Testing
 

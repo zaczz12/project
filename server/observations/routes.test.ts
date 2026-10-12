@@ -2,6 +2,8 @@ import { randomUUID } from 'node:crypto'
 import { Hono } from 'hono'
 import { beforeEach, describe, expect, test } from 'vitest'
 import { handleError } from '../errors.js'
+import type { AppEnv } from '../middleware/auth.js'
+import type { AuthContext } from '../services/auth.service.js'
 import { MemoryObservationRepository } from './memory-repository.js'
 import { observationRoutes } from './routes.js'
 import { ObservationService } from './service.js'
@@ -12,23 +14,36 @@ const categoryVersionId = randomUUID()
 const siteId = randomUUID()
 
 let repo: MemoryObservationRepository
-let app: Hono
+let app: Hono<AppEnv>
 
 beforeEach(() => {
   repo = new MemoryObservationRepository()
   repo.categoryVersions.set(categoryId, [categoryVersionId])
   repo.siteIds.add(siteId)
   repo.userIds.add(rangerId)
-  app = new Hono()
+  app = new Hono<AppEnv>()
     .basePath('/api')
+    // Stands in for requireAuth: logs in the user named in the X-Test-User header
+    .use('*', async (c, next) => {
+      c.set('auth', loggedIn(c.req.header('X-Test-User') ?? rangerId))
+      await next()
+    })
     .route('/observations', observationRoutes(new ObservationService(repo)))
     .onError(handleError)
 })
 
+function loggedIn(id: string): AuthContext {
+  return {
+    user: { id, username: 'ranger', displayName: 'Test Ranger', role: 'ranger', mustChangePassword: false },
+    sessionId: randomUUID(),
+    expiresAt: new Date(Date.now() + 60_000),
+  }
+}
+
 function send(method: string, path: string, body?: unknown, userId = rangerId) {
   return app.request(`/api/observations${path}`, {
     method,
-    headers: { 'Content-Type': 'application/json', 'X-User-Id': userId },
+    headers: { 'Content-Type': 'application/json', 'X-Test-User': userId },
     body: body === undefined ? undefined : JSON.stringify(body),
   })
 }
@@ -99,7 +114,7 @@ describe('POST /api/observations', () => {
   test('returns 400 when the body is not JSON', async () => {
     const res = await app.request('/api/observations', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-User-Id': rangerId },
+      headers: { 'Content-Type': 'application/json' },
       body: '{not json',
     })
 
@@ -111,12 +126,6 @@ describe('POST /api/observations', () => {
 
     expect(res.status).toBe(400)
     expect((await readJson(res)).details).toEqual({ missing: ['categoryId'] })
-  })
-
-  test('returns 401 when not logged in', async () => {
-    const res = await app.request('/api/observations', { method: 'POST', body: JSON.stringify(completeBody()) })
-
-    expect(res.status).toBe(401)
   })
 })
 
