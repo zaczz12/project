@@ -39,7 +39,7 @@ export class ObservationService {
     const existing = await this.repo.findById(input.id)
     if (existing) {
       if (existing.createdBy !== user.id) {
-        throw conflict('An observation with this ID already exists')
+        throw conflict('duplicate_id', 'Another observation already uses this ID.')
       }
       return { observation: existing, created: false }
     }
@@ -65,7 +65,7 @@ export class ObservationService {
     const existing = await this.findOwn(user, id)
 
     if (existing.status === 'complete' && input.status === 'draft') {
-      throw badRequest('A complete observation cannot be changed back to a draft')
+      throw badRequest('complete_to_draft', 'A complete observation cannot be changed back to a draft.')
     }
 
     const staffIds = input.staffIds && [...new Set(input.staffIds)]
@@ -102,10 +102,10 @@ export class ObservationService {
   private async findOwn(user: CurrentUser, id: string) {
     const observation = await this.repo.findById(id)
     if (!observation || observation.deletedAt) {
-      throw notFound('Observation not found')
+      throw notFound('This observation could not be found.')
     }
     if (observation.createdBy !== user.id) {
-      throw forbidden('You can only access observations you created')
+      throw forbidden('You can only view or change observations you created.')
     }
     return observation
   }
@@ -113,7 +113,7 @@ export class ObservationService {
   private checkComplete(fields: Parameters<typeof missingRequiredFields>[0]) {
     const missing = missingRequiredFields(fields)
     if (missing.length > 0) {
-      throw badRequest('Observation is missing required fields', { missing })
+      throw badRequest('missing_required_fields', 'Fill in the required fields before saving.', { missing })
     }
   }
 
@@ -123,26 +123,26 @@ export class ObservationService {
     const { categoryId, categoryVersionId, siteId, staffIds } = fields
 
     if (categoryVersionId && !categoryId) {
-      throw badRequest('categoryVersionId needs a categoryId')
+      throw badRequest('invalid_category', 'A category version was sent without its category.')
     }
     if (categoryId) {
       if (!categoryVersionId) {
-        throw badRequest('categoryId needs a categoryVersionId')
+        throw badRequest('invalid_category', 'A category was sent without its version.')
       }
       if (!(await this.repo.categoryVersionExists(categoryId, categoryVersionId))) {
-        throw badRequest('Unknown activity category or version')
+        throw badRequest('unknown_category', 'That activity category no longer exists.')
       }
     }
 
     if (siteId && !(await this.repo.activeSiteExists(siteId))) {
-      throw badRequest('Unknown monitoring site')
+      throw badRequest('unknown_site', 'That monitoring site no longer exists.')
     }
 
     if (staffIds && staffIds.length > 0) {
       const found = new Set(await this.repo.findActiveUserIds(staffIds))
       const unknown = staffIds.filter((id) => !found.has(id))
       if (unknown.length > 0) {
-        throw badRequest('Unknown staff members', { staffIds: unknown })
+        throw badRequest('unknown_staff', 'Some of the selected staff no longer have accounts.', { staffIds: unknown })
       }
     }
   }

@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { beforeEach, describe, expect, test } from 'vitest'
-import { ApiError } from '../errors.js'
+import { ApiError, type ErrorCode } from '../errors.js'
 import { MemoryObservationRepository } from './memory-repository.js'
 import { ObservationService } from './service.js'
 import type { CreateObservationInput } from './validation.js'
@@ -40,10 +40,11 @@ function complete(overrides: Partial<CreateObservationInput> = {}): CreateObserv
   })
 }
 
-async function expectApiError(promise: Promise<unknown>, status: number) {
+async function expectApiError(promise: Promise<unknown>, status: number, code?: ErrorCode) {
   const err = await promise.catch((e: unknown) => e)
   expect(err).toBeInstanceOf(ApiError)
   expect((err as ApiError).status).toBe(status)
+  if (code) expect((err as ApiError).code).toBe(code)
   return err as ApiError
 }
 
@@ -102,6 +103,7 @@ describe('ObservationService.create', () => {
     const err = await expectApiError(
       service.create(ranger, complete({ observedAt: null, staffIds: [], siteId: null })),
       400,
+      'missing_required_fields',
     )
 
     expect(err.details).toEqual({ missing: ['observedAt', 'staffIds', 'location'] })
@@ -119,25 +121,25 @@ describe('ObservationService.create', () => {
   test('rejects unknown staff', async () => {
     const stranger = randomUUID()
 
-    const err = await expectApiError(service.create(ranger, complete({ staffIds: [ranger.id, stranger] })), 400)
+    const err = await expectApiError(service.create(ranger, complete({ staffIds: [ranger.id, stranger] })), 400, 'unknown_staff')
 
     expect(err.details).toEqual({ staffIds: [stranger] })
   })
 
   test('rejects an unknown site', async () => {
-    await expectApiError(service.create(ranger, complete({ siteId: randomUUID() })), 400)
+    await expectApiError(service.create(ranger, complete({ siteId: randomUUID() })), 400, 'unknown_site')
   })
 
   test('rejects a category version from another category', async () => {
-    await expectApiError(service.create(ranger, complete({ categoryVersionId: randomUUID() })), 400)
+    await expectApiError(service.create(ranger, complete({ categoryVersionId: randomUUID() })), 400, 'unknown_category')
   })
 
   test('rejects a category without a version', async () => {
-    await expectApiError(service.create(ranger, draft({ categoryId })), 400)
+    await expectApiError(service.create(ranger, draft({ categoryId })), 400, 'invalid_category')
   })
 
   test('checks references on drafts too', async () => {
-    await expectApiError(service.create(ranger, draft({ siteId: randomUUID() })), 400)
+    await expectApiError(service.create(ranger, draft({ siteId: randomUUID() })), 400, 'unknown_site')
   })
 
   test('returns the existing observation when the same one is uploaded again', async () => {
@@ -155,7 +157,7 @@ describe('ObservationService.create', () => {
     const input = complete()
     await service.create(otherRanger, input)
 
-    await expectApiError(service.create(ranger, input), 409)
+    await expectApiError(service.create(ranger, input), 409, 'duplicate_id')
   })
 })
 
@@ -216,13 +218,13 @@ describe('ObservationService.get', () => {
   })
 
   test('returns 404 for an unknown observation', async () => {
-    await expectApiError(service.get(ranger, randomUUID()), 404)
+    await expectApiError(service.get(ranger, randomUUID()), 404, 'not_found')
   })
 
   test("returns 403 for someone else's observation", async () => {
     const { observation } = await service.create(otherRanger, complete())
 
-    await expectApiError(service.get(ranger, observation.id), 403)
+    await expectApiError(service.get(ranger, observation.id), 403, 'not_permitted')
   })
 })
 
@@ -270,7 +272,7 @@ describe('ObservationService.update', () => {
     const input = draft()
     await service.create(ranger, input)
 
-    const err = await expectApiError(service.update(ranger, input.id, { status: 'complete', siteId }), 400)
+    const err = await expectApiError(service.update(ranger, input.id, { status: 'complete', siteId }), 400, 'missing_required_fields')
 
     expect(err.details).toEqual({ missing: ['categoryId', 'observedAt', 'staffIds'] })
   })
@@ -279,14 +281,14 @@ describe('ObservationService.update', () => {
     const input = complete()
     await service.create(ranger, input)
 
-    await expectApiError(service.update(ranger, input.id, { siteId: null }), 400)
+    await expectApiError(service.update(ranger, input.id, { siteId: null }), 400, 'missing_required_fields')
   })
 
   test('will not turn a complete observation back into a draft', async () => {
     const input = complete()
     await service.create(ranger, input)
 
-    await expectApiError(service.update(ranger, input.id, { status: 'draft' }), 400)
+    await expectApiError(service.update(ranger, input.id, { status: 'draft' }), 400, 'complete_to_draft')
   })
 
   test('replaces the staff present', async () => {
@@ -302,7 +304,7 @@ describe('ObservationService.update', () => {
     const input = complete()
     await service.create(ranger, input)
 
-    await expectApiError(service.update(ranger, input.id, { siteId: randomUUID() }), 400)
+    await expectApiError(service.update(ranger, input.id, { siteId: randomUUID() }), 400, 'unknown_site')
   })
 
   test('still allows edits after the site is archived', async () => {

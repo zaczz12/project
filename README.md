@@ -130,7 +130,21 @@ A draft can be saved with nothing filled in. Saving with `"status": "complete"` 
 
 Rangers can only view, edit and delete observations they created (403 otherwise). Deleted observations return 404.
 
-Errors look like `{ "error": "Observation not found" }`, sometimes with a `details` field.
+Errors use the same format as the auth routes: `{ "error": "<code>", "message": "<text>" }`, sometimes with a `details` field. Check `error` in code; `message` can be shown to the user as is.
+
+| Code | Status | When |
+| --- | --- | --- |
+| `invalid_json` | 400 | The body is not JSON |
+| `invalid_request` | 400 | A field or query value is not valid. `details` lists the problems |
+| `missing_required_fields` | 400 | A complete observation is missing fields. `details.missing` lists them |
+| `complete_to_draft` | 400 | Trying to change a complete observation back to a draft |
+| `invalid_category` | 400 | `categoryId` was sent without `categoryVersionId`, or the other way round |
+| `unknown_category` | 400 | The category or version does not exist |
+| `unknown_site` | 400 | The site does not exist or has been archived |
+| `unknown_staff` | 400 | Some staff are not active users. `details.staffIds` lists them |
+| `not_permitted` | 403 | The observation belongs to someone else |
+| `not_found` | 404 | The observation does not exist or was deleted |
+| `duplicate_id` | 409 | Another user's observation already has this ID |
 
 ## Testing
 

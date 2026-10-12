@@ -12,11 +12,11 @@ import {
 
 async function parseBody<T extends z.ZodType>(c: Context, schema: T): Promise<z.infer<T>> {
   const body: unknown = await c.req.json().catch(() => {
-    throw badRequest('Request body must be JSON')
+    throw badRequest('invalid_json', 'The request body must be JSON.')
   })
   const result = schema.safeParse(body)
   if (!result.success) {
-    throw badRequest('Invalid observation', result.error.issues)
+    throw badRequest('invalid_request', 'Some fields are not valid.', result.error.issues)
   }
   return result.data
 }
@@ -25,7 +25,7 @@ async function parseBody<T extends z.ZodType>(c: Context, schema: T): Promise<z.
 function idParam(c: Context) {
   const result = observationIdParam.safeParse(c.req.param())
   if (!result.success) {
-    throw notFound('Observation not found')
+    throw notFound('This observation could not be found.')
   }
   return result.data.id
 }
@@ -37,7 +37,7 @@ export function observationRoutes(service: ObservationService) {
   routes.get('/', async (c) => {
     const query = listObservationsQuery.safeParse(c.req.query())
     if (!query.success) {
-      throw badRequest('Invalid query', query.error.issues)
+      throw badRequest('invalid_request', 'The filter is not valid.', query.error.issues)
     }
     return c.json(await service.list(c.get('auth').user, query.data.status))
   })

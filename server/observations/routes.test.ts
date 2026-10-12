@@ -108,7 +108,7 @@ describe('POST /api/observations', () => {
     const res = await send('POST', '', { ...completeBody(), status: 'finished' })
 
     expect(res.status).toBe(400)
-    expect((await readJson(res)).error).toBe('Invalid observation')
+    expect((await readJson(res)).error).toBe('invalid_request')
   })
 
   test('returns 400 when the body is not JSON', async () => {
@@ -119,13 +119,14 @@ describe('POST /api/observations', () => {
     })
 
     expect(res.status).toBe(400)
+    expect((await readJson(res)).error).toBe('invalid_json')
   })
 
   test('returns 400 listing the fields a complete observation is missing', async () => {
     const res = await send('POST', '', completeBody({ categoryId: null, categoryVersionId: null }))
 
     expect(res.status).toBe(400)
-    expect((await readJson(res)).details).toEqual({ missing: ['categoryId'] })
+    expect(await readJson(res)).toMatchObject({ error: 'missing_required_fields', details: { missing: ['categoryId'] } })
   })
 })
 
@@ -175,6 +176,7 @@ describe('GET /api/observations/:id', () => {
     const res = await send('GET', `/${randomUUID()}`)
 
     expect(res.status).toBe(404)
+    expect((await readJson(res)).error).toBe('not_found')
   })
 
   test('returns 404 when the ID is not a UUID', async () => {
@@ -192,6 +194,7 @@ describe('GET /api/observations/:id', () => {
     const res = await send('GET', `/${body.id}`)
 
     expect(res.status).toBe(403)
+    expect((await readJson(res)).error).toBe('not_permitted')
   })
 })
 
