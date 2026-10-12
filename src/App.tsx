@@ -1,5 +1,29 @@
-function App() {
-  return <h1>Ngarrangarra-li Walaaybaa Rangers</h1>
-}
+import { BrowserRouter, Route, Routes } from 'react-router-dom'
+import HeaderAndFooter from './layouts/HeaderAndFooter'
+import Home from './pages/Home'
+import Login from './pages/Login'
+import Maps from './pages/Maps'
+import Records from './pages/Records'
+import Report from './pages/Report'
+import NewObservation from './pages/NewObservation'
+import ObservationEnter from './pages/ObservationEnter'
 
-export default App
+export default function App() {
+  return (
+    <BrowserRouter>
+      <Routes>
+        <Route path="/login" element={<Login />} />
+        <Route element={<HeaderAndFooter />}>
+          <Route path="/" element={<Home />} />
+          <Route path="/records" element={<Records />} />
+          <Route path="/maps" element={<Maps />} />
+          <Route path="/report" element={<Report />} />
+          <Route path="*" element={<Home />} />
+          <Route path="/new-observation" element={<NewObservation />} />
+          <Route path="/observations/new/:category" element={<ObservationEnter />}
+/>
+        </Route>
+      </Routes>
+    </BrowserRouter>
+  )
+}
