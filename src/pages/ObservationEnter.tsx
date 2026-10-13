@@ -18,7 +18,7 @@ export default function ObservationEnter() {
   const [staff, setStaff] = useState<StaffMember[]>([])
   const [sites, setSites] = useState<MonitoringSite[]>([])
   const [loading, setLoading] = useState(true)
-  const [loadFailed, setLoadFailed] = useState(false)
+  const [loadFailed] = useState(false)
   const [error, setError] = useState('')
   const [savedStatus, setSavedStatus] = useState<CompletionStatus | null>(null)
 
@@ -69,6 +69,7 @@ export default function ObservationEnter() {
           setForm(emptyObservation())
           setSavedStatus(null)
           setLoading(false)
+          console.error('Offline draft template. ', errorMessage(err))
           return
       } finally {
         if (active) {

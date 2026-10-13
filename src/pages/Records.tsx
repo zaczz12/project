@@ -6,7 +6,7 @@ import { offlineDb } from '../helper/offlineDb'
 
 type LocalObservation = Observation & { syncStatus?: string }
 
-export default function recordList() {
+export default function RecordList() {
   const { user, loading: authLoading } = useAuth()
   const [observations, setObservations] = useState<LocalObservation[]>([])
   const [isLoading, setIsLoading] = useState<boolean>(true)
