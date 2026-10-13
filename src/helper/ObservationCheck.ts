@@ -21,6 +21,7 @@ export function emptyObservation(
   }
 }
 
+
 // export function validateObservation(
 //   form: ObservationForm
 // ): string | null {

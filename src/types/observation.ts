@@ -22,6 +22,8 @@ export type ObservationForm = {
   userIds: string[]
   locationId: string
   locationName: string
+  longitude?: number
+  latitude?: number
   notes: string
 }
 

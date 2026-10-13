@@ -1,5 +1,6 @@
 import {activityCategories, locations, allUsers} from '../data/mockData'
 import type {ObservationForm} from '../types/observation'
+import CoordinateInput from './Coordinate'
 import './ObservationForm.css'
 
 type Props = {
@@ -28,6 +29,29 @@ export default function ObservationForm({
       : [...form.userIds, id]
 
     updateField('userIds', updatedStaff)
+  }
+
+  function gpsLocation() {
+    if (!navigator.geolocation) {
+      alert("GPS Location not supported");
+      return;
+    }
+    navigator.geolocation.getCurrentPosition(
+      (coordinates) => {
+        const latitude = coordinates.coords.latitude;
+        const longitude = coordinates.coords.longitude;
+        console.log("Got GPS coordinates:", latitude, longitude);
+        onChange({
+          ...form,
+          latitude: latitude,
+          longitude: longitude,
+        });
+      },
+      (error) => {
+        console.error("Error retrieving location:", error);
+        alert("Unable to retrieve GPS location.");
+      }
+    );
   }
 
   return (
@@ -136,6 +160,33 @@ export default function ObservationForm({
             updateField('locationName', event.target.value)
           }
         />
+
+      </div>
+
+      {/* Coordinates */}
+      <div className="gps-section">
+        <CoordinateInput
+          id="latitude-value"
+          label="latitude: "
+          value={form.latitude}
+          min={-90}
+          max={90}
+          onChange={(value) => updateField("latitude", value)}
+        />
+
+        <CoordinateInput
+          id="longitude-value"
+          label="longitude: "
+          value={form.longitude}
+          min={-180}
+          max={180}
+          onChange={(value) => updateField("longitude", value)}
+        />    
+
+        <button 
+          type="button" 
+          onClick={gpsLocation}
+        >Get Current Coordinates</button>
       </div>
 
       {/* Notes */}
