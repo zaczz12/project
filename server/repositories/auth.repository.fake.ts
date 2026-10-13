@@ -43,28 +43,6 @@ export class FakeAuthRepository implements AuthRepository {
     return this.users.get(id)
   }
 
-  async recordFailedLogin(userId: string, now: Date, maxAttempts: number, lockUntil: Date) {
-    const user = this.users.get(userId)
-    if (!user) return null
-    if (user.lockedUntil && user.lockedUntil > now) return user.lockedUntil
-    if (user.failedLoginAttempts + 1 >= maxAttempts) {
-      user.failedLoginAttempts = 0
-      user.lockedUntil = lockUntil
-    } else {
-      user.failedLoginAttempts += 1
-      user.lockedUntil = null
-    }
-    return user.lockedUntil
-  }
-
-  async resetFailedLogins(userId: string) {
-    const user = this.users.get(userId)
-    if (user) {
-      user.failedLoginAttempts = 0
-      user.lockedUntil = null
-    }
-  }
-
   async createSession(session: { userId: string; tokenHash: string; expiresAt: Date }) {
     const id = randomUUID()
     this.sessions.set(id, { id, createdAt: new Date(), ...session })
@@ -100,12 +78,7 @@ export class FakeAuthRepository implements AuthRepository {
   async updatePassword(userId: string, passwordHash: string, keepSessionId: string) {
     const user = this.users.get(userId)
     if (!user) return
-    Object.assign(user, {
-      passwordHash,
-      mustChangePassword: false,
-      failedLoginAttempts: 0,
-      lockedUntil: null,
-    })
+    Object.assign(user, { passwordHash, mustChangePassword: false })
     for (const s of this.sessionsOf(userId)) {
       if (s.id !== keepSessionId) this.sessions.delete(s.id)
     }

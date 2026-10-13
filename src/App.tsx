@@ -1,4 +1,7 @@
 import { BrowserRouter, Route, Routes } from 'react-router-dom'
+import AuthProvider from './auth/AuthProvider'
+import RequireAuth from './auth/RequireAuth'
+import ChangePassword from './pages/ChangePassword'
 import HeaderAndFooter from './layouts/HeaderAndFooter'
 import Home from './pages/Home'
 import Login from './pages/Login'
@@ -10,20 +13,24 @@ import ObservationEnter from './pages/ObservationEnter'
 
 export default function App() {
   return (
-    <BrowserRouter>
-      <Routes>
-        <Route path="/login" element={<Login />} />
-        <Route element={<HeaderAndFooter />}>
-          <Route path="/" element={<Home />} />
-          <Route path="/records" element={<Records />} />
-          <Route path="/maps" element={<Maps />} />
-          <Route path="/report" element={<Report />} />
-          <Route path="*" element={<Home />} />
-          <Route path="/new-observation" element={<NewObservation />} />
-          <Route path="/observations/new/:category" element={<ObservationEnter />}
-/>
-        </Route>
-      </Routes>
-    </BrowserRouter>
+    <AuthProvider>
+      <BrowserRouter>
+        <Routes>
+          <Route path="/login" element={<Login />} />
+          <Route element={<RequireAuth />}>
+            <Route path="/change-password" element={<ChangePassword />} />
+            <Route element={<HeaderAndFooter />}>
+              <Route path="/" element={<Home />} />
+              <Route path="/records" element={<Records />} />
+              <Route path="/maps" element={<Maps />} />
+              <Route path="/report" element={<Report />} />
+              <Route path="*" element={<Home />} />
+              <Route path="/new-observation" element={<NewObservation />} />
+              <Route path="/observations/new/:category" element={<ObservationEnter />} />
+            </Route>
+          </Route>
+        </Routes>
+      </BrowserRouter>
+    </AuthProvider>
   )
 }

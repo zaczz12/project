@@ -1,10 +1,14 @@
   import { useState, type FormEvent, type ReactNode } from 'react'
+  import { Navigate, useLocation, useNavigate } from 'react-router-dom'
+  import { AuthError, OFFLINE_MESSAGE } from '../auth/api'
+  import { useAuth } from '../auth/AuthContext'
+  import ShowPasswordButton from '../components/ShowPasswordButton'
 
   type LoginFieldProps = {
     id: string
     label: string
     name: string
-    type: 'email' | 'password'
+    type: 'text' | 'password'
     autoComplete: 'username' | 'current-password'
     placeholder: string
     children: ReactNode
@@ -22,6 +26,9 @@
     placeholder,
     children,
   }: LoginFieldProps) {
+    const [shown, setShown] = useState(false)
+    const isPassword = type === 'password'
+
     return (
       <div className="mb-5.5">
         <label
@@ -45,26 +52,51 @@
             className="min-w-0 w-full border-0 bg-transparent text-[21px] outline-none placeholder:text-[#8b8b92] placeholder:opacity-100 max-[600px]:text-[17px]"
             id={id}
             name={name}
-            type={type}
+            type={isPassword && !shown ? 'password' : 'text'}
             autoComplete={autoComplete}
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
             placeholder={placeholder}
             required
           />
+          {isPassword && <ShowPasswordButton shown={shown} onToggle={() => setShown((s) => !s)} />}
         </div>
       </div>
     )
   }
 
   export default function Login() {
+    const { user, loading, login } = useAuth()
+    const navigate = useNavigate()
+    const location = useLocation()
     const [message, setMessage] = useState('')
+    const [isError, setIsError] = useState(false)
+    const [submitting, setSubmitting] = useState(false)
 
-    function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    const from = (location.state as { from?: string } | null)?.from ?? '/'
+
+    if (!loading && user) return <Navigate to={from} replace />
+
+    async function handleSubmit(event: FormEvent<HTMLFormElement>) {
       event.preventDefault()
-      setMessage('Sign in is not available yet. Authentication still needs to be connected.')
+      const form = new FormData(event.currentTarget)
+      setSubmitting(true)
+      setMessage('')
+      try {
+        await login(String(form.get('username')), String(form.get('password')))
+        navigate(from, { replace: true })
+      } catch (err) {
+        setIsError(true)
+        setMessage(err instanceof AuthError ? err.message : OFFLINE_MESSAGE)
+      } finally {
+        setSubmitting(false)
+      }
     }
 
     function handleForgotPassword() {
-      setMessage('Password recovery is not available yet. Please contact your administrator for help.')
+      setIsError(false)
+      setMessage('Please ask your manager to reset your password.')
     }
 
     return (
@@ -93,15 +125,15 @@
 
           <form onSubmit={handleSubmit}>
             <LoginField
-              id="login-email"
-              label="Email"
-              name="email"
-              type="email"
+              id="login-username"
+              label="Username"
+              name="username"
+              type="text"
               autoComplete="username"
-              placeholder="email@gmail.com"
+              placeholder="Your username"
             >
-              <rect x="2" y="4" width="20" height="16" rx="1" />
-              <path d="m2 5 10 7L22 5" />
+              <circle cx="12" cy="8" r="4" />
+              <path d="M4 21a8 8 0 0 1 16 0" />
             </LoginField>
 
             <LoginField
@@ -110,17 +142,18 @@
               name="password"
               type="password"
               autoComplete="current-password"
-              placeholder="password123!"
+              placeholder="Your password"
             >
               <rect x="2" y="10" width="20" height="12" rx="2" />
               <path d="M7 10V6a5 5 0 0 1 10 0v4" />
             </LoginField>
 
             <button
-              className={`mt-1 min-h-14.5 w-full cursor-pointer rounded-2xl border-0 bg-[#304e34] text-lg font-semibold text-white hover:bg-[#243e28] ${buttonFocusClasses}`}
+              className={`mt-1 min-h-14.5 w-full cursor-pointer rounded-2xl border-0 bg-[#304e34] text-lg font-semibold text-white hover:bg-[#243e28] disabled:cursor-wait disabled:opacity-70 ${buttonFocusClasses}`}
               type="submit"
+              disabled={submitting}
             >
-              Sign in <span aria-hidden="true">→</span>
+              {submitting ? 'Signing in…' : <>Sign in <span aria-hidden="true">→</span></>}
             </button>
 
             <div className="flex items-center justify-between gap-4 border-b border-[#737773] pt-4.5 pb-3.5 text-base max-[600px]:flex-wrap max-[600px]:gap-3 max-[600px]:text-sm">
@@ -142,7 +175,10 @@
               </button>
             </div>
             {message && (
-              <p className="mt-4 leading-normal text-[#304e34]" role="status">
+              <p
+                className={`mt-4 leading-normal ${isError ? 'font-semibold text-[#a3261c]' : 'text-[#304e34]'}`}
+                role={isError ? 'alert' : 'status'}
+              >
                 {message}
               </p>
             )}

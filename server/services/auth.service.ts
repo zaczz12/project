@@ -8,8 +8,6 @@ import {
 import { generateSessionToken, hashSessionToken } from '../lib/session-token.js'
 import type { AuthRepository, UserRecord } from '../repositories/auth.repository.js'
 
-export const MAX_FAILED_LOGINS = 5
-export const LOCKOUT_MINUTES = 15
 export const SESSION_DAYS = 30
 // Sliding expiry is extended at most once a day to avoid a write on every request
 const SESSION_RENEW_INTERVAL_MS = 24 * 60 * 60 * 1000
@@ -36,13 +34,11 @@ export type AuthContext = {
 export type LoginResult =
   | { ok: true; user: PublicUser; token: string; expiresAt: Date }
   | { ok: false; reason: 'invalid_credentials' }
-  | { ok: false; reason: 'account_locked'; lockedUntil: Date }
   | { ok: false; reason: 'account_inactive' }
 
 export type ChangePasswordResult =
   | { ok: true; user: PublicUser }
   | { ok: false; reason: 'wrong_current_password' }
-  | { ok: false; reason: 'account_locked'; lockedUntil: Date }
   | { ok: false; reason: 'weak_password'; message: string }
   | { ok: false; reason: 'same_password' }
 
@@ -59,17 +55,6 @@ export function toPublicUser(user: UserRecord): PublicUser {
 }
 
 export function createAuthService(repo: AuthRepository, now: () => Date = () => new Date()) {
-  function isLocked(user: UserRecord, at: Date): user is UserRecord & { lockedUntil: Date } {
-    return user.lockedUntil !== null && user.lockedUntil > at
-  }
-
-  // Returns the lock expiry if this failure locked the account
-  async function recordFailure(user: UserRecord, at: Date): Promise<Date | null> {
-    const lockUntil = new Date(at.getTime() + LOCKOUT_MINUTES * MINUTE_MS)
-    const lockedUntil = await repo.recordFailedLogin(user.id, at, MAX_FAILED_LOGINS, lockUntil)
-    return lockedUntil && lockedUntil > at ? lockedUntil : null
-  }
-
   return {
     async login(username: string, password: string): Promise<LoginResult> {
       const at = now()
@@ -80,22 +65,13 @@ export function createAuthService(repo: AuthRepository, now: () => Date = () => 
         return { ok: false, reason: 'invalid_credentials' }
       }
 
-      if (isLocked(user, at)) {
-        return { ok: false, reason: 'account_locked', lockedUntil: user.lockedUntil }
-      }
-
       if (!(await verifyPassword(password, user.passwordHash))) {
-        const lockedUntil = await recordFailure(user, at)
-        if (lockedUntil) return { ok: false, reason: 'account_locked', lockedUntil }
         return { ok: false, reason: 'invalid_credentials' }
       }
 
       // Checked after the password so only the account owner learns it is inactive
       if (!user.isActive) return { ok: false, reason: 'account_inactive' }
 
-      if (user.failedLoginAttempts > 0 || user.lockedUntil !== null) {
-        await repo.resetFailedLogins(user.id)
-      }
       await repo.deleteExpiredSessions(user.id, at)
 
       const token = generateSessionToken()
@@ -139,18 +115,10 @@ export function createAuthService(repo: AuthRepository, now: () => Date = () => 
       currentPassword: string,
       newPassword: string,
     ): Promise<ChangePasswordResult> {
-      const at = now()
       const user = await repo.findUserById(auth.user.id)
       if (!user) throw new Error(`User ${auth.user.id} not found`)
 
-      if (isLocked(user, at)) {
-        return { ok: false, reason: 'account_locked', lockedUntil: user.lockedUntil }
-      }
-
-      // Wrong current passwords count towards the lockout
       if (!(await verifyPassword(currentPassword, user.passwordHash))) {
-        const lockedUntil = await recordFailure(user, at)
-        if (lockedUntil) return { ok: false, reason: 'account_locked', lockedUntil }
         return { ok: false, reason: 'wrong_current_password' }
       }
 

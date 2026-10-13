@@ -13,7 +13,8 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
     "preview": "vite preview",
-    "dev:api:fake": "tsx watch server/dev-fake.ts"
+    "dev:api:fake": "tsx watch server/dev-fake.ts",
+    "user:create": "tsx --env-file-if-exists=.env server/scripts/create-user.ts"
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.3.3",

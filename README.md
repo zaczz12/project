@@ -79,7 +79,7 @@ server/       Backend code
   dev.ts      Starts the API locally on port 3000 (development only)
   errors.ts     Errors thrown by services, and the handler that turns them into JSON responses
   controllers/  HTTP routes: read the request, call a service, send the response
-  services/     Business rules (e.g. login and lockout), no HTTP or SQL
+  services/     Business rules (e.g. login and sessions), no HTTP or SQL
   repositories/ Database queries. *.fake.ts files are in-memory versions for tests
   middleware/   Code that runs before routes, e.g. requireAuth and requireRole
   lib/          Small helpers (password hashing, session tokens and cookies)
@@ -218,15 +218,17 @@ Login is built in our own API (W18DAPPLE-1). We do not use Supabase Auth.
 | `GET /api/auth/me` | Returns `{ user, expiresAt }` for the logged in user, or 401 |
 | `POST /api/auth/change-password` | Body `{ currentPassword, newPassword }`. Returns `{ user }` |
 
-`user` is `{ id, username, displayName, role, mustChangePassword }`. Errors are `{ error, message }`, where `error` is a fixed code for the frontend to check (`invalid_credentials`, `account_locked`, `not_authenticated`, `password_change_required`, `not_permitted`, ...) and `message` is plain-English text that can be shown to the user as is.
+`user` is `{ id, username, displayName, role, mustChangePassword }`. Errors are `{ error, message }`, where `error` is a fixed code for the frontend to check (`invalid_credentials`, `not_authenticated`, `password_change_required`, `not_permitted`, ...) and `message` is plain-English text that can be shown to the user as is.
 
 How it works:
 
 - **Passwords** are hashed with bcrypt (cost 12) using `bcryptjs`, which is pure JavaScript and so works on Vercel without native builds.
 - **Sessions.** Logging in creates a random 256-bit token. The browser keeps it in an `HttpOnly`, `SameSite=Strict` cookie (and `Secure` over HTTPS) limited to `/api`. The `sessions` table only stores its SHA-256 hash. A session lasts 30 days and is extended (at most once a day) whenever it is used, so a Ranger who uses the app regularly stays logged in. Logging out deletes the session, and a deactivated user is logged out straight away.
-- **Lockout.** 5 wrong passwords in a row lock the account for 15 minutes, during which even the right password is refused. Wrong usernames and wrong passwords get the same reply and take the same time.
+- **Wrong passwords.** Wrong usernames and wrong passwords get the same reply and take the same time. Accounts are not locked after failed attempts (removed at the client's request), so `failed_login_attempts` and `locked_until` in `users` are currently unused.
 - **Temporary passwords.** While `must_change_password` is true, the user can only use `/auth/me` and `/auth/change-password`; every other route returns 403 `password_change_required`.
 - **New passwords** need at least 8 characters, spaces allowed, and are refused if they are very common or the same as the username. There are no "must include a symbol" rules, since several words together are easier to remember and harder to guess.
+
+**Creating users.** Run `npm run user:create` (needs `DATABASE_URL` in `.env`). It asks for the username, display name, role and password and saves the password as a bcrypt hash. Running it with an existing username resets that user's password. Do not add users with the Insert button in Supabase: `password_hash` must be a bcrypt hash, so a password typed there can never log in.
 
 **Protecting routes.** Every route added in `createApp` after `requireAuth` needs a login, so new routes are protected by default. Inside a route, `c.get('auth').user` is the logged in user. For role checks (W18DAPPLE-3) add `requireRole`:
 
