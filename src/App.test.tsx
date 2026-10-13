@@ -1,12 +1,26 @@
 // @vitest-environment jsdom
 import { render, screen } from '@testing-library/react'
-import { expect, test } from 'vitest'
+import { afterEach, expect, test, vi } from 'vitest'
 import App from './App.tsx'
 
-test('renders the app heading', () => {
+afterEach(() => {
+  vi.unstubAllGlobals()
+  localStorage.clear()
+})
+
+test('renders the app heading', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () =>
+      Response.json({
+        user: { id: 'u1', username: 'ranger', displayName: 'Test Ranger', role: 'ranger', mustChangePassword: false },
+        expiresAt: '2026-11-09T00:00:00.000Z',
+      }),
+    ),
+  )
+  window.history.pushState({}, '', '/')
+
   render(<App />)
 
-  expect(
-    screen.getByRole('heading', { name: 'Good morning, Ranger' }),
-  ).toBeDefined()
+  expect(await screen.findByRole('heading', { name: 'Good morning, Ranger' })).toBeDefined()
 })
