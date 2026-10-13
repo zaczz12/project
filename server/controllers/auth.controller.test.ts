@@ -145,7 +145,6 @@ describe('POST /api/auth/login', () => {
     })
     expect(res.headers.get('set-cookie')).toBeNull()
     expect(repo.sessionsOf(user.id)).toHaveLength(0)
-    expect(user.failedLoginAttempts).toBe(1)
   })
 
   test('an unknown username gets the same reply as a wrong password (AC2)', async () => {
@@ -165,41 +164,14 @@ describe('POST /api/auth/login', () => {
     expect(notJson.status).toBe(400)
   })
 
-  test('5 wrong passwords in a row lock the account for 15 minutes (AC3)', async () => {
-    const user = repo.addUser({ username: 'kevin', password: PASSWORD })
+  test('wrong passwords never lock the account', async () => {
+    repo.addUser({ username: 'kevin', password: PASSWORD })
 
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < 10; i++) {
       expect((await login('kevin', 'wrong password')).status).toBe(401)
     }
-    const fifth = await login('kevin', 'wrong password')
-    expect(fifth.status).toBe(429)
-    expect(fifth.headers.get('retry-after')).toBe(String(15 * 60))
-    expect(await json(fifth)).toMatchObject({
-      error: 'account_locked',
-      message: 'Too many tries. Please wait 15 minutes, or ask your manager to unlock your account.',
-    })
 
-    // Even the right password is refused while locked
-    advance(14 * 60 * 1000)
-    expect((await login('kevin', PASSWORD)).status).toBe(429)
-    expect(repo.sessionsOf(user.id)).toHaveLength(0)
-
-    // After 15 minutes it works again and the count is reset
-    advance(60 * 1000)
     expect((await login('kevin', PASSWORD)).status).toBe(200)
-    expect(user.failedLoginAttempts).toBe(0)
-    expect(user.lockedUntil).toBeNull()
-  })
-
-  test('a successful login resets the count of failed attempts', async () => {
-    const user = repo.addUser({ username: 'kevin', password: PASSWORD })
-
-    for (let i = 0; i < 4; i++) await login('kevin', 'wrong password')
-    await login('kevin', PASSWORD)
-    for (let i = 0; i < 4; i++) await login('kevin', 'wrong password')
-
-    expect(user.lockedUntil).toBeNull()
-    expect(user.failedLoginAttempts).toBe(4)
   })
 
   test('a deactivated account cannot log in', async () => {
@@ -374,7 +346,7 @@ describe('temporary passwords and POST /api/auth/change-password', () => {
   })
 
   test('the current password must be right', async () => {
-    const user = repo.addUser({ username: 'kevin', password: PASSWORD })
+    repo.addUser({ username: 'kevin', password: PASSWORD })
     const cookie = await loggedInCookie()
 
     const res = await post(
@@ -385,7 +357,6 @@ describe('temporary passwords and POST /api/auth/change-password', () => {
 
     expect(res.status).toBe(400)
     expect((await json(res)).error).toBe('wrong_current_password')
-    expect(user.failedLoginAttempts).toBe(1)
   })
 
   test('weak or unchanged passwords are refused with a plain message', async () => {

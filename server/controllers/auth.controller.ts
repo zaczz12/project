@@ -20,20 +20,6 @@ function isFilledString(value: unknown): value is string {
   return typeof value === 'string' && value.trim() !== '' && value.length <= MAX_FIELD_LENGTH
 }
 
-function lockedResponse(c: Context, lockedUntil: Date) {
-  const seconds = Math.max(1, Math.ceil((lockedUntil.getTime() - Date.now()) / 1000))
-  const minutes = Math.ceil(seconds / 60)
-  c.header('Retry-After', String(seconds))
-  return c.json(
-    {
-      error: 'account_locked',
-      message: `Too many tries. Please wait ${minutes} ${minutes === 1 ? 'minute' : 'minutes'}, or ask your manager to unlock your account.`,
-      retryAfterSeconds: seconds,
-    },
-    429,
-  )
-}
-
 export function createAuthController(service: AuthService) {
   const routes = new Hono<AppEnv>()
 
@@ -59,8 +45,6 @@ export function createAuthController(service: AuthService) {
             { error: 'invalid_credentials', message: 'Incorrect username or password' },
             401,
           )
-        case 'account_locked':
-          return lockedResponse(c, result.lockedUntil)
         case 'account_inactive':
           return c.json(
             {
@@ -111,8 +95,6 @@ export function createAuthController(service: AuthService) {
               { error: 'wrong_current_password', message: 'Your current password is not right.' },
               400,
             )
-          case 'account_locked':
-            return lockedResponse(c, result.lockedUntil)
           case 'weak_password':
             return c.json({ error: 'weak_password', message: result.message }, 400)
           case 'same_password':
