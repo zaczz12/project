@@ -1,85 +1,76 @@
-import {activityCategories, locations, allUsers} from '../data/mockData'
-import type {ObservationForm} from '../types/observation'
+import type { ActivityCategory, StaffMember, MonitoringSite, ObservationForm as ObservationFormValues} from '../types/observation'
 import CoordinateInput from './Coordinate'
 import './ObservationForm.css'
 
 type Props = {
-  form: ObservationForm
-  onChange: (form: ObservationForm) => void
+  categories: ActivityCategory[]
+  staff: StaffMember[]
+  sites: MonitoringSite[]
+  form: ObservationFormValues
+  onChange: (form: ObservationFormValues) => void
 }
 
-export default function ObservationForm({
-  form,
-  onChange
-}: Props) {
+export default function ObservationForm({categories, staff, sites, form, onChange}: Props) {
 
-  function updateField<Key extends keyof ObservationForm>(
-    field: Key,
-    value: ObservationForm[Key]
-  ) {
+  function updateField<K extends keyof ObservationFormValues>( field: K, value: ObservationFormValues[K]) {
     onChange({
       ...form,
-      [field]: value
+      [field]: value,
     })
   }
 
-  function toggleStaff(id: string) {
-    const updatedStaff = form.userIds.includes(id)
-      ? form.userIds.filter((staffId) => staffId !== id)
-      : [...form.userIds, id]
-
-    updateField('userIds', updatedStaff)
+  function selectStaff(id: string) {
+    updateField(
+      'staffIds',
+      form.staffIds.includes(id)
+        ? form.staffIds.filter((staffId) => staffId !== id)
+        : [...form.staffIds, id],
+    )
   }
 
   function gpsLocation() {
     if (!navigator.geolocation) {
-      alert("GPS Location not supported");
-      return;
+      alert('GPS Location not supported')
+      return
     }
     navigator.geolocation.getCurrentPosition(
-      (coordinates) => {
-        const latitude = coordinates.coords.latitude;
-        const longitude = coordinates.coords.longitude;
-        console.log("Got GPS coordinates:", latitude, longitude);
+      ({ coords }) => {
         onChange({
           ...form,
-          latitude: latitude,
-          longitude: longitude,
-        });
+          latitude: coords.latitude,
+          longitude: coords.longitude,
+        })
       },
-      (error) => {
-        console.error("Error retrieving location:", error);
-        alert("Unable to retrieve GPS location.");
-      }
-    );
+      () => alert('Unable to retrieve GPS location.'),
+    )
   }
 
   return (
     <section>
-      <h2>
-        Observation details
-      </h2>
-      
+      <h2>Observation details</h2>
+
       {/* Activity category */}
       <div>
-        <label> 
-          Activity category 
-        </label>
+        <label>Activity category</label>
 
         <select
-          id="activity-category"
-          value={form.category}
-          onChange={(event) =>
-            updateField('category', event.target.value)
-          }
+          value={form.categoryId ?? ''}
+          onChange={(e) => {
+            const selected = categories.find(
+              (category) => category.id === e.target.value
+            )
+
+            onChange({
+              ...form,
+              categoryId: selected?.id ?? null,
+              categoryVersionId: selected?.categoryVersionId ?? null,
+            })
+          }}
         >
           <option value="">Select an activity</option>
 
-          {activityCategories.map((category) => (
-            <option
-              key={category.id}
-              value={category.id}
-            >
+          {categories.map((category) => (
+            <option key={category.id} value={category.id}>
               {category.name}
             </option>
           ))}
@@ -88,82 +79,76 @@ export default function ObservationForm({
 
       {/* Date and time */}
       <div>
-        <label htmlFor="observation-date">
-          Date and time 
-        </label>
+        <label>Date and time</label>
 
         <input
-          id="observation-date"
           type="datetime-local"
           value={form.observedAt}
-          onChange={(event) =>
-            updateField('observedAt', event.target.value)
+          onChange={(e) =>
+            updateField('observedAt', e.target.value)
           }
         />
       </div>
 
       {/* Staff selection */}
       <fieldset>
-        <legend>Staff present </legend>
+        <legend>Staff present</legend>
 
-        <div className="staff-scrolling">
-        {allUsers.map((user) => (
-          <label className="staff-1" key={user.id}>
-            <input
-              type="checkbox"
-              checked={form.userIds.includes(user.id)}
-              onChange={() => toggleStaff(user.id)}
-            />
-            {user.name}
-          </label>
-        ))}
+        <div>
+          {staff.map((users) => (
+            <label key={users.id}>
+              <input
+                type="checkbox"
+                checked={form.staffIds.includes(users.id)}
+                onChange={() => selectStaff(users.id)}
+              />
+
+              {users.displayName}
+            </label>
+          ))}
         </div>
+
+        {staff.length === 0 && (
+          <p>No staff accounts available.</p>
+        )}
       </fieldset>
 
       {/* Location */}
       <div>
-        <label>
-          Location
-        </label>
+        <label>Location (or type a location below)</label>
 
         <select
-          id="location"
-          value={form.locationId}
-          onChange={(event) =>
-            updateField('locationId', event.target.value)
+          value={form.siteId ?? ''}
+          onChange={(e) =>
+            updateField('siteId', e.target.value || null)
           }
         >
-          <option value="">
-            Choose a location (or type a location below)
-          </option>
+          <option value="">Choose a site</option>
 
-          {locations.map((loc) => (
-            <option key={loc.id} value={loc.id}>
-              {loc.name}
+          {sites.map((site) => (
+            <option key={site.id} value={site.id}>
+              {site.name}
             </option>
           ))}
         </select>
       </div>
 
-      {/* Manual location entry */}
+      {/* Manual location name */}
       <div>
-        <label htmlFor="location-name">
-          Enter a location name: 
-        </label>
+        <label>Enter a custom location</label>
 
         <input
-          id="location-name"
           type="text"
+          maxLength={100}
           placeholder="Enter a location name"
           value={form.locationName}
-          onChange={(event) =>
-            updateField('locationName', event.target.value)
+          onChange={(e) =>
+            updateField('locationName', e.target.value)
           }
         />
-
       </div>
 
-      {/* Coordinates */}
+      {/* Manual coordinates and GPS from main. The current API does not persist these fields. */}
       <div className="gps-section">
         <CoordinateInput
           id="latitude-value"
@@ -171,36 +156,29 @@ export default function ObservationForm({
           value={form.latitude}
           min={-90}
           max={90}
-          onChange={(value) => updateField("latitude", value)}
+          onChange={(value) => updateField('latitude', value)}
         />
-
         <CoordinateInput
           id="longitude-value"
           label="longitude: "
           value={form.longitude}
           min={-180}
           max={180}
-          onChange={(value) => updateField("longitude", value)}
-        />    
-
-        <button 
-          type="button" 
-          onClick={gpsLocation}
-        >Get Current Coordinates</button>
+          onChange={(value) => updateField('longitude', value)}
+        />
+        <button type="button" onClick={gpsLocation}>Get Current Coordinates</button>
       </div>
 
       {/* Notes */}
       <div>
-        <label>
-          Notes (optional)
-        </label>
+        <label>Notes</label>
 
         <textarea
-          id="observation-notes"
+          maxLength={5_000}
           rows={4}
           value={form.notes}
-          onChange={(event) =>
-            updateField('notes', event.target.value)
+          onChange={(e) =>
+            updateField('notes', e.target.value)
           }
           placeholder="Enter additional notes"
         />

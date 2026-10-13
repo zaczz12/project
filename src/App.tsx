@@ -29,6 +29,7 @@ export default function App() {
               <Route path="*" element={<Home />} />
               <Route path="/new-observation" element={<NewObservation />} />
               <Route path="/observations/new/:category" element={<ObservationEnter />} />
+              <Route path="/observations/:id/edit" element={<ObservationEnter />} />
             </Route>
           </Route>
         </Routes>
