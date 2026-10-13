@@ -5,6 +5,7 @@ import ChangePassword from './pages/ChangePassword'
 import HeaderAndFooter from './layouts/HeaderAndFooter'
 import Home from './pages/Home'
 import Login from './pages/Login'
+import Signup from './pages/Signup'
 import Maps from './pages/Maps'
 import Records from './pages/Records'
 import Report from './pages/Report'
@@ -17,6 +18,7 @@ export default function App() {
       <BrowserRouter>
         <Routes>
           <Route path="/login" element={<Login />} />
+          <Route path="/signup" element={<Signup />} />
           <Route element={<RequireAuth />}>
             <Route path="/change-password" element={<ChangePassword />} />
             <Route element={<HeaderAndFooter />}>

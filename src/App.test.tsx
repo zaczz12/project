@@ -1,4 +1,4 @@
-// @vitest-environment jsdom
+﻿// @vitest-environment jsdom
 import { render, screen } from '@testing-library/react'
 import { afterEach, expect, test, vi } from 'vitest'
 import App from './App.tsx'
@@ -22,5 +22,7 @@ test('renders the app heading', async () => {
 
   render(<App />)
 
-  expect(await screen.findByRole('heading', { name: 'Good morning, Ranger' })).toBeDefined()
+  expect(await screen.findByRole('heading', { name: 'Good morning, Test Ranger' })).toBeDefined()
 })
+
+

@@ -1,4 +1,4 @@
-// @vitest-environment jsdom
+﻿// @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import App from './App.tsx'
@@ -51,7 +51,9 @@ describe('login page', () => {
 
     signIn('kevin', 'brolga river')
 
-    expect(await screen.findByRole('heading', { name: 'Good morning, Ranger' })).toBeDefined()
+    expect(await screen.findByRole('heading', { name: 'Good morning, Kevin B' })).toBeDefined()
+    expect(screen.queryByRole('button', { name: 'Log out' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Open profile menu' }))
     expect(screen.getByText('Kevin B (Ranger)')).toBeDefined()
     expect(fetchMock).toHaveBeenCalledWith(
       '/api/auth/login',
@@ -128,7 +130,7 @@ describe('protected pages', () => {
     fireEvent.change(screen.getByLabelText('Type the new password again'), { target: { value: 'emu creek camp' } })
     fireEvent.click(screen.getByRole('button', { name: 'Save new password' }))
 
-    expect(await screen.findByRole('heading', { name: 'Good morning, Ranger' })).toBeDefined()
+    expect(await screen.findByRole('heading', { name: 'Good morning, Kevin B' })).toBeDefined()
   })
 
   test('still open offline using the cached session', async () => {
@@ -136,7 +138,7 @@ describe('protected pages', () => {
     vi.stubGlobal('fetch', vi.fn(async () => Promise.reject(new TypeError('Failed to fetch'))))
     openApp('/')
 
-    expect(await screen.findByRole('heading', { name: 'Good morning, Ranger' })).toBeDefined()
+    expect(await screen.findByRole('heading', { name: 'Good morning, Kevin B' })).toBeDefined()
   })
 
   test('log out returns to the login page', async () => {
@@ -146,9 +148,12 @@ describe('protected pages', () => {
     })
     openApp('/')
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Log out' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Open profile menu' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Log out' }))
 
     expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeDefined()
     expect(localStorage.getItem('ranger-session')).toBeNull()
   })
 })
+
+

@@ -4,7 +4,7 @@ import Header from '../components/Header'
 
 export default function HeaderAndFooter() {
   return (
-    <div>
+    <div className="mx-auto min-h-svh max-w-[1200px] bg-white pb-24 font-[Arial,Helvetica,sans-serif] text-[#171c17]">
       <Header />
 
       <main>
