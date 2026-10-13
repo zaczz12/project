@@ -32,8 +32,8 @@ export type Observation = {
   observedAt: string | null
   siteId: string | null
   locationName: string | null
-  latitude: number | null
-  longitude: number | null
+  latitude?: number
+  longitude?: number
   notes: string | null
   staffIds: string[]
   data: Record<string, unknown>
