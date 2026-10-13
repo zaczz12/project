@@ -3,7 +3,9 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import RecordList from './Records'
 import { offlineDb } from '../helper/offlineDb'
 import { getObservations } from '../helper/observationsApi'
-import { useAuth } from '../auth/AuthContext'
+import { useAuth, type AuthContextValue } from '../auth/AuthContext'
+// import type { AuthUser } from '../auth/api'
+import type { Observation } from '../types/observation'
 
 // Mock setup
 vi.mock('../helper/offlineDb', () => ({
@@ -26,9 +28,10 @@ describe('Records Offline observations and recording', () => {
   beforeEach(() => {
     vi.resetAllMocks()
     vi.mocked(useAuth).mockReturnValue({
-      user: { id: '1', name: 'Test' },
-      loading: false,
-    } as any)
+			session: null,
+			user: { id: '1', name: 'Test' },
+			loading: false,
+		} as unknown as AuthContextValue)
   })
 
   it('Synced and pending records displaued', async () => {
@@ -38,7 +41,7 @@ describe('Records Offline observations and recording', () => {
         status: 'complete',
         locationName: 'Site 1',
         syncStatus: 'pending',
-      } as any,
+      } as Observation & { syncStatus: 'pending' },
     ])
 
     vi.mocked(getObservations).mockResolvedValue([
@@ -46,7 +49,7 @@ describe('Records Offline observations and recording', () => {
         id: 'server-1',
         status: 'complete',
         locationName: 'Site 2',
-      } as any,
+      } as Observation,
     ])
 
     render(<RecordList />)

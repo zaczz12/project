@@ -17,10 +17,7 @@ export default function RecordList() {
     if (authLoading) return
 
     // If no user is logged in, return
-    if (!user) {
-      setObservations([])
-      return
-    }
+    if (!user) return
 
     // Get observations and set cancelled to false
     let cancelled = false
