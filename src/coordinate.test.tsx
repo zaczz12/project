@@ -8,7 +8,7 @@ describe("Manual CoordinateInput", () => {
   it("Manual latitude entry", () => {
     const onChange = vi.fn()
 
-		// Render latitude
+    // Render latitude
     render(
       <CoordinateInput
         id="latitude"
@@ -20,22 +20,22 @@ describe("Manual CoordinateInput", () => {
       />
     )
 
-		// Get the input label
+    // Get the input label
     const input = screen.getByLabelText("Latitude")
 
-		// Input the value
+    // Input the value
     fireEvent.change(input, {
       target: { value: "-30.0000" },
     })
 
-		// Check value change
+    // Check value change
     expect(onChange).toHaveBeenCalledWith(-30.0000)
   })
 
   it("Manual longitude entry", () => {
     const onChange = vi.fn()
 
-		// Render latitude
+    // Render longitude
     render(
       <CoordinateInput
         id="longitude"
@@ -46,26 +46,26 @@ describe("Manual CoordinateInput", () => {
         onChange={onChange}
       />
     )
-		
-		// Get the input label
+
+    // Get the input label
     const input = screen.getByLabelText("Longitude")
 
-		// Input the value
+    // Input the value
     fireEvent.change(input, {
       target: { value: "140.0000" },
     })
 
-		// Check value change
+    // Check value change
     expect(onChange).toHaveBeenCalledWith(140.0000)
   })
 })
 
-
 const mockForm: ObservationFormType = {
-  category: '',
+  categoryId: null,
+  categoryVersionId: null,
   observedAt: '',
-  userIds: [],
-  locationId: '',
+  staffIds: [],
+  siteId: null,
   locationName: '',
   latitude: undefined,
   longitude: undefined,
@@ -80,22 +80,23 @@ describe('ObservationForm GPS', () => {
   })
 
   const originalGeolocation = Object.getOwnPropertyDescriptor(
-		navigator, 'geolocation'
-	)
+    navigator, 'geolocation'
+  )
 
-	afterEach(() => {
-		vi.restoreAllMocks()
+  afterEach(() => {
+    vi.restoreAllMocks()
 
-		if (originalGeolocation) {
-			Object.defineProperty(
-				navigator, 'geolocation', originalGeolocation
-			)
-		}
-	})
+    if (originalGeolocation) {
+      Object.defineProperty(
+        navigator,
+        'geolocation',
+        originalGeolocation
+      )
+    }
+  })
 
   it('Updates with GPS coordinates', () => {
-    // Setup geolocation with mock coordinates
-		Object.defineProperty(navigator, 'geolocation', {
+    Object.defineProperty(navigator, 'geolocation', {
       configurable: true,
       value: {
         getCurrentPosition: vi.fn((success) => {
@@ -109,22 +110,22 @@ describe('ObservationForm GPS', () => {
       },
     })
 
-		// Render observation form
     render(
       <ObservationForm
         form={mockForm}
         onChange={onChange}
+        categories={[]}
+        staff={[]}
+        sites={[]}
       />
     )
 
-		// Click get coordinates button
-		fireEvent.click(
-			screen.getAllByRole('button', {
-				name: "Get Current Coordinates",
-			})[0]
-		)
+    fireEvent.click(
+      screen.getAllByRole('button', {
+        name: "Get Current Coordinates",
+      })[0]
+    )
 
-		// Check if the coordinates are correct
     expect(onChange).toHaveBeenCalledWith({
       ...mockForm,
       latitude: -30.0000,
@@ -137,43 +138,39 @@ describe('ObservationForm GPS', () => {
       .spyOn(window, 'alert')
       .mockImplementation(() => {})
 
-		// Remove geolcation capabilities
-		Object.defineProperty(navigator, 'geolocation', {
-			configurable: true,
-			value: undefined,
-  	})
+    Object.defineProperty(navigator, 'geolocation', {
+      configurable: true,
+      value: undefined,
+    })
 
-		// Render observation form
     render(
       <ObservationForm
         form={mockForm}
         onChange={onChange}
+        categories={[]}
+        staff={[]}
+        sites={[]}
       />
     )
 
-		// Click get coordinates button
-		fireEvent.click(
-			screen.getAllByRole('button', {
-				name: "Get Current Coordinates",
-			})[0]
-		)
-		
-		// Check for the GPS Location not supported alert
+    fireEvent.click(
+      screen.getAllByRole('button', {
+        name: "Get Current Coordinates",
+      })[0]
+    )
+
     expect(alertMock).toHaveBeenCalledWith(
       'GPS Location not supported'
     )
 
-		// Ensure no changes made
     expect(onChange).not.toHaveBeenCalled()
   })
 
   it('Error when fetching GPS details fail', () => {
-    // Setup mock alert
-		const alertMock = vi
+    const alertMock = vi
       .spyOn(window, 'alert')
       .mockImplementation(() => {})
 
-		// Setup mock retrieval error from geolocation
     Object.defineProperty(navigator, 'geolocation', {
       configurable: true,
       value: {
@@ -187,27 +184,26 @@ describe('ObservationForm GPS', () => {
       },
     })
 
-		// Render observation form
     render(
       <ObservationForm
         form={mockForm}
         onChange={onChange}
+        categories={[]}
+        staff={[]}
+        sites={[]}
       />
     )
 
-		// Click get coordinates button
-		fireEvent.click(
-			screen.getAllByRole('button', {
-				name: "Get Current Coordinates",
-			})[0]
-		)
+    fireEvent.click(
+      screen.getAllByRole('button', {
+        name: "Get Current Coordinates",
+      })[0]
+    )
 
-		// Check for the Unable to retrieve GPS location alert
     expect(alertMock).toHaveBeenCalledWith(
       'Unable to retrieve GPS location.'
     )
 
-		// Ensure no changes made
     expect(onChange).not.toHaveBeenCalled()
   })
 })

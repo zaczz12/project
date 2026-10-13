@@ -1,49 +1,76 @@
-export type CompletionStatus = 'draft' | 'submitted'
-
-export type User = {
-  id: string
-  name: string
-}
-
-export type Location = {
-  id: string
-  name: string
-}
+export type CompletionStatus = 'draft' | 'complete'
 
 export type ActivityCategory = {
   id: string
   name: string
-  description: string
+  description: string | null
+  isBuiltIn: boolean
+  categoryVersionId: string
+  version: number
+  fields: unknown
+}
+
+export type StaffMember = {
+  id: string
+  displayName: string
+  role: 'ranger' | 'supervisor' | 'administrator'
+}
+
+export type MonitoringSite = {
+  id: string
+  name: string
+  description: string | null
+  latitude: number | null
+  longitude: number | null
+}
+
+export type Observation = {
+  id: string
+  status: CompletionStatus
+  categoryId: string | null
+  categoryVersionId: string | null
+  observedAt: string | null
+  siteId: string | null
+  locationName: string | null
+  latitude: number | null
+  longitude: number | null
+  notes: string | null
+  staffIds: string[]
+  data: Record<string, unknown>
+  createdBy: string
+  updatedBy: string
+  createdAt: string
+  updatedAt: string
+  version: number
 }
 
 export type ObservationForm = {
-  category: string
+  categoryId: string | null
+  categoryVersionId: string | null
   observedAt: string
-  userIds: string[]
-  locationId: string
+  staffIds: string[]
+  siteId: string | null
   locationName: string
-  longitude?: number
   latitude?: number
+  longitude?: number
   notes: string
 }
 
-export type Observation = ObservationForm & {
+export type CreateObservationInput = {
   id: string
-  completionStatus: CompletionStatus
-  syncStatus: 'pending'
-  createdBy: string
+  status: CompletionStatus
+  categoryId: string | null
+  categoryVersionId: string | null
+  observedAt: string | null
+  staffIds: string[]
+  siteId: string | null
+  locationName: string | null
+  notes: string | null
+  data: Record<string, unknown>
   createdAt: string
   updatedAt: string
 }
 
-export type ObservationStore = {
-  records: Observation[]
-  confirmation: string
-  clearConfirmation: () => void
-  findObservation: (id: string) => Observation | undefined
-  saveObservation: (
-    values: ObservationForm,
-    status: CompletionStatus,
-    id?: string
-  ) => Observation
-}
+export type UpdateObservationInput = Partial<
+  Omit<CreateObservationInput, 'id' | 'createdAt'>
+>
