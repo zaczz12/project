@@ -122,10 +122,10 @@ export default function ObservationEnter() {
   )
 
   return (
-    <section>
-      <Link to={id ? '/records' : '/new-observation'}>← Back</Link>
+    <section className="mx-auto max-w-[720px] space-y-4 px-4 py-5 pb-12 sm:px-6">
+      <Link to={id ? '/records' : '/new-observation'} className="inline-flex items-center text-sm font-semibold text-[#36553a] hover:underline">← Back</Link>
 
-      <h1>
+      <h1 className="text-xl font-bold text-[#243c29] sm:text-2xl">
         {selectedCategory?.name ??
           (id ? 'Edit Observation' : 'New Observation')}
       </h1>
@@ -144,16 +144,17 @@ export default function ObservationEnter() {
         >
           <ObservationForm form={form} onChange={setForm} categories={categories} sites={sites} staff={staff} />
 
-          <div>
+          <div className="sticky bottom-[68px] z-20 mt-4 grid grid-cols-2 gap-3 rounded-xl border border-[#dce2d8] bg-white/95 p-3 shadow-[0_-4px_16px_rgba(0,0,0,0.08)] backdrop-blur-sm">
             <button
               type="button"
               disabled={savedStatus === 'complete'}
               onClick={() => void handleSave('draft')}
+              className="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-lg border border-[#91a390] bg-[#e0e5dc] px-3 py-2 text-sm font-semibold text-[#36553a] transition hover:bg-[#d1dbcc] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#36553a] disabled:cursor-not-allowed disabled:opacity-50"
             >
               Save Draft
             </button>
 
-            <button type="submit">Submit</button>
+            <button type="submit" className="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-lg bg-[#304e34] px-3 py-2 text-sm font-semibold text-white transition hover:bg-[#243e28] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#36553a]">Submit</button>
           </div>
         </form>
       )}
