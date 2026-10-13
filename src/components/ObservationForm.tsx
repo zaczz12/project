@@ -1,6 +1,11 @@
-import type { ActivityCategory, StaffMember, MonitoringSite, ObservationForm as ObservationFormValues} from '../types/observation'
+import type {
+  ActivityCategory,
+  MonitoringSite,
+  ObservationForm as ObservationFormValues,
+  StaffMember,
+} from '../types/observation'
+
 import CoordinateInput from './Coordinate'
-import './ObservationForm.css'
 
 type Props = {
   categories: ActivityCategory[]
@@ -10,13 +15,24 @@ type Props = {
   onChange: (form: ObservationFormValues) => void
 }
 
-export default function ObservationForm({categories, staff, sites, form, onChange}: Props) {
+const inputStyle = 'w-full min-w-0 rounded-md border border-[#c7cbc5] bg-white px-3 py-2.5 text-sm text-[#202820] outline-none transition focus:border-[#36553a] focus:ring-2 focus:ring-[#36553a]/20'
 
-  function updateField<K extends keyof ObservationFormValues>( field: K, value: ObservationFormValues[K]) {
-    onChange({
-      ...form,
-      [field]: value,
-    })
+const labelStyle = 'mb-1.5 block text-xs font-semibold text-[#333a32]'
+
+const panelStyle = 'overflow-hidden rounded-xl border border-[#dfe4dc] bg-[#d7d7d7]'
+
+const panelHeadingStyle = 'bg-[#e5ebe1] px-4 py-3 text-base font-bold text-[#1c291e]'
+
+export default function ObservationForm({ categories, staff, sites, form, onChange }: Props) {
+  const selectedCategory = categories.find(
+    (item) => item.id === form.categoryId
+  )
+
+  function updateField<K extends keyof ObservationFormValues>(
+    field: K,
+    value: ObservationFormValues[K],
+  ) {
+    onChange({ ...form, [field]: value })
   }
 
   function selectStaff(id: string) {
@@ -33,6 +49,7 @@ export default function ObservationForm({categories, staff, sites, form, onChang
       alert('GPS Location not supported')
       return
     }
+
     navigator.geolocation.getCurrentPosition(
       ({ coords }) => {
         onChange({
@@ -46,143 +63,212 @@ export default function ObservationForm({categories, staff, sites, form, onChang
   }
 
   return (
-    <section>
-      <h2>Observation details</h2>
+    <div className="space-y-4">
 
-      {/* Activity category */}
-      <div>
-        <label>Activity category</label>
+      {/* Observation details */}
+      <section className={panelStyle}>
+        <h2 className={panelHeadingStyle}>Observation details</h2>
 
-        <select
-          value={form.categoryId ?? ''}
-          onChange={(e) => {
-            const selected = categories.find(
-              (category) => category.id === e.target.value
-            )
+        <div className="space-y-4 px-3 py-4 sm:px-5">
 
-            onChange({
-              ...form,
-              categoryId: selected?.id ?? null,
-              categoryVersionId: selected?.categoryVersionId ?? null,
-            })
-          }}
-        >
-          <option value="">Select an activity</option>
+          {/* Date and location */}
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
 
-          {categories.map((category) => (
-            <option key={category.id} value={category.id}>
-              {category.name}
-            </option>
-          ))}
-        </select>
-      </div>
+            <div>
+              <label className={labelStyle}>Date &amp; time</label>
+              <div className="relative">
+                <input
+                  id="observation-date"
+                  type="datetime-local"
+                  className={inputStyle}
+                  value={form.observedAt}
+                  onChange={(event) =>
+                    updateField('observedAt', event.target.value)
+                  }
+                />
+              </div>
+            </div>
 
-      {/* Date and time */}
-      <div>
-        <label>Date and time</label>
+            <div>
+              <label className={labelStyle}>Location</label>
+              <div className="relative">
+                <select
+                  id="observation-site"
+                  className={`${inputStyle}`}
+                  value={form.siteId ?? ''}
+                  onChange={(event) =>
+                    updateField('siteId', event.target.value || null)
+                  }
+                >
+                  <option value="">Choose a site</option>
 
-        <input
-          type="datetime-local"
-          value={form.observedAt}
-          onChange={(e) =>
-            updateField('observedAt', e.target.value)
-          }
-        />
-      </div>
+                  {sites.map((site) => (
+                    <option key={site.id} value={site.id}>
+                      {site.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+          </div>
 
-      {/* Staff selection */}
-      <fieldset>
-        <legend>Staff present</legend>
+          {/* Staff present */}
+          <fieldset>
+            <legend className={labelStyle}>Staff present</legend>
 
-        <div>
-          {staff.map((users) => (
-            <label key={users.id}>
-              <input
-                type="checkbox"
-                checked={form.staffIds.includes(users.id)}
-                onChange={() => selectStaff(users.id)}
+            <div className="flex max-h-36 flex-wrap items-start gap-2 overflow-y-auto rounded-md border border-[#c7cbc5] bg-white p-2.5">
+
+              {staff.map((member) => (
+                <label
+                  key={member.id}
+                  className={`flex cursor-pointer items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-xs transition ${
+                    form.staffIds.includes(member.id)
+                      ? 'border-[#36553a] bg-[#e6ece3] text-[#25402a]'
+                      : 'border-[#d4d8d2] bg-[#f7f8f6] text-[#333a32] hover:bg-[#edf1eb]'
+                  }`}
+                >
+                  <input
+                    type="checkbox"
+                    className="size-4 accent-[#36553a]"
+                    checked={form.staffIds.includes(member.id)}
+                    onChange={() => selectStaff(member.id)}
+                  />
+
+                  {member.displayName}
+                </label>
+              ))}
+
+              {staff.length === 0 && (
+                <p className="px-1 py-1 text-xs text-[#606b60]">
+                  No staff accounts available.
+                </p>
+              )}
+            </div>
+          </fieldset>
+
+          {/* Custom location */}
+          <div>
+            <label className={labelStyle}>Custom location{' '}</label>
+
+            <input
+              className={inputStyle}
+              type="text"
+              maxLength={100}
+              placeholder="Enter a location name"
+              value={form.locationName}
+              onChange={(event) =>
+                updateField('locationName', event.target.value)
+              }
+            />
+          </div>
+
+          {/* GPS and manual coordinates */}
+          <div className="rounded-lg border border-[#c7cbc5] bg-[#e8e9e7] p-3">
+
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+              <p className="text-xs font-semibold text-[#333a32]">Coordinates</p>
+
+              <button
+                type="button"
+                onClick={gpsLocation}
+                className="inline-flex cursor-pointer items-center rounded-md border border-[#9cae9b] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#36553a] transition hover:bg-[#f1f6ef] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#36553a]"
+              >
+                Get Current Coordinates
+              </button>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3 [&_input]:mt-1 [&_input]:w-full [&_input]:min-w-0 [&_input]:rounded-md [&_input]:border [&_input]:border-[#c7cbc5] [&_input]:bg-white [&_input]:px-3 [&_input]:py-2.5 [&_input]:text-sm [&_input]:outline-none [&_input:focus]:border-[#36553a] [&_input:focus]:ring-2 [&_input:focus]:ring-[#36553a]/20 [&_label]:text-xs [&_label]:font-semibold [&_label]:text-[#333a32]">
+
+              <CoordinateInput
+                id="latitude-value"
+                label="Latitude: "
+                value={form.latitude}
+                min={-90}
+                max={90}
+                onChange={(value) =>
+                  updateField('latitude', value)
+                }
               />
 
-              {users.displayName}
-            </label>
-          ))}
+              <CoordinateInput
+                id="longitude-value"
+                label="Longitude: "
+                value={form.longitude}
+                min={-180}
+                max={180}
+                onChange={(value) =>
+                  updateField('longitude', value)
+                }
+              />
+            </div>
+          </div>
         </div>
+      </section>
 
-        {staff.length === 0 && (
-          <p>No staff accounts available.</p>
-        )}
-      </fieldset>
+      {/* Activity details */}
+      <section className={panelStyle}>
+        <h2 className={panelHeadingStyle}>
+          {selectedCategory
+            ? `${selectedCategory.name} details`
+            : 'Activity details'}
+        </h2>
 
-      {/* Location */}
-      <div>
-        <label>Location (or type a location below)</label>
+        <div className="px-3 py-4 sm:px-5">
+          <label className={labelStyle}>
+            Activity category
+          </label>
 
-        <select
-          value={form.siteId ?? ''}
-          onChange={(e) =>
-            updateField('siteId', e.target.value || null)
-          }
-        >
-          <option value="">Choose a site</option>
+          <select
+            className={inputStyle}
+            value={form.categoryId ?? ''}
+            onChange={(event) => {
+              const selected = categories.find(
+                (item) => item.id === event.target.value
+              )
 
-          {sites.map((site) => (
-            <option key={site.id} value={site.id}>
-              {site.name}
-            </option>
-          ))}
-        </select>
-      </div>
+              onChange({
+                ...form,
+                categoryId: selected?.id ?? null,
+                categoryVersionId:
+                  selected?.categoryVersionId ?? null,
+              })
+            }}
+          >
+            <option value="">Select an activity</option>
 
-      {/* Manual location name */}
-      <div>
-        <label>Enter a custom location</label>
+            {categories.map((item) => (
+              <option key={item.id} value={item.id}>
+                {item.name}
+              </option>
+            ))}
+          </select>
 
-        <input
-          type="text"
-          maxLength={100}
-          placeholder="Enter a location name"
-          value={form.locationName}
-          onChange={(e) =>
-            updateField('locationName', e.target.value)
-          }
-        />
-      </div>
-
-      {/* Manual coordinates and GPS from main. The current API does not persist these fields. */}
-      <div className="gps-section">
-        <CoordinateInput
-          id="latitude-value"
-          label="latitude: "
-          value={form.latitude}
-          min={-90}
-          max={90}
-          onChange={(value) => updateField('latitude', value)}
-        />
-        <CoordinateInput
-          id="longitude-value"
-          label="longitude: "
-          value={form.longitude}
-          min={-180}
-          max={180}
-          onChange={(value) => updateField('longitude', value)}
-        />
-        <button type="button" onClick={gpsLocation}>Get Current Coordinates</button>
-      </div>
+          {selectedCategory?.description && (
+            <p className="mt-2 text-xs text-[#505c51]">{selectedCategory.description}</p>
+          )}
+        </div>
+      </section>
 
       {/* Notes */}
-      <div>
-        <label>Notes</label>
+      <section className={panelStyle}>
+        <h2 className={panelHeadingStyle}>Notes</h2>
 
-        <textarea
-          maxLength={5_000}
-          rows={4}
-          value={form.notes}
-          onChange={(e) =>
-            updateField('notes', e.target.value)
-          }
-          placeholder="Enter additional notes"
-        />
-      </div>
-    </section>
+        <div className="px-3 py-4 sm:px-5">
+          <label className={labelStyle}>Additional notes{' '}</label>
+
+          <textarea
+            className={`${inputStyle} min-h-28 resize-y`}
+            maxLength={5_000}
+            rows={4}
+            value={form.notes}
+            onChange={(event) =>
+              updateField('notes', event.target.value)
+            }
+            placeholder="Enter additional notes"
+          />
+        </div>
+      </section>
+
+    </div>
   )
 }
