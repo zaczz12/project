@@ -17,7 +17,7 @@ export type NewObservation = Omit<
 export type ObservationChanges = Partial<
   Pick<
     NewObservation,
-    'status' | 'categoryId' | 'categoryVersionId' | 'observedAt' | 'siteId' | 'locationName' | 'notes' | 'data' | 'staffIds'
+    'status' | 'categoryId' | 'categoryVersionId' | 'observedAt' | 'siteId' | 'locationName' | 'latitude' | 'longitude' |  'notes' | 'data' | 'staffIds'
   >
 > & { updatedBy: string; updatedAt: Date }
 
