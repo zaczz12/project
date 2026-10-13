@@ -228,6 +228,8 @@ How it works:
 - **Temporary passwords.** While `must_change_password` is true, the user can only use `/auth/me` and `/auth/change-password`; every other route returns 403 `password_change_required`.
 - **New passwords** need at least 8 characters, spaces allowed, and are refused if they are very common or the same as the username. There are no "must include a symbol" rules, since several words together are easier to remember and harder to guess.
 
+**Creating users.** Run `npm run user:create` (needs `DATABASE_URL` in `.env`). It asks for the username, display name, role and password and saves the password as a bcrypt hash. Running it with an existing username resets that user's password. Do not add users with the Insert button in Supabase: `password_hash` must be a bcrypt hash, so a password typed there can never log in.
+
 **Protecting routes.** Every route added in `createApp` after `requireAuth` needs a login, so new routes are protected by default. Inside a route, `c.get('auth').user` is the logged in user. For role checks (W18DAPPLE-3) add `requireRole`:
 
 ```ts
