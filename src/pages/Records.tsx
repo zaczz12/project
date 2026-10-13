@@ -32,74 +32,60 @@ export default function recordList() {
         // Load observations locally
         const localRecords = await offlineDb.observations.toArray()
 
-        // Do not get observations if the page is left
+        // Do not get observations if the page is exited
         if (cancelled) return
 
-        // Remove local fields
+        // Set local observations 
         const localObservations = localRecords
-
         setObservations(localObservations)
 
         // Try to load database records
         try {
           const dbObservations = await getObservations()
-
           // Merge both sources by ID
           const merged = new Map(
             dbObservations.map((obs): [string, LocalObservation] => [obs.id, obs])
           )
 
-        // To this (keep syncStatus):
-        for (const local of localRecords) {
-          if (
-            local.syncStatus === 'pending' ||
-            !merged.has(local.id)
-          ) {
-            merged.set(local.id, local)
-          } else {
-            // If it exists on server too, ensure syncStatus is preserved if it's pending
-            const existing = merged.get(local.id)
-            if (existing && local.syncStatus === 'pending') {
-              merged.set(local.id, { ...existing, syncStatus: 'pending' })
+          // To this (keep syncStatus):
+          for (const local of localRecords) {
+            if (local.syncStatus === 'pending' || !merged.has(local.id)) {
+              merged.set(local.id, local)
+            } else {
+              // Check if still pending. WILL NEED TO UPDATE IN SPRINT 2
+              const existing = merged.get(local.id)
+              if (existing && local.syncStatus === 'pending') {
+                merged.set(local.id, { ...existing, syncStatus: 'pending' })
+              }
             }
           }
-        }
-
           setObservations(Array.from(merged.values()))
         } catch {
-          console.log('Server unavailable; showing local records.')
+          console.log('Only showing offline records.')
         }
       } catch (err) {
-        setError(
-          err instanceof Error
-          ? err.message
-          : 'Unable to load observation records'
-        )
+        setError(err instanceof Error ? err.message : 'Unable to load records')
       } finally {
         setIsLoading(false)
       }
     }
     fetchObservations()
 
-    return () => {
-      cancelled = true
-    }
+    return () => { cancelled = true }
   }, [user, authLoading])
 
   if (authLoading || isLoading) {
     return <p>Loading records</p>
   } else if (!user) {
-    return <p>Please log in to view your observation records.</p>
+    return <p>Please log in to view records.</p>
   } else if (error) {
     return <p style={{ color: 'red' }}>Error: {error}</p>
   }
 
   return (
   <div>
-    <h2>My Observation Records</h2>
-    {observations.length === 0 ? (
-      <p>No observations found.</p>
-    ) : (
+    <h2>Records</h2>
+    {observations == undefined || observations.length === 0 ? (<p>No Records found.</p>) : (
       observations.map((obs) => (
         <p key={obs.id}>
           Status: {obs.status}, ID: {obs.id}, Site: {obs.locationName}, Sync Status: {obs.syncStatus ?? 'synced'}
