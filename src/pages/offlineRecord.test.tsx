@@ -1,11 +1,11 @@
 import { render, screen, waitFor } from '@testing-library/react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import RecordList from './pages/Records'
-import { offlineDb } from './helper/offlineDb'
-import { getObservations } from './helper/observationsApi'
-import { useAuth, type AuthContextValue } from './auth/AuthContext'
+import RecordList from './Records'
+import { offlineDb } from '../helper/offlineDb'
+import { getObservations } from '../helper/observationsApi'
+import { useAuth, type AuthContextValue } from '../auth/AuthContext'
 // import type { AuthUser } from '../auth/api'
-import type { Observation } from './types/observation'
+import type { Observation } from '../types/observation'
 
 // Mock setup
 vi.mock('../helper/offlineDb', () => ({
