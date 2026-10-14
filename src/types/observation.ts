@@ -65,6 +65,8 @@ export type CreateObservationInput = {
   staffIds: string[]
   siteId: string | null
   locationName: string | null
+  latitude?: number
+  longitude?: number
   notes: string | null
   data: Record<string, unknown>
   createdAt: string
