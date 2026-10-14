@@ -4,6 +4,7 @@ import ObservationForm from '../components/ObservationForm'
 import { emptyObservation, newObservationPayload, observationPayload, observationToForm, validateObservation } from '../helper/ObservationCheck'
 import { errorMessage } from '../helper/api'
 import { createObservation, getCategories, getObservation, getSites, getStaff, updateObservation } from '../helper/observationsApi'
+import { offlineDb } from '../helper/offlineDb'
 import type { ActivityCategory, CompletionStatus, MonitoringSite, ObservationForm as ObservationFormValues, StaffMember } from '../types/observation'
 
 export default function ObservationEnter() {
@@ -17,7 +18,7 @@ export default function ObservationEnter() {
   const [staff, setStaff] = useState<StaffMember[]>([])
   const [sites, setSites] = useState<MonitoringSite[]>([])
   const [loading, setLoading] = useState(true)
-  const [loadFailed, setLoadFailed] = useState(false)
+  const [loadFailed] = useState(false)
   const [error, setError] = useState('')
   const [savedStatus, setSavedStatus] = useState<CompletionStatus | null>(null)
 
@@ -62,8 +63,14 @@ export default function ObservationEnter() {
         }
       } catch (err) {
         if (!active) return
-        setError(errorMessage(err))
-        setLoadFailed(true)
+          setCategories([])
+          setStaff([])
+          setSites([])
+          setForm(emptyObservation())
+          setSavedStatus(null)
+          setLoading(false)
+          console.error('Offline draft template. ', errorMessage(err))
+          return
       } finally {
         if (active) {
           setLoading(false)
@@ -77,6 +84,33 @@ export default function ObservationEnter() {
   }, [id, category, location.key])
 
   async function handleSave(status: CompletionStatus) {
+    // Check if the user is offline or if it is a draft unspecified
+    if (!navigator.onLine || category === 'unspecified') {
+      const payload = newObservationPayload(
+        form,
+        status,
+        createdAt.current,
+        newId.current
+      )
+
+      await offlineDb.observations.put({
+        ...payload,
+        createdBy: '',
+        updatedBy: '',
+        version: 0,
+        syncStatus: 'pending'
+      })
+
+      navigate('/records', {
+        replace: true,
+        state: {
+          notice: 'Unsynced record.',
+        },
+      })
+
+      return
+    }
+    
     if (savingRef.current) return
 
     setError('')
@@ -92,6 +126,7 @@ export default function ObservationEnter() {
     }
 
     savingRef.current = true
+
 
     try {
       if (id) {
