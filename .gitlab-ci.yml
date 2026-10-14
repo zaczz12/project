@@ -1,11 +1,15 @@
-# Runs on every push to any branch.
-# Deployment to Vercel will be added as a second stage later.
+# check: runs on every push to any branch.
+# backup: runs only from the nightly pipeline schedule (see "Backups and restore" in the README).
+# Deployment to Vercel will be added as another stage later.
 stages:
   - check
+  - backup
 
 check:
   stage: check
   image: node:24
+  rules:
+    - if: $CI_PIPELINE_SOURCE != "schedule"
   cache:
     key:
       files:
@@ -17,3 +21,31 @@ check:
     - npm run lint
     - npm test
     - npm run build
+
+# Daily database backup (W18DAPPLE-43). Needs the masked, protected CI/CD variable
+# MIGRATION_DATABASE_URL (Supabase session pooler, port 5432), so the schedule must run on main.
+backup:
+  stage: backup
+  # pg_dump must be the same major version as the database or newer (Supabase runs Postgres 17)
+  image: postgres:17-alpine
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "schedule"
+  script:
+    - |
+      if [ -z "$MIGRATION_DATABASE_URL" ]; then
+        echo "MIGRATION_DATABASE_URL is not set. Add it under Settings > CI/CD > Variables (masked, protected)."
+        exit 1
+      fi
+    - mkdir -p backups
+    - FILE="backups/ranger-db-$(date -u +%Y-%m-%dT%H%MZ).dump"
+    # Our tables (public) and the migration history (drizzle). Supabase's own schemas are left out.
+    - pg_dump "$MIGRATION_DATABASE_URL" --format=custom --no-owner --no-privileges --schema=public --schema=drizzle --file="$FILE"
+    # Fails the job if the file cannot be read back as a backup
+    - pg_restore --list "$FILE" > /dev/null
+    - ls -lh backups
+  artifacts:
+    name: "db-backup-$CI_PIPELINE_ID"
+    paths:
+      - backups/
+    # A little over 7 days, so at least 7 daily backups are always kept
+    expire_in: 8 days
