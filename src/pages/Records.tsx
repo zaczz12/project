@@ -1,16 +1,66 @@
 import { useState, useEffect } from 'react'
-import { getObservations } from '../helper/observationsApi'
+import { CalendarDays, ChevronDown, ChevronUp, CircleCheck, CirclePlus, CloudCheck, CloudOff, FilePen, MapPin, NotepadText, Pencil, Trash2, TriangleAlert, Users } from 'lucide-react'
+import { Link, useLocation } from 'react-router-dom'
+import { deleteObservation, getCategories, getObservations, getSites, getStaff } from '../helper/observationsApi'
+import { errorMessage } from '../helper/api'
 import type { Observation } from '../types/observation'
 import { useAuth } from '../auth/AuthContext'
 import { offlineDb } from '../helper/offlineDb'
 
 type LocalObservation = Observation & { syncStatus?: string }
 
+// ID to name lookups for showing activity, site and staff names instead of IDs
+type Names = {
+  categories: Map<string, string>
+  sites: Map<string, string>
+  staff: Map<string, string>
+}
+
+const emptyNames: Names = { categories: new Map(), sites: new Map(), staff: new Map() }
+
+// Loads one reference list, or an empty list if it fails (e.g. offline)
+async function loadList<T extends { id: string }>(load: () => Promise<T[]>, label: (item: T) => string) {
+  try {
+    const items = await load()
+    return new Map(items.map((item) => [item.id, label(item)]))
+  } catch {
+    return new Map<string, string>()
+  }
+}
+
+function formatDateTime(value: string | null | undefined) {
+  if (!value) return null
+  const date = new Date(value)
+  return Number.isNaN(date.getTime())
+    ? null
+    : date.toLocaleString('en-AU', { dateStyle: 'medium', timeStyle: 'short' })
+}
+
+const isPending = (obs: LocalObservation) => obs.syncStatus === 'pending'
+const isDraft = (obs: LocalObservation) => obs.status === 'draft' || obs.status === 'unsynced draft'
+
+// Same styles as the observation form (ObservationForm.tsx and ObservationEnter.tsx)
+const panelStyle = 'overflow-hidden rounded-xl border border-[#dfe4dc] bg-[#d7d7d7]'
+const panelHeadingStyle = 'flex flex-wrap items-center gap-2 bg-[#e5ebe1] px-4 py-3'
+const buttonStyle =
+  'inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#36553a] disabled:cursor-not-allowed disabled:opacity-50'
+const primaryButton = `${buttonStyle} bg-[#304e34] text-white hover:bg-[#243e28]`
+const secondaryButton = `${buttonStyle} border border-[#91a390] bg-[#e0e5dc] text-[#36553a] hover:bg-[#d1dbcc]`
+const dangerButton = `${buttonStyle} border border-[#d8a99b] bg-white text-[#a3261c] hover:bg-[#fff2eb]`
+const badgeStyle = 'inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold'
+
 export default function RecordList() {
   const { user, loading: authLoading } = useAuth()
+  const location = useLocation()
   const [observations, setObservations] = useState<LocalObservation[]>([])
+  const [names, setNames] = useState<Names>(emptyNames)
   const [isLoading, setIsLoading] = useState<boolean>(true)
   const [error, setError] = useState<string | null>(null)
+  const [notice, setNotice] = useState<string | null>(
+    (location.state as { notice?: string } | null)?.notice ?? null,
+  )
+  const [openId, setOpenId] = useState<string | null>(null)
+  const [deletingId, setDeletingId] = useState<string | null>(null)
 
   useEffect(() => {
     // Check authorisation status
@@ -32,7 +82,7 @@ export default function RecordList() {
         // Do not get observations if the page is exited
         if (cancelled) return
 
-        // Set local observations 
+        // Set local observations
         const localObservations = localRecords
         setObservations(localObservations)
 
@@ -56,10 +106,18 @@ export default function RecordList() {
               }
             }
           }
-          setObservations(Array.from(merged.values()))
+          if (!cancelled) setObservations(Array.from(merged.values()))
         } catch {
           console.log('Only showing offline records.')
         }
+
+        // Names for activities, sites and staff. Left empty if offline.
+        const [categories, sites, staff] = await Promise.all([
+          loadList(getCategories, (c) => c.name),
+          loadList(getSites, (s) => s.name),
+          loadList(getStaff, (s) => s.displayName),
+        ])
+        if (!cancelled) setNames({ categories, sites, staff })
       } catch (err) {
         setError(err instanceof Error ? err.message : 'Unable to load records')
       } finally {
@@ -71,24 +129,149 @@ export default function RecordList() {
     return () => { cancelled = true }
   }, [user, authLoading])
 
+  async function handleDelete(obs: LocalObservation) {
+    if (!window.confirm('Delete this observation? This cannot be undone.')) return
+
+    setDeletingId(obs.id)
+    setNotice(null)
+    setError(null)
+    try {
+      // Records saved offline only exist on this device
+      if (isPending(obs)) {
+        await offlineDb.observations.delete(obs.id)
+      } else {
+        await deleteObservation(obs.id)
+      }
+      setObservations((current) => current.filter((o) => o.id !== obs.id))
+      setNotice('Observation deleted.')
+    } catch (err) {
+      setError(errorMessage(err))
+    } finally {
+      setDeletingId(null)
+    }
+  }
+
   if (authLoading || isLoading) {
-    return <p>Loading records</p>
+    return (
+      <section className="mx-auto max-w-[720px] px-4 py-5 sm:px-6">
+        <p className="rounded-xl bg-[#f0f2ef] px-6 py-10 text-center text-[#52634f]">Loading records…</p>
+      </section>
+    )
   } else if (!user) {
-    return <p>Please log in to view records.</p>
-  } else if (error) {
-    return <p style={{ color: 'red' }}>Error: {error}</p>
+    return <p className="px-4 py-5 sm:px-6">Please log in to view records.</p>
   }
 
   return (
-  <div>
-    <h2>Records</h2>
-    {observations == undefined || observations.length === 0 ? (<p>No Records found.</p>) : (
-      observations.map((obs) => (
-        <p key={obs.id}>
-          Status: {obs.status}, ID: {obs.id}, Site: {obs.locationName}, Sync Status: {obs.syncStatus ?? 'synced'}
+    <section className="mx-auto max-w-[720px] space-y-4 px-4 py-5 pb-12 sm:px-6">
+      <Link to="/" className="inline-flex items-center text-sm font-semibold text-[#36553a] hover:underline">← Back</Link>
+
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-xl font-bold text-[#243c29] sm:text-2xl">Records</h1>
+          <p className="text-sm text-[#505c51]">Observations you have recorded, most recently edited first</p>
+        </div>
+        <Link to="/new-observation" className={primaryButton}>
+          <CirclePlus size={18} aria-hidden="true" />New observation
+        </Link>
+      </div>
+
+      {notice && (
+        <p role="status" className="flex items-center gap-2 rounded-lg border border-[#b9cbb5] bg-[#eef3ec] px-3 py-2.5 text-sm font-semibold text-[#304e34]">
+          <CircleCheck size={18} className="shrink-0" aria-hidden="true" />{notice}
         </p>
-      ))
-    )}
-  </div>
-)
+      )}
+      {error && (
+        <p role="alert" className="flex items-center gap-2 rounded-lg border border-[#d8a99b] bg-[#fff2eb] px-3 py-2.5 text-sm text-[#a3261c]">
+          <TriangleAlert size={18} className="shrink-0" aria-hidden="true" />Error: {error}
+        </p>
+      )}
+
+      {observations.length === 0 ? (
+        <div className="rounded-xl bg-[#f0f2ef] px-6 py-10 text-center text-[#52634f]">
+          <NotepadText className="mx-auto mb-3" size={36} aria-hidden="true" />
+          <p>No records yet. Observations you save will appear here.</p>
+        </div>
+      ) : (
+        <ul className="space-y-4">
+          {observations.map((obs) => {
+            const activity = (obs.categoryId && names.categories.get(obs.categoryId)) || 'No activity selected'
+            const place = (obs.siteId && names.sites.get(obs.siteId)) || obs.locationName || 'No location'
+            const when = formatDateTime(obs.observedAt) ?? 'No date'
+            const staffNames = obs.staffIds?.length
+              ? obs.staffIds.map((id) => names.staff.get(id) ?? 'Unknown staff member').join(', ')
+              : 'None selected'
+            const open = openId === obs.id
+
+            return (
+              <li key={obs.id} className={panelStyle}>
+                <div className={panelHeadingStyle}>
+                  <h2 className="mr-auto text-base font-bold text-[#1c291e]">{activity}</h2>
+                  {isDraft(obs) && (
+                    <span className={`${badgeStyle} border border-[#d9b75f] bg-[#f6e7c1] text-[#6b4e00]`}>
+                      <FilePen size={14} aria-hidden="true" />Draft
+                    </span>
+                  )}
+                  <span className={`${badgeStyle} ${isPending(obs) ? 'border border-[#e8b49c] bg-[#fde2d6] text-[#8a3413]' : 'border border-[#9cae9b] bg-white text-[#36553a]'}`}>
+                    {isPending(obs) ? <CloudOff size={14} aria-hidden="true" /> : <CloudCheck size={14} aria-hidden="true" />}
+                    Sync status: {isPending(obs) ? 'Pending' : 'Synced'}
+                  </span>
+                </div>
+
+                <div className="space-y-3 px-3 py-4 sm:px-5">
+                  <div className="grid gap-1.5 text-sm text-[#333a32] sm:grid-cols-2">
+                    <p className="flex items-center gap-2"><CalendarDays size={16} className="shrink-0 text-[#36553a]" aria-hidden="true" />{when}</p>
+                    <p className="flex items-center gap-2"><MapPin size={16} className="shrink-0 text-[#36553a]" aria-hidden="true" />Site: {place}</p>
+                  </div>
+                  {obs.notes && <p className="line-clamp-2 text-sm text-[#202820]">{obs.notes}</p>}
+
+                  {open && (
+                    <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 rounded-lg border border-[#c7cbc5] bg-[#e8e9e7] p-3 text-sm">
+                      <dt className="text-xs font-semibold text-[#333a32]">Activity</dt><dd>{activity}</dd>
+                      <dt className="text-xs font-semibold text-[#333a32]">Date and time</dt><dd>{when}</dd>
+                      <dt className="text-xs font-semibold text-[#333a32]">Site</dt><dd>{place}</dd>
+                      <dt className="text-xs font-semibold text-[#333a32]">Coordinates</dt>
+                      <dd>{obs.latitude != null && obs.longitude != null ? `${obs.latitude}, ${obs.longitude}` : 'Not recorded'}</dd>
+                      <dt className="flex items-center gap-1 text-xs font-semibold text-[#333a32]"><Users size={14} aria-hidden="true" />Staff present</dt><dd>{staffNames}</dd>
+                      <dt className="text-xs font-semibold text-[#333a32]">Notes</dt><dd className="whitespace-pre-wrap">{obs.notes || 'None'}</dd>
+                      <dt className="text-xs font-semibold text-[#333a32]">Status</dt><dd>{isDraft(obs) ? 'Draft' : 'Complete'}</dd>
+                      <dt className="text-xs font-semibold text-[#333a32]">Created</dt><dd>{formatDateTime(obs.createdAt) ?? '—'}</dd>
+                      <dt className="text-xs font-semibold text-[#333a32]">Last modified</dt><dd>{formatDateTime(obs.updatedAt) ?? '—'}</dd>
+                    </dl>
+                  )}
+
+                  <div className="grid grid-cols-3 gap-2 border-t border-[#c7cbc5] pt-3">
+                    <button
+                      type="button"
+                      aria-expanded={open}
+                      onClick={() => setOpenId(open ? null : obs.id)}
+                      className={secondaryButton}
+                    >
+                      {open ? <ChevronUp size={16} aria-hidden="true" /> : <ChevronDown size={16} aria-hidden="true" />}
+                      {open ? 'Hide details' : 'View details'}
+                    </button>
+                    {/* Records saved offline can be edited once they have synced (W18DAPPLE-23) */}
+                    {isPending(obs) ? (
+                      <span className="inline-flex min-h-11 items-center justify-center rounded-lg px-2 text-center text-xs text-[#505c51]">Edit after sync</span>
+                    ) : (
+                      <Link to={`/observations/${obs.id}/edit`} className={primaryButton}>
+                        <Pencil size={16} aria-hidden="true" />{isDraft(obs) ? 'Continue draft' : 'Edit'}
+                      </Link>
+                    )}
+                    <button
+                      type="button"
+                      disabled={deletingId === obs.id}
+                      onClick={() => void handleDelete(obs)}
+                      className={dangerButton}
+                    >
+                      <Trash2 size={16} aria-hidden="true" />{deletingId === obs.id ? 'Deleting…' : 'Delete'}
+                    </button>
+                  </div>
+                </div>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+    </section>
+  )
 }
