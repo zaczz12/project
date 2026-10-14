@@ -33,6 +33,33 @@ describe('createObservationBody', () => {
     expect(result.notes).toBe('Two pelicans near the weir')
   })
 
+  test('preserves valid coordinates', () => {
+    const result = createObservationBody.parse({
+      id: randomUUID(),
+      status: 'draft',
+      latitude: -30.1,
+      longitude: 148.1,
+      createdAt: now,
+      updatedAt: now,
+    })
+
+    expect(result.latitude).toBe(-30.1)
+    expect(result.longitude).toBe(148.1)
+  })
+
+  test('rejects coordinates outside valid ranges', () => {
+    const result = createObservationBody.safeParse({
+      id: randomUUID(),
+      status: 'draft',
+      latitude: -91,
+      longitude: 181,
+      createdAt: now,
+      updatedAt: now,
+    })
+
+    expect(result.success).toBe(false)
+  })
+
   test('rejects an ID that is not a UUID', () => {
     const result = createObservationBody.safeParse({
       id: 'abc',

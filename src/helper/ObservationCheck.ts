@@ -80,6 +80,8 @@ export function observationPayload(form: ObservationForm, status: CompletionStat
     staffIds: [...new Set(form.staffIds)],
     siteId: form.siteId,
     locationName: form.locationName.trim() || null,
+    longitude: form.longitude === undefined ? undefined : form.longitude,
+    latitude: form.latitude === undefined ? undefined : form.latitude,
     notes: form.notes.trim() || null,
     updatedAt,
   }

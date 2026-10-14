@@ -20,6 +20,8 @@ const observationFields = {
   observedAt: deviceTime.nullish(),
   siteId: z.uuid().nullish(),
   locationName: optionalText(200),
+  latitude: z.number().min(-90).max(90).nullish(),
+  longitude: z.number().min(-180).max(180).nullish(),
   notes: optionalText(10_000),
   staffIds: z.array(z.uuid()).max(50),
   data: z.record(z.string(), z.unknown()),
