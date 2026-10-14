@@ -63,6 +63,7 @@ npm test          # runs all tests once (this is what CI runs)
 npm run test:watch  # reruns tests when files change
 npm run db:generate # creates a migration from changes to server/db/schema.ts
 npm run db:migrate  # applies migrations to the database (see Database below)
+npm run db:seed     # loads the sample data in server/db/seed-data.ts (see Seed data below)
 ```
 
 Quick checks:
@@ -206,6 +207,29 @@ Planned additions: an edit history table and review flags for conflicts and dupl
 4. Apply it with `npm run db:migrate`. This needs `MIGRATION_DATABASE_URL` in `.env`. Since there is only one database, only Aarush applies migrations, after the change has been merged.
 
 Never edit a migration that has already been applied. Make a new one instead.
+
+### Seed data
+
+The development database has been loaded with sample data from `server/db/seed-data.ts`, so the observation form has something to choose from:
+
+| What | Details |
+| --- | --- |
+| 6 sites | "Bird Survey Site 1" to "Bird Survey Site 6", with sample coordinates near Walgett |
+| 15 species | 12 birds and 3 freshwater turtles, with common and scientific names |
+| 4 categories | Bird Survey, Turtle Survey, Turtle Nest Protection and Turtle Sighting, each with version 1 of its form, based on the Rangers' brief |
+| 4 observations | One complete sample per category, created by `carlson`, with "Sample data" in the notes |
+
+No users are created. Categories belong to `admin1` and the sample observations to `carlson`, so both accounts must exist before seeding.
+
+Placeholders to replace once the client provides the real information:
+
+- The six sites. The real bird survey sites have not been provided, and real site locations may be culturally sensitive.
+- The species list. Gamilaraay/Yuwaalaraay names are left empty on purpose, since they need to come from the Rangers or Elders.
+- The turtle gender options (Male, Female, Unknown), age options (Hatchling, Juvenile, Adult, Unknown) and units (cm and g).
+
+**Category forms.** Each category's form is a list of field definitions (see `FieldDefinition` in `seed-data.ts`). Fields have a `key`, `label` and `type` (`text`, `number`, `boolean`, `select`, `date`, `time`, `photo`, `species` or `group`), plus options where relevant: `required`, `requiredWhen` (required only when another field has a certain value, e.g. cause of death when status is dead), `min`, `max`, `unit`, `options` for selects, `speciesGroup` for species fields, and `repeatable` and `fields` for groups. Values are saved in `observations.data` under each field's key. Date, staff, location, photos and notes are not in the form because every observation already has them.
+
+**Running it again.** `npm run db:seed` can be run more than once and never deletes anything. Sites, species and categories are updated to match `seed-data.ts`. Category versions and sample observations are only added if missing, so a version already used by observations is never changed, and samples edited in the app are left alone. To change a built-in form, add a new version with the next version number rather than editing version 1. Like migrations, only Aarush runs the seed against the shared database.
 
 ## Authentication
 
