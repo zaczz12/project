@@ -249,14 +249,10 @@ export default function RecordList() {
                       {open ? <ChevronUp size={16} aria-hidden="true" /> : <ChevronDown size={16} aria-hidden="true" />}
                       {open ? 'Hide details' : 'View details'}
                     </button>
-                    {/* Records saved offline can be edited once they have synced (W18DAPPLE-23) */}
-                    {isPending(obs) ? (
-                      <span className="inline-flex min-h-11 items-center justify-center rounded-lg px-2 text-center text-xs text-[#505c51]">Edit after sync</span>
-                    ) : (
-                      <Link to={`/observations/${obs.id}/edit`} className={primaryButton}>
-                        <Pencil size={16} aria-hidden="true" />{isDraft(obs) ? 'Continue draft' : 'Edit'}
-                      </Link>
-                    )}
+                    {/* Records saved offline are opened and edited on this device */}
+                    <Link to={`/observations/${obs.id}/edit`} className={primaryButton}>
+                      <Pencil size={16} aria-hidden="true" />{isDraft(obs) ? 'Continue draft' : 'Edit'}
+                    </Link>
                     <button
                       type="button"
                       disabled={deletingId === obs.id}

@@ -1,14 +1,21 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useLocation, useParams } from 'react-router-dom'
+import { useAuth } from '../auth/AuthContext'
 import ObservationForm from '../components/ObservationForm'
 import { emptyObservation, newObservationPayload, observationPayload, observationToForm, validateObservation } from '../helper/ObservationCheck'
-import { errorMessage } from '../helper/api'
+import { errorMessage, isNetworkError } from '../helper/api'
 import { createObservation, getCategories, getObservation, getSites, getStaff, updateObservation } from '../helper/observationsApi'
-import { offlineDb } from '../helper/offlineDb'
-import type { ActivityCategory, CompletionStatus, MonitoringSite, ObservationForm as ObservationFormValues, StaffMember } from '../types/observation'
+import { offlineDb, type offlineObservation } from '../helper/offlineDb'
+import type { ActivityCategory, CompletionStatus, MonitoringSite, Observation, ObservationForm as ObservationFormValues, StaffMember } from '../types/observation'
+
+export const NOT_ON_DEVICE_MESSAGE =
+  'This observation is not saved on this device, so it can only be opened when you are online.'
+export const OFFLINE_EDIT_MESSAGE =
+  "The server can't be reached right now. Changes to an uploaded observation can only be saved once you are back online."
 
 export default function ObservationEnter() {
   const { category, id } = useParams<'category' | 'id'>()
+  const { user } = useAuth()
 
   const navigate = useNavigate()
   const location = useLocation()
@@ -18,9 +25,11 @@ export default function ObservationEnter() {
   const [staff, setStaff] = useState<StaffMember[]>([])
   const [sites, setSites] = useState<MonitoringSite[]>([])
   const [loading, setLoading] = useState(true)
-  const [loadFailed] = useState(false)
+  const [loadError, setLoadError] = useState('')
   const [error, setError] = useState('')
   const [savedStatus, setSavedStatus] = useState<CompletionStatus | null>(null)
+  // Set when the observation being edited is only saved on this device (not uploaded yet)
+  const [localRecord, setLocalRecord] = useState<offlineObservation | null>(null)
 
   const newId = useRef(crypto.randomUUID())
   const createdAt = useRef(new Date().toISOString())
@@ -32,50 +41,46 @@ export default function ObservationEnter() {
     let active = true
 
     async function load() {
-      try {
-        const [
-          availableCategories,
-          availableStaff,
-          availableSites,
-          previous,
-        ] = await Promise.all([
-          getCategories(),
-          getStaff(),
-          getSites(),
-          id ? getObservation(id) : Promise.resolve(null),
-        ])
+      // The lists come from the device when offline (see observationsApi), and an
+      // empty list is better than no form at all
+      const [availableCategories, availableStaff, availableSites] = await Promise.all([
+        getCategories().catch(() => []),
+        getStaff().catch(() => []),
+        getSites().catch(() => []),
+      ])
 
-        if (!active) return
-
-        setCategories(availableCategories)
-        setStaff(availableStaff)
-        setSites(availableSites)
-
-        if (previous) {
-          setForm(observationToForm(previous))
-          setSavedStatus(previous.status)
-        } else {
-          const chosenCategory = availableCategories.find(
-            (item) => item.id === category
-          )
-          setForm(emptyObservation(chosenCategory))
-          setSavedStatus(null)
-        }
-      } catch (err) {
-        if (!active) return
-          setCategories([])
-          setStaff([])
-          setSites([])
-          setForm(emptyObservation())
-          setSavedStatus(null)
-          setLoading(false)
-          console.error('Offline draft template. ', errorMessage(err))
-          return
-      } finally {
-        if (active) {
-          setLoading(false)
+      // An observation saved on this device is opened from the device, otherwise from the server
+      let local: offlineObservation | null = null
+      let previous: Observation | null = null
+      let failed = ''
+      if (id) {
+        local = (await offlineDb.observations.get(id).catch(() => undefined)) ?? null
+        if (!local) {
+          try {
+            previous = await getObservation(id)
+          } catch (err) {
+            failed = isNetworkError(err) ? NOT_ON_DEVICE_MESSAGE : errorMessage(err)
+          }
         }
       }
+
+      if (!active) return
+
+      setCategories(availableCategories)
+      setStaff(availableStaff)
+      setSites(availableSites)
+      setLocalRecord(local)
+      setLoadError(failed)
+
+      const existing = local ?? previous
+      if (existing) {
+        setForm(observationToForm(existing))
+        setSavedStatus(existing.status)
+      } else {
+        setForm(emptyObservation(availableCategories.find((item) => item.id === category)))
+        setSavedStatus(null)
+      }
+      setLoading(false)
     }
 
     void load()
@@ -83,39 +88,35 @@ export default function ObservationEnter() {
     return () => {active = false}
   }, [id, category, location.key])
 
+  // Saves the observation on this device, marked Pending, to be uploaded by sync later
+  async function saveOnDevice(status: CompletionStatus, recordId: string, created: string) {
+    const now = new Date().toISOString()
+    await offlineDb.observations.put({
+      ...newObservationPayload(form, status, now),
+      id: recordId,
+      createdAt: created,
+      createdBy: localRecord?.createdBy || user?.id || '',
+      updatedBy: user?.id ?? '',
+      version: 1,
+      syncStatus: 'pending',
+    })
+
+    navigate('/records', {
+      replace: true,
+      state: {
+        notice: status === 'draft'
+          ? 'Draft saved on this device. It has not been uploaded yet.'
+          : 'Observation saved on this device. It has not been uploaded yet.',
+      },
+    })
+  }
+
   async function handleSave(status: CompletionStatus) {
-    // Check if the user is offline or if it is a draft unspecified
-    if (!navigator.onLine || category === 'unspecified') {
-      const payload = newObservationPayload(
-        form,
-        status,
-        createdAt.current,
-        newId.current
-      )
-
-      await offlineDb.observations.put({
-        ...payload,
-        createdBy: '',
-        updatedBy: '',
-        version: 0,
-        syncStatus: 'pending'
-      })
-
-      navigate('/records', {
-        replace: true,
-        state: {
-          notice: 'Unsynced record.',
-        },
-      })
-
-      return
-    }
-    
     if (savingRef.current) return
 
     setError('')
 
-    // No need to validate if it is a draft
+    // A complete observation needs its required fields, online or offline
     if (status === 'complete') {
       const validationError = validateObservation(form)
 
@@ -127,14 +128,34 @@ export default function ObservationEnter() {
 
     savingRef.current = true
 
-
     try {
-      if (id) {
-        // Edit a previously saved observation
-        await updateObservation(id, observationPayload(form, status))
-      } else {
-        // Create a new observation
-        await createObservation(newObservationPayload(form, status, createdAt.current, newId.current))
+      // Records that are only on this device stay on this device until sync uploads them
+      if (localRecord) {
+        await saveOnDevice(status, localRecord.id, localRecord.createdAt)
+        return
+      }
+
+      // Known to be offline: no point trying the server for a new observation
+      if (!id && !navigator.onLine) {
+        await saveOnDevice(status, newId.current, createdAt.current)
+        return
+      }
+
+      try {
+        if (id) {
+          // Edit a previously saved observation
+          await updateObservation(id, observationPayload(form, status))
+        } else {
+          // Create a new observation
+          await createObservation(newObservationPayload(form, status, createdAt.current, newId.current))
+        }
+      } catch (err) {
+        if (!isNetworkError(err)) throw err
+        // Uploaded observations can only be changed on the server until sync handles edits (W18DAPPLE-23)
+        if (id) throw new Error(OFFLINE_EDIT_MESSAGE, { cause: err })
+        // Weak or no signal: keep the new observation on this device instead of losing it
+        await saveOnDevice(status, newId.current, createdAt.current)
+        return
       }
 
       navigate('/records', {
@@ -166,10 +187,20 @@ export default function ObservationEnter() {
       </h1>
 
       {error && (
-        <p className="validation-error">{error}</p>
+        <p role="alert" className="validation-error">{error}</p>
       )}
 
-      {!loading && !loadFailed && (
+      {loadError && (
+        <p role="alert" className="rounded-xl bg-[#fbeceb] px-4 py-3 text-sm text-[#7a2620]">{loadError}</p>
+      )}
+
+      {!loading && !loadError && localRecord && (
+        <p className="rounded-xl bg-[#f0f2ef] px-4 py-3 text-sm text-[#52634f]">
+          This observation is saved on this device and has not been uploaded yet.
+        </p>
+      )}
+
+      {!loading && !loadError && (
         <form
           noValidate
           onSubmit={(event) => {
