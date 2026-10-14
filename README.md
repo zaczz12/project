@@ -231,6 +231,58 @@ Placeholders to replace once the client provides the real information:
 
 **Running it again.** `npm run db:seed` can be run more than once and never deletes anything. Sites, species and categories are updated to match `seed-data.ts`. Category versions and sample observations are only added if missing, so a version already used by observations is never changed, and samples edited in the app are left alone. To change a built-in form, add a new version with the next version number rather than editing version 1. Like migrations, only Aarush runs the seed against the shared database.
 
+### Backups and restore
+
+The database is backed up every night by GitLab CI (W18DAPPLE-43). Supabase's free plan has no backups of its own, so we make our own.
+
+| | |
+| --- | --- |
+| How often | Daily, from a pipeline schedule on `main` |
+| What | Everything in our `public` schema (all tables and data) and the `drizzle` migration history. Supabase's own internal schemas are left out |
+| Format | A `pg_dump` custom format file, `ranger-db-<date>T<time>Z.dump` (UTC) |
+| Where | Kept as a GitLab job artifact, on UNSW's GitLab servers, separate from Supabase |
+| How long | Each backup expires after 8 days, so at least 7 daily backups always exist |
+| Check | The job reads the file back with `pg_restore --list` and fails if it is not a valid backup |
+
+The `backup` job in `.gitlab-ci.yml` only runs from the schedule. Normal pushes only run `check`, and the nightly pipeline only runs `backup`.
+
+**Security.** A backup holds every observation and every user's password hash. Project members can download job artifacts, so treat backups as sensitive: never share them or commit them. Before real Ranger data goes in, backups should be encrypted.
+
+#### Setting it up (once, needs Maintainer access)
+
+1. **Settings > CI/CD > Variables > Add variable.** Key `MIGRATION_DATABASE_URL`, value the Supabase session pooler connection string (port 5432). Tick **Masked** and **Protected**. Protected means only pipelines on protected branches such as `main` can read it.
+2. **Build > Pipeline schedules > New schedule.** Interval `0 2 * * *` (2am daily), timezone Sydney, target branch `main`.
+3. Press **Run** (the play button) on the schedule, then open the `backup` job and check it passed and has a `.dump` file under **Job artifacts**.
+
+#### Downloading a backup
+
+**Build > Pipelines**, filter by **Source: schedule** (or open the schedule's last pipeline), open the `backup` job, then **Job artifacts > Download**. The zip contains the `.dump` file.
+
+#### Restoring
+
+Restoring needs `pg_restore` and `psql` version 17 or newer. On a Mac: `brew install libpq`, then add its `bin` folder to your `PATH` as Homebrew explains.
+
+To check a backup, or to rebuild into a new database:
+
+1. Create an empty target database, e.g. a second Supabase project in Sydney. Never test a restore on the live database.
+2. Restore into it with the target's session pooler URL:
+   ```bash
+   pg_restore --no-owner --no-privileges --dbname "<target session pooler URL>" ranger-db-<date>.dump
+   ```
+   An error saying schema `public` already exists is expected and harmless, since every new database has one.
+3. Compare row counts between the live database and the restored one:
+   ```bash
+   psql "<URL>" -c "select 'users' t, count(*) from users union all select 'observations', count(*) from observations union all select 'sites', count(*) from sites union all select 'species', count(*) from species"
+   ```
+
+To recover the live database after data loss, first restore into a new project as above and check it, then either point `DATABASE_URL` (in Vercel and `.env`) at the new project, or copy the missing rows back. Do not run `pg_restore --clean` against the live database without the team agreeing first, since it drops and recreates every table.
+
+#### Restore tests
+
+| Date | Backup used | Restored into | Result |
+| --- | --- | --- | --- |
+| Not yet done | | | |
+
 ## Authentication
 
 Login is built in our own API (W18DAPPLE-1). We do not use Supabase Auth.
