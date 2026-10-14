@@ -12,6 +12,7 @@
     "test:watch": "vitest",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
+    "db:seed": "tsx --env-file-if-exists=.env server/db/seed.ts",
     "preview": "vite preview",
     "dev:api:fake": "tsx watch server/dev-fake.ts"
   },
