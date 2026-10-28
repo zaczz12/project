@@ -70,6 +70,7 @@ const mockForm: ObservationFormType = {
   latitude: undefined,
   longitude: undefined,
   notes: '',
+  data: {},
 }
 
 describe('ObservationForm GPS', () => {
