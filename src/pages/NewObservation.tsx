@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom'
 import type { ActivityCategory } from '../types/observation'
 import CategoryCard from '../components/CategoryCard'
 import { errorMessage } from '../helper/api'
-import { getCategories } from '../helper/observationsApi'
+import { getCategories, getSites, getStaff } from '../helper/observationsApi'
 
 export default function NewObservation() {
   const [categories, setCategories] = useState<ActivityCategory[]>([])
@@ -12,6 +12,13 @@ export default function NewObservation() {
   const [error, setError] = useState('')
   // Changing this reloads the categories (used by "Try again")
   const [attempt, setAttempt] = useState(0)
+
+  // Load the form's other lists in the background so a copy is on the device
+  // before the Ranger loses signal (see observationsApi)
+  useEffect(() => {
+    void getSites().catch(() => {})
+    void getStaff().catch(() => {})
+  }, [])
 
   useEffect(() => {
     let active = true

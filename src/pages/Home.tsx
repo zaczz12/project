@@ -1,5 +1,6 @@
 ﻿import { ArrowRight, ChartColumnIncreasing, CirclePlus, Eye, MapPin, NotepadText } from 'lucide-react'
 import { Link } from 'react-router-dom'
+import RecentObservations from '../components/RecentObservations'
 
 const actions = [
   { to: '/records', label: 'View Records', icon: NotepadText },
@@ -34,10 +35,7 @@ export default function Home() {
           <h2 id="recent-observations-heading" className="text-2xl font-semibold">Recent observations</h2>
           <Link to="/records" className="flex shrink-0 items-center gap-1 font-semibold text-[#304e34] hover:underline">See all <ArrowRight size={18} aria-hidden="true" /></Link>
         </div>
-        <div className="rounded-xl bg-[#f0f2ef] px-6 py-10 text-center text-[#52634f]">
-          <NotepadText className="mx-auto mb-3" size={36} aria-hidden="true" />
-          <p>Recent observations will appear here once records are available.</p>
-        </div>
+        <RecentObservations />
       </section>
     </section>
   )

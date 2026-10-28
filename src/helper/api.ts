@@ -41,6 +41,13 @@ export function errorMessage(error: unknown): string {
     : 'An error occurred.'
 }
 
+// True when the server could not do the work: no signal, or a 5xx error (e.g. the API is up
+// but cannot reach the database). An answer such as 400 or 403 is a real error, not this.
+export function isNetworkError(error: unknown): boolean {
+  if (error instanceof ApiError) return error.status >= 500
+  return true
+}
+
 export function loginCheck(error: unknown): boolean {
   return error instanceof ApiError && error.status === 401
 }
