@@ -1,3 +1,5 @@
+import type { FieldDefinition, FieldOption } from '../../src/types/observation.ts'
+
 // Sample reference data for development and testing, loaded by `npm run db:seed`.
 //
 // Every record has a fixed ID so the seed can be run again without creating duplicates.
@@ -11,26 +13,26 @@
 export const SEED_CATEGORY_OWNER = 'admin1'
 export const SEED_OBSERVATION_OWNER = 'carlson'
 
-export type FieldOption = { value: string; label: string }
+// export type FieldOption = { value: string; label: string }
 
-// One field in a category's form. Common fields (date and time, staff present, location,
-// photos and notes) are columns on every observation, so they are not listed here.
-export type FieldDefinition = {
-  key: string
-  label: string
-  type: 'text' | 'number' | 'boolean' | 'select' | 'date' | 'time' | 'photo' | 'species' | 'group'
-  required?: boolean
-  // Required only when another field in the same section has this value
-  requiredWhen?: { field: string; equals: string }
-  min?: number
-  max?: number
-  unit?: string
-  options?: FieldOption[]
-  speciesGroup?: 'bird' | 'turtle' | 'other'
-  // For groups: the Ranger can add the group more than once (e.g. several birds)
-  repeatable?: boolean
-  fields?: FieldDefinition[]
-}
+// // One field in a category's form. Common fields (date and time, staff present, location,
+// // photos and notes) are columns on every observation, so they are not listed here.
+// export type FieldDefinition = {
+//   key: string
+//   label: string
+//   type: 'text' | 'number' | 'boolean' | 'select' | 'date' | 'time' | 'photo' | 'species' | 'group'
+//   required?: boolean
+//   // Required only when another field in the same section has this value
+//   requiredWhen?: { field: string; equals: string }
+//   min?: number
+//   max?: number
+//   unit?: string
+//   options?: FieldOption[]
+//   speciesGroup?: 'bird' | 'turtle' | 'other'
+//   // For groups: the Ranger can add the group more than once (e.g. several birds)
+//   repeatable?: boolean
+//   fields?: FieldDefinition[]
+// }
 
 export const SEED_SITES = [
   { id: '3d1681f1-8665-4014-8616-c4c959f2aa0c', name: 'Bird Survey Site 1', latitude: -30.0158, longitude: 148.1029 },
