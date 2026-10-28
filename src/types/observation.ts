@@ -20,8 +20,6 @@ export type FieldDefinition = {
   fields?: FieldDefinition[]
 }
 
-export type ObservationData = Record<string, unknown>
-
 export type ActivityCategory = {
   id: string
   name: string
@@ -76,7 +74,7 @@ export type ObservationForm = {
   latitude?: number
   longitude?: number
   notes: string
-  data: ObservationData
+  data: Record<string, unknown>
 }
 
 export type CreateObservationInput = {

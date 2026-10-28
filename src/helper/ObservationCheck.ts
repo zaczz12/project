@@ -24,6 +24,7 @@ export function emptyObservation(
     latitude: undefined,
     longitude: undefined,
     notes: '',
+    data: {},
   }
 }
 
@@ -63,11 +64,12 @@ export function observationToForm(observation: Observation): ObservationForm {
     latitude: observation.latitude ?? undefined,
     longitude: observation.longitude ?? undefined,
     notes: observation.notes ?? '',
+    data: observation.data ?? {},
   }
 }
 
 // Convert form values into the backend's PATCH payload
-export function observationPayload(form: ObservationForm, status: CompletionStatus, updatedAt = new Date().toISOString()): Omit<CreateObservationInput, 'id' | 'createdAt' | 'data'>  {
+export function observationPayload(form: ObservationForm, status: CompletionStatus, updatedAt = new Date().toISOString()): Omit<CreateObservationInput, 'id' | 'createdAt'>  {
   return {
     status,
     categoryId: form.categoryId,
@@ -83,6 +85,7 @@ export function observationPayload(form: ObservationForm, status: CompletionStat
     longitude: form.longitude === undefined ? undefined : form.longitude,
     latitude: form.latitude === undefined ? undefined : form.latitude,
     notes: form.notes.trim() || null,
+    data: form.data ?? {},
     updatedAt,
   }
 }
@@ -91,8 +94,6 @@ export function observationPayload(form: ObservationForm, status: CompletionStat
 export function newObservationPayload(form: ObservationForm, status: CompletionStatus, timestamp = new Date().toISOString(), id = crypto.randomUUID()): CreateObservationInput {
   return {
     ...observationPayload(form, status, timestamp),
-    //To implement specific details for each category in the later sprint
-    data: {},
     id,
     createdAt: timestamp,
   }
