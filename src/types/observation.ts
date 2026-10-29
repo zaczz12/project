@@ -5,6 +5,13 @@ export type FieldOption = {
   label: string
 }
 
+export type SpeciesOption = {
+  id: string
+  group: 'bird' | 'turtle' | 'other'
+  commonName: string
+  scientificName: string | null
+}
+
 export type FieldDefinition = {
   key: string
   label: string

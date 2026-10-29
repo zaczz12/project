@@ -1,6 +1,6 @@
 import { apiRequest } from './api'
 
-import type { ActivityCategory, CreateObservationInput, MonitoringSite, Observation, CompletionStatus, StaffMember, UpdateObservationInput } from '../types/observation'
+import type { ActivityCategory, CreateObservationInput, MonitoringSite, Observation, CompletionStatus, SpeciesOption, StaffMember, UpdateObservationInput } from '../types/observation'
 
 export const getCategories = () =>
   apiRequest<ActivityCategory[]>('/categories')
@@ -10,6 +10,9 @@ export const getSites = () =>
 
 export const getStaff = () =>
   apiRequest<StaffMember[]>('/staff')
+
+export const getSpecies = () =>
+  apiRequest<SpeciesOption[]>('/species')
 
 // The current user's observations, most recently edited first. ?status=draft or ?status=complete filters them
 export const getObservations = (status?: CompletionStatus) =>

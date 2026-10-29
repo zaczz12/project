@@ -9,6 +9,7 @@ export function referenceRoutes(repo: ReferenceRepository) {
   routes.get('/categories', async (c) => c.json(await repo.listCategories()))
   routes.get('/sites', async (c) => c.json(await repo.listSites()))
   routes.get('/staff', async (c) => c.json(await repo.listStaff()))
+  routes.get('/species', async (c) => c.json(await repo.listSpecies()))
 
   return routes
 }

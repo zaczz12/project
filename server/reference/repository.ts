@@ -2,7 +2,7 @@
 // monitoring sites and staff. Archived and deactivated records are left out.
 import { asc, eq, inArray } from 'drizzle-orm'
 import { getDb } from '../db/client.js'
-import { categories, categoryVersions, sites, users } from '../db/schema.js'
+import { categories, categoryVersions, sites, species, users } from '../db/schema.js'
 
 // A category with its latest field definitions. New observations are saved with this version.
 export type CategoryOption = {
@@ -15,6 +15,7 @@ export type CategoryOption = {
   fields: unknown
 }
 
+// Fields required for a site entry
 export type SiteOption = {
   id: string
   name: string
@@ -22,6 +23,16 @@ export type SiteOption = {
   latitude: number | null
   longitude: number | null
 }
+
+
+// Fields required for a species entry
+export type SpeciesOption = {
+  id: string
+  group: 'bird' | 'turtle' | 'other'
+  commonName: string
+  scientificName: string | null
+}
+
 
 // Only what is needed to pick staff present. Never includes password or login fields.
 export type StaffOption = {
@@ -34,6 +45,7 @@ export interface ReferenceRepository {
   listCategories(): Promise<CategoryOption[]>
   listSites(): Promise<SiteOption[]>
   listStaff(): Promise<StaffOption[]>
+  listSpecies(): Promise<SpeciesOption[]>
 }
 
 export class DrizzleReferenceRepository implements ReferenceRepository {
@@ -88,6 +100,19 @@ export class DrizzleReferenceRepository implements ReferenceRepository {
       .from(sites)
       .where(eq(sites.isActive, true))
       .orderBy(asc(sites.name))
+  }
+
+async listSpecies() {
+    return getDb()
+      .select({
+        id: species.id,
+        group: species.group,
+        commonName: species.commonName,
+        scientificName: species.scientificName,
+      })
+      .from(species)
+      .where(eq(species.isActive, true))
+      .orderBy(asc(species.commonName))
   }
 
   async listStaff() {
