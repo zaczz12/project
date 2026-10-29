@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { Hono } from 'hono'
 import { describe, expect, test } from 'vitest'
 import { handleError } from '../errors.js'
-import type { CategoryOption, ReferenceRepository, SiteOption, StaffOption } from './repository.js'
+import type { CategoryOption, ReferenceRepository, SpeciesOption, SiteOption, StaffOption } from './repository.js'
 import { referenceRoutes } from './routes.js'
 
 const category: CategoryOption = {
@@ -16,11 +16,13 @@ const category: CategoryOption = {
 }
 const site: SiteOption = { id: randomUUID(), name: 'Gingie Reserve', description: null, latitude: -30.1, longitude: 148.1 }
 const staff: StaffOption = { id: randomUUID(), displayName: 'Test Ranger', role: 'ranger' }
+const species: SpeciesOption = { id: randomUUID(), group: 'bird', commonName: 'Galah', scientificName: 'Eolophus roseicapilla' }
 
 const repo: ReferenceRepository = {
   listCategories: async () => [category],
   listSites: async () => [site],
   listStaff: async () => [staff],
+  listSpecies: async () => [species]
 }
 
 const app = new Hono().basePath('/api').route('/', referenceRoutes(repo)).onError(handleError)
@@ -49,5 +51,12 @@ describe('reference lists', () => {
 
     expect(res.status).toBe(200)
     expect(await res.json()).toEqual([staff])
+  })
+
+  test('GET /api/species returns the available species', async () => {
+    const res = await get('/species')
+
+    expect(res.status).toBe(200)
+    expect(await res.json()).toEqual([species])
   })
 })
