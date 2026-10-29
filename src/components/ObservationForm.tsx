@@ -15,7 +15,7 @@ type Props = {
   onChange: (form: ObservationFormValues) => void
 }
 
-const inputStyle = 'w-full min-w-0 rounded-md border border-[#c7cbc5] bg-white px-3 py-2.5 text-sm text-[#202820] outline-none transition focus:border-[#36553a] focus:ring-2 focus:ring-[#36553a]/20'
+const inputStyle = 'w-full min-w-0 rounded-md border border-[#c7cbc5] bg-white px-3 py-2.5 text-sm text-[#202820] outline-none transition focus:border-[#36553a] focus:ring-2 focus:ring-[#36553a]/20 h-10'
 
 const labelStyle = 'mb-1.5 block text-xs font-semibold text-[#333a32]'
 
