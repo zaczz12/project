@@ -1,5 +1,7 @@
+import type { ReactNode } from 'react'
 import type {
   ActivityCategory,
+  FieldDefinition,
   MonitoringSite,
   ObservationForm as ObservationFormValues,
   StaffMember,
@@ -34,6 +36,16 @@ export default function ObservationForm({ categories, staff, sites, form, onChan
   ) {
     onChange({ ...form, [field]: value })
   }
+  
+  function updateActivityFields(key: string, value: unknown) {
+    onChange({
+      ...form,
+      data: {
+        ...(form.data ?? {}),
+        [key]: value,
+      },
+    })
+  }
 
   function selectStaff(id: string) {
     updateField(
@@ -61,6 +73,76 @@ export default function ObservationForm({ categories, staff, sites, form, onChan
       () => alert('Unable to retrieve GPS location.'),
     )
   }
+  function displayBooleanField(field: FieldDefinition, value: unknown, onValueChange: (value: unknown) => void): ReactNode {
+    return (
+      <label className="flex cursor-pointer items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-xs transition border-[#36553a] bg-[#e6ece3] text-[#25402a]">
+        <input
+          type="checkbox"
+          checked={Boolean(value)}
+          onChange={(event) => onValueChange(event.target.checked)}
+          className="size-4 accent-[#36553a]"
+        />
+        {field.label}
+      </label>
+    )
+  }
+
+  function displayNumberField(field: FieldDefinition, value: unknown, onValueChange: (value: unknown) => void): ReactNode {
+    return (
+      <input
+        type="number"
+        className={inputStyle}
+        value={String(value ?? '')}
+        min={field.min}
+        max={field.max}
+        onChange={(event) => onValueChange(event.target.value === '' ? undefined : Number(event.target.value))}
+      />
+    )
+  }
+  function displaySelectField(field: FieldDefinition, value: unknown, onValueChange: (value: unknown) => void): ReactNode {
+    return (
+      <select
+        className={inputStyle}
+        value={String(value ?? '')}
+        onChange={(event) => onValueChange(event.target.value || undefined)}
+      >
+        <option value="">{field.required ? 'Select an option' : 'No selection'}</option>
+        {(field.options ?? []).map((option) => (
+          <option key={option.value} value={option.value}>{option.label}</option>
+        ))}
+      </select>
+    )
+  }
+
+  function displayDefaultField(field: FieldDefinition, value: unknown, onValueChange: (value: unknown) => void): ReactNode {
+    return (
+      <input
+        type={field.type === 'date' ? 'date' : field.type === 'time' ? 'time' : 'text'}
+        className={inputStyle}
+        value={String(value ?? '')}
+        onChange={(event) => onValueChange(event.target.value || undefined)}
+      />
+    )
+  }
+  
+  function displayField(field: FieldDefinition, value: unknown, onValueChange: (value: unknown) => void): ReactNode {
+    switch (field.type) {
+      case 'boolean':
+        return displayBooleanField(field, value, onValueChange)
+      case 'number':
+        return displayNumberField(field, value, onValueChange)
+
+      case 'select':
+        return displaySelectField(field, value, onValueChange)
+      // Default case: time, date, group, text, species, photo. Implement the rest
+      default:
+        return displayDefaultField(field, value, onValueChange)
+    }
+  }
+
+  // Check if the category has fields to display
+  const categoryFields = (selectedCategory?.fields ?? []) as FieldDefinition[]
+
 
   return (
     <div className="space-y-4">
@@ -167,7 +249,7 @@ export default function ObservationForm({ categories, staff, sites, form, onChan
 
             <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
               <p className="text-xs font-semibold text-[#333a32]">Coordinates</p>
-
+              
               <button
                 type="button"
                 onClick={gpsLocation}
@@ -206,6 +288,7 @@ export default function ObservationForm({ categories, staff, sites, form, onChan
       </section>
 
       {/* Activity details */}
+      
       <section className={panelStyle}>
         <h2 className={panelHeadingStyle}>
           {selectedCategory
@@ -245,6 +328,20 @@ export default function ObservationForm({ categories, staff, sites, form, onChan
 
           {selectedCategory?.description && (
             <p className="mt-2 text-xs text-[#505c51]">{selectedCategory.description}</p>
+          )}
+                    {selectedCategory && categoryFields.length > 0 && (
+            <div className="mt-4 space-y-4">
+              {categoryFields.map((field) => (
+                <div key={field.key}>
+                  <label className={labelStyle}>{field.label}</label>
+                  {displayField(
+                    field,
+                    form.data?.[field.key],
+                    (value) => updateActivityFields(field.key, value),
+                  )}
+                </div>
+              ))}
+            </div>
           )}
         </div>
       </section>
