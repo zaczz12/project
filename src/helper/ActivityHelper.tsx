@@ -29,7 +29,7 @@ import { inputStyle } from "../components/ObservationForm"
     )
   }
 
-  function displayDateField(field: FieldDefinition, value: unknown, onValueChange: (value: unknown) => void): ReactNode {
+  function displayDateField(value: unknown, onValueChange: (value: unknown) => void): ReactNode {
     return (
       <input
         type="date"
@@ -40,7 +40,7 @@ import { inputStyle } from "../components/ObservationForm"
     )
   }
 
-  function displayTimeField(field: FieldDefinition, value: unknown, onValueChange: (value: unknown) => void): ReactNode {
+  function displayTimeField(value: unknown, onValueChange: (value: unknown) => void): ReactNode {
     return (
       <input
         type="time"
@@ -81,12 +81,12 @@ import { inputStyle } from "../components/ObservationForm"
     switch (field.type) {
       case 'boolean':
         return displayBooleanField(field, value, onValueChange)
+      case 'date':
+        return displayDateField(value, onValueChange)
       case 'number':
         return displayNumberField(field, value, onValueChange)
-      case 'date':
-        return displayDateField(field, value, onValueChange)
       case 'time':
-        return displayTimeField(field, value, onValueChange)
+        return displayTimeField(value, onValueChange)
       case 'select':
         return displaySelectField(field, value, onValueChange)
       // Default case: time, date, group, text, species, photo. Implement the rest
