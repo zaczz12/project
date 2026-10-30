@@ -77,6 +77,25 @@ import { inputStyle } from "../components/ObservationForm"
     )
   }
   
+  function displaySpeciesField(value: unknown, onValueChange: (value: unknown) => void): ReactNode {
+    return (
+      <input
+        type="text"
+        className={inputStyle}
+        value={String(value ?? '')}
+        onChange={(event) => onValueChange(event.target.value || undefined)}
+      />
+    )
+  }
+
+  // function displayGroupField(field: FieldDefinition, value: unknown, onValueChange: (value: unknown) => void): ReactNode {
+  //  
+  // }
+
+  // function displayPhotoField(value: unknown, onValueChange: (value: unknown) => void): ReactNode {
+  //   
+  // }
+
   export function displayField(field: FieldDefinition, value: unknown, onValueChange: (value: unknown) => void): ReactNode {
     switch (field.type) {
       case 'boolean':
@@ -89,7 +108,12 @@ import { inputStyle } from "../components/ObservationForm"
         return displayTimeField(value, onValueChange)
       case 'select':
         return displaySelectField(field, value, onValueChange)
-      // Default case: time, date, group, text, species, photo. Implement the rest
+      case 'species':
+        return displaySpeciesField(value, onValueChange)
+      // case 'group':
+      //   return displayGroupField(field, value, onValueChange)
+      // case 'photo':
+      //   return displayPhotoField(value, onValueChange)
       default:
         return displayDefaultField(field, value, onValueChange)
     }
