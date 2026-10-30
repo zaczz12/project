@@ -225,16 +225,10 @@ export default function ObservationForm({ categories, staff, sites, form, onChan
       
       <section className={panelStyle}>
         <h2 className={panelHeadingStyle}>
-          {selectedCategory
-            ? `${selectedCategory.name} details`
-            : 'Activity details'}
+          {selectedCategory ? `${selectedCategory.name} details` : 'Activity details'}
         </h2>
-
         <div className="px-3 py-4 sm:px-5">
-          <label className={labelStyle}>
-            Activity category
-          </label>
-
+          <label className={labelStyle}>Activity category</label>
           <select
             className={inputStyle}
             value={form.categoryId ?? ''}
@@ -242,7 +236,6 @@ export default function ObservationForm({ categories, staff, sites, form, onChan
               const selected = categories.find(
                 (item) => item.id === event.target.value
               )
-
               onChange({
                 ...form,
                 categoryId: selected?.id ?? null,
@@ -252,18 +245,15 @@ export default function ObservationForm({ categories, staff, sites, form, onChan
             }}
           >
             <option value="">Select an activity</option>
-
             {categories.map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.name}
-              </option>
+              <option key={item.id} value={item.id}>{item.name}</option>
             ))}
           </select>
 
           {selectedCategory?.description && (
             <p className="mt-2 text-xs text-[#505c51]">{selectedCategory.description}</p>
           )}
-                    {selectedCategory && categoryFields.length > 0 && (
+            {selectedCategory && categoryFields.length > 0 && (
             <div className="mt-4 space-y-4">
               {categoryFields.map((field) => (
                 <div key={field.key}>
