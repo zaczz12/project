@@ -1,4 +1,3 @@
-import type { ReactNode } from 'react'
 import type {
   ActivityCategory,
   FieldDefinition,
@@ -8,7 +7,7 @@ import type {
 } from '../types/observation'
 
 import CoordinateInput from './Coordinate'
-import { displayField } from '../helper/activityHelper'
+import { displayField } from '../helper/activityHelper.tsx'
 
 type Props = {
   categories: ActivityCategory[]
