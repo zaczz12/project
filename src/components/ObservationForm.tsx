@@ -7,7 +7,7 @@ import type {
 } from '../types/observation'
 
 import CoordinateInput from './Coordinate'
-import { displayField } from '../helper/activityHelper.tsx'
+import { displayField } from '../helper/ActivityHelper.tsx'
 
 type Props = {
   categories: ActivityCategory[]
