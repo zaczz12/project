@@ -31,6 +31,8 @@ export const userRole = pgEnum('user_role', ['ranger', 'supervisor', 'administra
 export const speciesGroup = pgEnum('species_group', ['bird', 'turtle', 'other'])
 export const observationStatus = pgEnum('observation_status', ['draft', 'complete'])
 export const locationSource = pgEnum('location_source', ['gps', 'manual'])
+export const historyAction = pgEnum('history_action', ['created', 'updated', 'deleted', 'conflict_copy'])
+export const reviewReason = pgEnum('review_reason', ['sync_conflict', 'possible_duplicate'])
 
 // Staff accounts. Accounts are deactivated rather than deleted so their records remain.
 export const users = pgTable(
@@ -248,5 +250,59 @@ export const photos = pgTable(
   (t) => [
     index('photos_observation_id_idx').on(t.observationId),
     check('photos_size_bytes_check', sql`${t.sizeBytes} >= 0`),
+  ],
+)
+
+// Edit history for observations (W18DAPPLE-24). Every write adds a row with a copy of the
+// observation as it was saved, so earlier versions can always be looked at again.
+// Rows are never changed or removed: a trigger in the migration blocks UPDATE and DELETE.
+export const observationHistory = pgTable(
+  'observation_history',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    // No cascade: observations are soft deleted, and history must outlive them
+    observationId: uuid()
+      .notNull()
+      .references(() => observations.id),
+    // The version this copy was saved as. For a conflict_copy, the version the device's edit was based on.
+    version: integer().notNull(),
+    // conflict_copy is a device's edit that lost a sync conflict and was not applied
+    action: historyAction().notNull(),
+    snapshot: jsonb().$type<Record<string, unknown>>().notNull(),
+    changedBy: uuid()
+      .notNull()
+      .references(() => users.id),
+    // The device's time of the change
+    changedAt: timestamp({ withTimezone: true }).notNull(),
+    // When the server received it
+    recordedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index('observation_history_observation_id_idx').on(t.observationId, t.version),
+    check('observation_history_version_check', sql`${t.version} >= 1`),
+  ],
+)
+
+// Observations a supervisor should look at: sync conflicts, and possible duplicates
+// (same category, location, day and observer). Nothing is deleted automatically.
+export const reviewFlags = pgTable(
+  'review_flags',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    observationId: uuid()
+      .notNull()
+      .references(() => observations.id),
+    reason: reviewReason().notNull(),
+    // sync_conflict: the version that was not kept
+    historyId: uuid().references(() => observationHistory.id),
+    // possible_duplicate: the observation this one looks like
+    duplicateOfId: uuid().references(() => observations.id),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    resolvedAt: timestamp({ withTimezone: true }),
+    resolvedBy: uuid().references(() => users.id),
+  },
+  (t) => [
+    index('review_flags_observation_id_idx').on(t.observationId),
+    index('review_flags_resolved_at_idx').on(t.resolvedAt),
   ],
 )
