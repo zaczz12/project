@@ -8,7 +8,7 @@ import type {
 } from '../types/observation'
 
 import CoordinateInput from './Coordinate'
-import { ActivityButtonStyle, DisplayField, SubSectionStyle } from '../helper/ActivityHelper.tsx'
+import { activityButtonStyle, DisplayField, subPanelStyle } from '../helper/ActivityHelper.tsx'
 
 type Props = {
   categories: ActivityCategory[]
@@ -26,7 +26,7 @@ type Props = {
 
 export const inputStyle = 'w-full min-w-0 rounded-md border border-[#c7cbc5] bg-white px-3 py-2.5 text-sm text-[#202820] outline-none transition focus:border-[#36553a] focus:ring-2 focus:ring-[#36553a]/20 h-10'
 
-const labelStyle = 'mb-1.5 block text-xs font-semibold text-[#333a32]'
+export const labelStyle = 'mb-1.5 block text-xs font-semibold text-[#333a32]'
 
 const panelStyle = 'overflow-hidden rounded-xl border border-[#dfe4dc] bg-[#d7d7d7]'
 
@@ -187,7 +187,7 @@ export default function ObservationForm({ categories, staff, sites, form, onChan
 
           {/* GPS and manual coordinates */}
           <p className={labelStyle}>Coordinates</p>
-          <div className={`${SubSectionStyle} flex flex-col gap-4`}>
+          <div className={`${subPanelStyle} flex flex-col gap-4`}>
             <div className='flex flex-col sm:flex-row gap-4'>
               <div className='flex-1 flex flex-col gap'>
                 <label className={labelStyle}>Latitude</label>
@@ -224,7 +224,7 @@ export default function ObservationForm({ categories, staff, sites, form, onChan
             <button
               type="button"
               onClick={gpsLocation}
-              className={`${ActivityButtonStyle} w-fit`}
+              className={`${activityButtonStyle} w-fit`}
             >
               Get Current Coordinates
             </button>
@@ -269,14 +269,13 @@ export default function ObservationForm({ categories, staff, sites, form, onChan
               {categoryFields.map((field) => (
                 <div key={field.key}>
                   <label className={labelStyle}>{field.label}</label>
-                  {DisplayField({
-                    field: field,
-                    value: form.data?.[field.key],
-                    onValueChange: (value) => updateActivityFields(field.key, value),
-                    species: species,
-                    onCreateSpecies: onCreateSpecies,
-                  }
-                  )}
+                  <DisplayField
+                    field={field}
+                    value={form.data?.[field.key]}
+                    onValueChange={(value) => updateActivityFields(field.key, value)}
+                    species={species}
+                    onCreateSpecies={onCreateSpecies}
+                  />
                 </div>
               ))}
             </div>
