@@ -93,7 +93,7 @@ export type ActivityFieldKeys = {
     const { field, value, onValueChange, species, onCreateSpecies } = prop
     const selectedSpecies = species.find((animal) => animal.id === value) ?? null
     const [search, setSearch] = useState(selectedSpecies?.commonName ?? '')
-    const [isVisible, setIsVisible] = useState(true);
+    const [isVisible, setIsVisible] = useState(false);
 
     const filteredSpecies = useMemo(() => {
       const textEntry = search.trim().toLowerCase()
