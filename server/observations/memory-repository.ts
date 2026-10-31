@@ -20,8 +20,12 @@ export class MemoryObservationRepository implements ObservationRepository {
   }
 
   async listByCreator(userId: string, status?: ObservationStatus) {
+    return (await this.listAll(status)).filter((o) => o.createdBy === userId)
+  }
+
+  async listAll(status?: ObservationStatus) {
     return [...this.observations.values()]
-      .filter((o) => o.createdBy === userId && o.deletedAt === null && (!status || o.status === status))
+      .filter((o) => o.deletedAt === null && (!status || o.status === status))
       .sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime())
       .map((o) => structuredClone(o))
   }

@@ -377,3 +377,35 @@ describe('ObservationService.delete', () => {
     await expectApiError(service.delete(ranger, input.id), 404)
   })
 })
+
+describe('supervisors and administrators (W18DAPPLE-3)', () => {
+  const supervisor = { id: randomUUID(), role: 'supervisor' as const }
+  const admin = { id: randomUUID(), role: 'administrator' as const }
+
+  test("see everyone's observations, while rangers only see their own", async () => {
+    await service.create(ranger, complete())
+    await service.create(otherRanger, draft())
+
+    expect(await service.list(supervisor)).toHaveLength(2)
+    expect(await service.list(admin)).toHaveLength(2)
+    expect(await service.list(ranger)).toHaveLength(1)
+  })
+
+  test("can view and edit someone else's observation", async () => {
+    const input = complete()
+    await service.create(ranger, input)
+
+    expect((await service.get(supervisor, input.id)).id).toBe(input.id)
+    const updated = await service.update(supervisor, input.id, { notes: 'Checked by supervisor' })
+    expect(updated).toMatchObject({ notes: 'Checked by supervisor', updatedBy: supervisor.id })
+  })
+
+  test("can delete someone else's observation", async () => {
+    const input = complete()
+    await service.create(ranger, input)
+
+    await service.delete(admin, input.id)
+
+    expect(repo.observations.get(input.id)?.deletedAt).not.toBeNull()
+  })
+})

@@ -14,8 +14,13 @@ type ReferenceFields = {
   staffIds?: string[]
 }
 
-// The logged in user. Only the ID is needed until roles are checked (W18DAPPLE-3).
-export type CurrentUser = Pick<PublicUser, 'id'>
+// The logged in user. A user without a role is treated as a ranger.
+export type CurrentUser = Pick<PublicUser, 'id'> & Partial<Pick<PublicUser, 'role'>>
+
+// Supervisors and administrators can view, edit and delete everyone's observations (W18DAPPLE-3)
+function canManageAll(user: CurrentUser) {
+  return user.role === 'supervisor' || user.role === 'administrator'
+}
 
 export class ObservationService {
   private readonly repo: ObservationRepository
@@ -24,13 +29,13 @@ export class ObservationService {
     this.repo = repo
   }
 
-  // The user's own observations, including drafts
+  // Rangers get their own observations, supervisors and administrators get everyone's. Includes drafts.
   list(user: CurrentUser, status?: ObservationStatus) {
-    return this.repo.listByCreator(user.id, status)
+    return canManageAll(user) ? this.repo.listAll(status) : this.repo.listByCreator(user.id, status)
   }
 
   get(user: CurrentUser, id: string) {
-    return this.findOwn(user, id)
+    return this.findAllowed(user, id)
   }
 
   // Saves a new observation. The device may send the same observation again if it
@@ -59,10 +64,9 @@ export class ObservationService {
     return { observation, created: true }
   }
 
-  // Edits an observation the user created. Used both to correct a saved
-  // observation and to finish a draft.
+  // Edits an observation. Used both to correct a saved observation and to finish a draft.
   async update(user: CurrentUser, id: string, input: UpdateObservationInput) {
-    const existing = await this.findOwn(user, id)
+    const existing = await this.findAllowed(user, id)
 
     if (existing.status === 'complete' && input.status === 'draft') {
       throw badRequest('complete_to_draft', 'A complete observation cannot be changed back to a draft.')
@@ -93,18 +97,17 @@ export class ObservationService {
 
   // The app asks the user to confirm before calling this
   async delete(user: CurrentUser, id: string) {
-    await this.findOwn(user, id)
+    await this.findAllowed(user, id)
     await this.repo.softDelete(id, user.id, new Date())
   }
 
-  // Rangers can only see and change observations they created. Wider access for
-  // supervisors and administrators comes with W18DAPPLE-3.
-  private async findOwn(user: CurrentUser, id: string) {
+  // Rangers can only see and change observations they created
+  private async findAllowed(user: CurrentUser, id: string) {
     const observation = await this.repo.findById(id)
     if (!observation || observation.deletedAt) {
       throw notFound('This observation could not be found.')
     }
-    if (observation.createdBy !== user.id) {
+    if (observation.createdBy !== user.id && !canManageAll(user)) {
       throw forbidden('You can only view or change observations you created.')
     }
     return observation

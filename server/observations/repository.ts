@@ -27,6 +27,8 @@ export interface ObservationRepository {
   findById(id: string): Promise<Observation | undefined>
   // Observations the user created that have not been deleted, most recently edited first
   listByCreator(userId: string, status?: ObservationStatus): Promise<Observation[]>
+  // Every user's observations that have not been deleted, for supervisors and administrators
+  listAll(status?: ObservationStatus): Promise<Observation[]>
   insert(observation: NewObservation): Promise<Observation>
   // Applies the changes and increases the version. Staff are replaced if staffIds is given.
   update(id: string, changes: ObservationChanges): Promise<Observation>
@@ -52,14 +54,22 @@ export class DrizzleObservationRepository implements ObservationRepository {
     return { ...row, staffIds: staff.map((s) => s.userId) }
   }
 
-  async listByCreator(userId: string, status?: ObservationStatus) {
+  listByCreator(userId: string, status?: ObservationStatus) {
+    return this.listWhere(userId, status)
+  }
+
+  listAll(status?: ObservationStatus) {
+    return this.listWhere(undefined, status)
+  }
+
+  private async listWhere(creatorId: string | undefined, status?: ObservationStatus) {
     const db = getDb()
     const rows = await db
       .select()
       .from(observations)
       .where(
         and(
-          eq(observations.createdBy, userId),
+          creatorId ? eq(observations.createdBy, creatorId) : undefined,
           isNull(observations.deletedAt),
           status ? eq(observations.status, status) : undefined,
         ),
