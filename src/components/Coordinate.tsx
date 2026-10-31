@@ -1,4 +1,4 @@
-import { inputStyle } from "./ObservationForm"
+import { inputStyle, labelStyle } from "./ObservationForm"
 
 type CoordinateInputType = {
   label: string
@@ -19,6 +19,7 @@ export default function CoordinateInput({
 }: CoordinateInputType) {
   return (
     <div>
+      <label className={labelStyle} htmlFor={id}>{label}</label>
       <input
         id={id}
         className={inputStyle}

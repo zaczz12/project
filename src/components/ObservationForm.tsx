@@ -190,7 +190,6 @@ export default function ObservationForm({ categories, staff, sites, form, onChan
           <div className={`${subPanelStyle} flex flex-col gap-4`}>
             <div className='flex flex-col sm:flex-row gap-4'>
               <div className='flex-1 flex flex-col gap'>
-                <label className={labelStyle}>Latitude</label>
                 <div>
                   <CoordinateInput
                     label='Latitude'
@@ -205,11 +204,10 @@ export default function ObservationForm({ categories, staff, sites, form, onChan
                 </div>
               </div>
               <div className='flex-1 flex flex-col gap'>
-                <label className={labelStyle}>Longitude</label>
                 <div>
                   <CoordinateInput
                     id="longitude-value"
-                    label="Longitude: "
+                    label="Longitude"
                     value={form.longitude}
                     min={-180}
                     max={180}
