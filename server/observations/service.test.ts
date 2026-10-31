@@ -426,3 +426,105 @@ describe('history', () => {
     expect(await repo.listHistory(input.id)).toHaveLength(1)
   })
 })
+
+describe('sync conflicts', () => {
+  const morning = new Date('2026-10-09T09:00:00+11:00')
+  const midday = new Date('2026-10-09T12:00:00+11:00')
+  const evening = new Date('2026-10-09T18:00:00+11:00')
+
+  // Version 1 is uploaded, then someone else edits it online (version 2)
+  async function editedElsewhere(at: Date) {
+    const input = complete({ notes: 'Original', observedAt: new Date('2026-10-09T08:00:00+11:00'), updatedAt: morning })
+    await service.create(ranger, input)
+    await service.update(ranger, input.id, { notes: 'Edited online', updatedAt: at })
+    return input.id
+  }
+
+  test('saves normally when the device edited the latest version', async () => {
+    const input = complete()
+    await service.create(ranger, input)
+
+    const updated = await service.update(ranger, input.id, { notes: 'No clash', baseVersion: 1 })
+
+    expect(updated.version).toBe(2)
+    expect(updated.conflict).toBeUndefined()
+    expect(repo.reviewFlags).toEqual([])
+  })
+
+  test('keeps the device edit when it was made later', async () => {
+    const id = await editedElsewhere(midday)
+
+    const updated = await service.update(ranger, id, { notes: 'Edited offline', updatedAt: evening, baseVersion: 1 })
+
+    expect(updated).toMatchObject({ notes: 'Edited offline', version: 3 })
+    expect(updated.conflict?.kept).toBe('yours')
+  })
+
+  test('keeps the other edit when the device edit is older', async () => {
+    const id = await editedElsewhere(evening)
+
+    const updated = await service.update(ranger, id, { notes: 'Edited offline', updatedAt: midday, baseVersion: 1 })
+
+    expect(updated).toMatchObject({ notes: 'Edited online', version: 2 })
+    expect(updated.conflict?.kept).toBe('theirs')
+    expect((await service.get(ranger, id)).notes).toBe('Edited online')
+  })
+
+  test('keeps the version that lost in the history', async () => {
+    const id = await editedElsewhere(evening)
+
+    await service.update(ranger, id, { notes: 'Edited offline', updatedAt: midday, baseVersion: 1 })
+
+    const history = await repo.listHistory(id)
+    expect(history.map((h) => [h.version, h.action, h.snapshot.notes])).toEqual([
+      [1, 'created', 'Original'],
+      [2, 'updated', 'Edited online'],
+      [1, 'conflict_copy', 'Edited offline'],
+    ])
+  })
+
+  test('flags the conflict for a supervisor with the version that was not kept', async () => {
+    const id = await editedElsewhere(midday)
+
+    const updated = await service.update(ranger, id, { notes: 'Edited offline', updatedAt: evening, baseVersion: 1 })
+
+    expect(repo.reviewFlags).toHaveLength(1)
+    const [flag] = repo.reviewFlags
+    expect(flag).toMatchObject({ id: updated.conflict?.reviewFlagId, observationId: id, reason: 'sync_conflict' })
+    const replaced = repo.history.find((h) => h.id === flag.historyId)
+    expect(replaced).toMatchObject({ version: 2, snapshot: { notes: 'Edited online' } })
+  })
+
+  test('names the observation in the conflict message', async () => {
+    repo.names.set(categoryId, 'Bird Survey')
+    repo.names.set(siteId, 'Bird Survey Site 1')
+    const id = await editedElsewhere(evening)
+
+    const updated = await service.update(ranger, id, { notes: 'Edited offline', updatedAt: midday, baseVersion: 1 })
+
+    expect(updated.conflict?.message).toMatch(/^The Bird Survey observation at Bird Survey Site 1 on 9 Oct 2026 /)
+  })
+
+  test('rejects a version newer than the saved one', async () => {
+    const input = complete()
+    await service.create(ranger, input)
+
+    await expectApiError(service.update(ranger, input.id, { notes: 'From the future', baseVersion: 5 }), 400, 'invalid_request')
+  })
+
+  test('returns 409 when someone else saves while the edit is being saved', async () => {
+    const input = complete()
+    await service.create(ranger, input)
+    // Another upload is saved between reading the observation and writing the edit
+    const findById = repo.findById.bind(repo)
+    repo.findById = async (id) => {
+      const found = await findById(id)
+      await repo.update(id, { notes: 'Saved first', updatedBy: otherRanger.id, updatedAt: new Date() })
+      repo.findById = findById
+      return found
+    }
+
+    await expectApiError(service.update(ranger, input.id, { notes: 'Saved second', baseVersion: 1 }), 409, 'version_changed')
+    expect((await service.get(ranger, input.id)).notes).toBe('Saved first')
+  })
+})

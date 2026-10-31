@@ -211,6 +211,33 @@ describe('PATCH /api/observations/:id', () => {
     expect((await readJson(reopened)).notes).toBe('Seven black swans')
   })
 
+  test('returns 200 with the conflict when the device edited an older version', async () => {
+    const body = completeBody()
+    await send('POST', '', body)
+    await send('PATCH', `/${body.id}`, { notes: 'Edited online', updatedAt: '2026-10-09T18:00:00+11:00' })
+
+    const res = await send('PATCH', `/${body.id}`, {
+      notes: 'Edited offline',
+      updatedAt: '2026-10-09T12:00:00+11:00',
+      baseVersion: 1,
+    })
+
+    expect(res.status).toBe(200)
+    const json = await readJson(res)
+    expect(json).toMatchObject({ notes: 'Edited online', version: 2, conflict: { kept: 'theirs' } })
+    expect((json.conflict as { message: string }).message).toContain('their changes were kept')
+  })
+
+  test('returns 400 for a baseVersion that is not a positive whole number', async () => {
+    const body = completeBody()
+    await send('POST', '', body)
+
+    const res = await send('PATCH', `/${body.id}`, { notes: 'x', baseVersion: 0 })
+
+    expect(res.status).toBe(400)
+    expect((await readJson(res)).error).toBe('invalid_request')
+  })
+
   test('ignores fields that cannot be edited', async () => {
     const body = completeBody()
     await send('POST', '', body)

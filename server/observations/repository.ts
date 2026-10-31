@@ -2,7 +2,16 @@
 // interface so it can be tested without a database.
 import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm'
 import { getDb } from '../db/client.js'
-import { categoryVersions, observationHistory, observationStaff, observations, sites, users } from '../db/schema.js'
+import {
+  categories,
+  categoryVersions,
+  observationHistory,
+  observationStaff,
+  observations,
+  reviewFlags,
+  sites,
+  users,
+} from '../db/schema.js'
 
 export type ObservationRow = typeof observations.$inferSelect
 
@@ -26,6 +35,9 @@ export type ObservationStatus = ObservationRow['status']
 export type HistoryEntry = typeof observationHistory.$inferSelect
 export type NewHistoryEntry = Omit<typeof observationHistory.$inferInsert, 'id' | 'recordedAt'>
 
+export type ReviewFlag = typeof reviewFlags.$inferSelect
+export type NewReviewFlag = Pick<typeof reviewFlags.$inferInsert, 'observationId' | 'reason' | 'historyId' | 'duplicateOfId'>
+
 // The copy of an observation kept in its history. Dates become ISO strings.
 export function toSnapshot(observation: Observation): Record<string, unknown> {
   return JSON.parse(JSON.stringify(observation)) as Record<string, unknown>
@@ -37,7 +49,9 @@ export interface ObservationRepository {
   listByCreator(userId: string, status?: ObservationStatus): Promise<Observation[]>
   insert(observation: NewObservation): Promise<Observation>
   // Applies the changes and increases the version. Staff are replaced if staffIds is given.
-  update(id: string, changes: ObservationChanges): Promise<Observation>
+  // With expectedVersion, nothing is changed and undefined is returned if the observation
+  // is no longer at that version (someone else saved it in the meantime).
+  update(id: string, changes: ObservationChanges, expectedVersion?: number): Promise<Observation | undefined>
   // Marks the observation as deleted. The row is kept so the deletion can sync to other devices.
   softDelete(id: string, userId: string, at: Date): Promise<void>
   // insert, update and softDelete add a history entry themselves, in the same transaction.
@@ -45,6 +59,9 @@ export interface ObservationRepository {
   addHistory(entry: NewHistoryEntry): Promise<HistoryEntry>
   // Oldest first
   listHistory(observationId: string): Promise<HistoryEntry[]>
+  addReviewFlag(flag: NewReviewFlag): Promise<ReviewFlag>
+  // Names used to describe an observation in messages
+  findNames(observation: Pick<Observation, 'categoryId' | 'siteId'>): Promise<{ category?: string; site?: string }>
 
   // Checks for the records an observation refers to
   categoryVersionExists(categoryId: string, categoryVersionId: string): Promise<boolean>
@@ -109,13 +126,19 @@ export class DrizzleObservationRepository implements ObservationRepository {
     })
   }
 
-  async update(id: string, { staffIds, ...changes }: ObservationChanges) {
+  async update(id: string, { staffIds, ...changes }: ObservationChanges, expectedVersion?: number) {
     return getDb().transaction(async (tx) => {
       const [row] = await tx
         .update(observations)
         .set({ ...changes, version: sql`${observations.version} + 1` })
-        .where(eq(observations.id, id))
+        .where(
+          and(
+            eq(observations.id, id),
+            expectedVersion === undefined ? undefined : eq(observations.version, expectedVersion),
+          ),
+        )
         .returning()
+      if (!row) return undefined
 
       if (staffIds) {
         await tx.delete(observationStaff).where(eq(observationStaff.observationId, id))
@@ -154,6 +177,20 @@ export class DrizzleObservationRepository implements ObservationRepository {
       .from(observationHistory)
       .where(eq(observationHistory.observationId, observationId))
       .orderBy(asc(observationHistory.recordedAt), asc(observationHistory.version))
+  }
+
+  async addReviewFlag(flag: NewReviewFlag) {
+    const [row] = await getDb().insert(reviewFlags).values(flag).returning()
+    return row
+  }
+
+  async findNames({ categoryId, siteId }: Pick<Observation, 'categoryId' | 'siteId'>) {
+    const db = getDb()
+    const [category] = categoryId
+      ? await db.select({ name: categories.name }).from(categories).where(eq(categories.id, categoryId))
+      : []
+    const [site] = siteId ? await db.select({ name: sites.name }).from(sites).where(eq(sites.id, siteId)) : []
+    return { category: category?.name, site: site?.name }
   }
 
   async categoryVersionExists(categoryId: string, categoryVersionId: string) {

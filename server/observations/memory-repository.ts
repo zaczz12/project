@@ -5,10 +5,12 @@ import {
   type HistoryEntry,
   type NewHistoryEntry,
   type NewObservation,
+  type NewReviewFlag,
   type ObservationChanges,
   type Observation,
   type ObservationRepository,
   type ObservationStatus,
+  type ReviewFlag,
 } from './repository.js'
 
 export class MemoryObservationRepository implements ObservationRepository {
@@ -18,6 +20,9 @@ export class MemoryObservationRepository implements ObservationRepository {
   siteIds = new Set<string>()
   userIds = new Set<string>()
   history: HistoryEntry[] = []
+  reviewFlags: ReviewFlag[] = []
+  // ID to name, for messages
+  names = new Map<string, string>()
 
   async findById(id: string) {
     const observation = this.observations.get(id)
@@ -56,9 +61,10 @@ export class MemoryObservationRepository implements ObservationRepository {
     return observation
   }
 
-  async update(id: string, { staffIds, ...changes }: ObservationChanges) {
+  async update(id: string, { staffIds, ...changes }: ObservationChanges, expectedVersion?: number) {
     const existing = this.observations.get(id)
     if (!existing) throw new Error(`No observation ${id}`)
+    if (expectedVersion !== undefined && existing.version !== expectedVersion) return undefined
 
     const updated: Observation = {
       ...existing,
@@ -95,6 +101,27 @@ export class MemoryObservationRepository implements ObservationRepository {
 
   async listHistory(observationId: string) {
     return this.history.filter((h) => h.observationId === observationId).map((h) => structuredClone(h))
+  }
+
+  async addReviewFlag(flag: NewReviewFlag) {
+    const row: ReviewFlag = {
+      historyId: null,
+      duplicateOfId: null,
+      ...flag,
+      id: randomUUID(),
+      createdAt: new Date(),
+      resolvedAt: null,
+      resolvedBy: null,
+    }
+    this.reviewFlags.push(row)
+    return structuredClone(row)
+  }
+
+  async findNames({ categoryId, siteId }: Pick<Observation, 'categoryId' | 'siteId'>) {
+    return {
+      category: categoryId ? this.names.get(categoryId) : undefined,
+      site: siteId ? this.names.get(siteId) : undefined,
+    }
   }
 
   private record(observation: Observation, action: 'created' | 'updated' | 'deleted') {
