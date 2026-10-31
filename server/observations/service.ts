@@ -1,6 +1,12 @@
 import { badRequest, conflict, forbidden, notFound } from '../errors.js'
 import type { PublicUser } from '../services/auth.service.js'
-import { toSnapshot, type Observation, type ObservationRepository, type ObservationStatus } from './repository.js'
+import {
+  OBSERVATION_TIME_ZONE,
+  toSnapshot,
+  type Observation,
+  type ObservationRepository,
+  type ObservationStatus,
+} from './repository.js'
 import {
   missingRequiredFields,
   type CreateObservationInput,
@@ -13,6 +19,9 @@ type ReferenceFields = {
   siteId?: string | null
   staffIds?: string[]
 }
+
+// Changing any of these can make an observation match another one
+const DUPLICATE_FIELDS = ['status', 'categoryId', 'observedAt', 'siteId', 'locationName'] as const
 
 // Returned with the observation when an edit from a device clashed with a change made
 // elsewhere. The later edit is kept; the other one stays in the history and is flagged.
@@ -27,9 +36,6 @@ export type UpdateResult = Observation & { conflict?: SyncConflict }
 
 // The logged in user. Only the ID is needed until roles are checked (W18DAPPLE-3).
 export type CurrentUser = Pick<PublicUser, 'id'>
-
-// Walgett is on Sydney time. Used when showing an observation's date.
-export const OBSERVATION_TIME_ZONE = 'Australia/Sydney'
 
 export class ObservationService {
   private readonly repo: ObservationRepository
@@ -70,6 +76,7 @@ export class ObservationService {
       createdBy: user.id,
       updatedBy: user.id,
     })
+    await this.flagDuplicates(observation)
     return { observation, created: true }
   }
 
@@ -128,6 +135,9 @@ export class ObservationService {
     if (!updated) {
       throw conflict('version_changed', 'This observation was changed while your changes were being saved. Please try again.')
     }
+    if (DUPLICATE_FIELDS.some((field) => field in input)) {
+      await this.flagDuplicates(updated)
+    }
     if (!isConflict) return updated
 
     // This edit is later. The version it replaced is already in the history.
@@ -171,6 +181,16 @@ export class ObservationService {
       throw forbidden('You can only view or change observations you created.')
     }
     return observation
+  }
+
+  // Observations that look like the same record entered twice are flagged for a
+  // supervisor to decide. Nothing is merged or deleted automatically.
+  private async flagDuplicates(observation: Observation) {
+    for (const otherId of await this.repo.findPossibleDuplicates(observation)) {
+      // A pair a supervisor has already looked at is not flagged again on every edit
+      if (await this.repo.duplicateFlagExists(observation.id, otherId)) continue
+      await this.repo.addReviewFlag({ observationId: observation.id, reason: 'possible_duplicate', duplicateOfId: otherId })
+    }
   }
 
   private async conflict(observation: Observation, kept: SyncConflict['kept'], reviewFlagId: string): Promise<SyncConflict> {

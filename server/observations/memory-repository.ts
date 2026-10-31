@@ -1,6 +1,7 @@
 // In memory ObservationRepository for tests.
 import { randomUUID } from 'node:crypto'
 import {
+  OBSERVATION_TIME_ZONE,
   toSnapshot,
   type HistoryEntry,
   type NewHistoryEntry,
@@ -117,6 +118,35 @@ export class MemoryObservationRepository implements ObservationRepository {
     return structuredClone(row)
   }
 
+  async findPossibleDuplicates(observation: Observation) {
+    const { id, status, categoryId, observedAt, createdBy } = observation
+    if (status !== 'complete' || !categoryId || !observedAt) return []
+
+    const place = (o: Observation) => o.siteId ?? `name:${o.locationName?.trim().toLowerCase()}`
+    return [...this.observations.values()]
+      .filter(
+        (o) =>
+          o.id !== id &&
+          o.deletedAt === null &&
+          o.status === 'complete' &&
+          o.categoryId === categoryId &&
+          o.createdBy === createdBy &&
+          place(o) === place(observation) &&
+          o.observedAt !== null &&
+          sydneyDay(o.observedAt) === sydneyDay(observedAt),
+      )
+      .map((o) => o.id)
+  }
+
+  async duplicateFlagExists(observationId: string, otherId: string) {
+    return this.reviewFlags.some(
+      (f) =>
+        f.reason === 'possible_duplicate' &&
+        ((f.observationId === observationId && f.duplicateOfId === otherId) ||
+          (f.observationId === otherId && f.duplicateOfId === observationId)),
+    )
+  }
+
   async findNames({ categoryId, siteId }: Pick<Observation, 'categoryId' | 'siteId'>) {
     return {
       category: categoryId ? this.names.get(categoryId) : undefined,
@@ -146,4 +176,8 @@ export class MemoryObservationRepository implements ObservationRepository {
   async findActiveUserIds(userIds: string[]) {
     return userIds.filter((id) => this.userIds.has(id))
   }
+}
+
+function sydneyDay(date: Date) {
+  return date.toLocaleDateString('en-CA', { timeZone: OBSERVATION_TIME_ZONE })
 }

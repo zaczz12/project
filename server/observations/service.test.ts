@@ -528,3 +528,109 @@ describe('sync conflicts', () => {
     expect((await service.get(ranger, input.id)).notes).toBe('Saved first')
   })
 })
+
+describe('possible duplicates', () => {
+  const nineAm = new Date('2026-10-09T09:00:00+11:00')
+  const otherCategoryId = randomUUID()
+  const otherVersionId = randomUUID()
+
+  beforeEach(() => {
+    repo.categoryVersions.set(otherCategoryId, [otherVersionId])
+  })
+
+  function flags() {
+    return repo.reviewFlags.filter((f) => f.reason === 'possible_duplicate')
+  }
+
+  test('flags a second observation with the same category, site, day and observer', async () => {
+    const first = await service.create(ranger, complete({ observedAt: nineAm }))
+
+    const second = await service.create(ranger, complete({ observedAt: new Date('2026-10-09T15:30:00+11:00') }))
+
+    expect(flags()).toEqual([
+      expect.objectContaining({ observationId: second.observation.id, duplicateOfId: first.observation.id, resolvedAt: null }),
+    ])
+  })
+
+  test('keeps both observations', async () => {
+    await service.create(ranger, complete({ observedAt: nineAm }))
+    await service.create(ranger, complete({ observedAt: nineAm }))
+
+    expect(await service.list(ranger)).toHaveLength(2)
+  })
+
+  test('matches a typed location name ignoring case', async () => {
+    await service.create(ranger, complete({ observedAt: nineAm, siteId: null, locationName: 'Namoi bridge' }))
+
+    await service.create(ranger, complete({ observedAt: nineAm, siteId: null, locationName: ' namoi Bridge ' }))
+
+    expect(flags()).toHaveLength(1)
+  })
+
+  test('uses the Walgett day, not the UTC day', async () => {
+    // 10am on 10 Oct in Walgett is still 9 Oct in UTC
+    await service.create(ranger, complete({ observedAt: new Date('2026-10-09T23:30:00Z') }))
+
+    await service.create(ranger, complete({ observedAt: new Date('2026-10-09T01:00:00Z') }))
+
+    expect(flags()).toEqual([])
+  })
+
+  test.each([
+    ['a different day', { observedAt: new Date('2026-10-10T09:00:00+11:00') }],
+    ['a different site', { siteId: null, locationName: 'Somewhere else' }],
+    ['a different category', { categoryId: otherCategoryId, categoryVersionId: otherVersionId }],
+    ['a draft', { status: 'draft' as const }],
+  ])('does not flag %s', async (_name, overrides) => {
+    await service.create(ranger, complete({ observedAt: nineAm }))
+
+    await service.create(ranger, complete({ observedAt: nineAm, ...overrides }))
+
+    expect(flags()).toEqual([])
+  })
+
+  test("does not flag another observer's record", async () => {
+    await service.create(otherRanger, complete({ observedAt: nineAm }))
+
+    await service.create(ranger, complete({ observedAt: nineAm }))
+
+    expect(flags()).toEqual([])
+  })
+
+  test('ignores deleted observations', async () => {
+    const first = await service.create(ranger, complete({ observedAt: nineAm }))
+    await service.delete(ranger, first.observation.id)
+
+    await service.create(ranger, complete({ observedAt: nineAm }))
+
+    expect(flags()).toEqual([])
+  })
+
+  test('flags a draft when it is completed', async () => {
+    await service.create(ranger, complete({ observedAt: nineAm }))
+    const input = draft()
+    await service.create(ranger, input)
+
+    await service.update(ranger, input.id, {
+      status: 'complete',
+      categoryId,
+      categoryVersionId,
+      observedAt: nineAm,
+      siteId,
+      staffIds: [ranger.id],
+    })
+
+    expect(flags()).toHaveLength(1)
+    expect(flags()[0].observationId).toBe(input.id)
+  })
+
+  test('does not flag the same pair again on later edits', async () => {
+    await service.create(ranger, complete({ observedAt: nineAm }))
+    const second = await service.create(ranger, complete({ observedAt: nineAm }))
+
+    await service.update(ranger, second.observation.id, { observedAt: new Date('2026-10-09T10:00:00+11:00') })
+    await service.update(ranger, second.observation.id, { notes: 'Edited' })
+
+    expect(flags()).toHaveLength(1)
+  })
+})

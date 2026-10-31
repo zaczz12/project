@@ -1,6 +1,6 @@
 // Database access for observations. The service talks to the ObservationRepository
 // interface so it can be tested without a database.
-import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, inArray, isNull, ne, or, sql } from 'drizzle-orm'
 import { getDb } from '../db/client.js'
 import {
   categories,
@@ -35,6 +35,9 @@ export type ObservationStatus = ObservationRow['status']
 export type HistoryEntry = typeof observationHistory.$inferSelect
 export type NewHistoryEntry = Omit<typeof observationHistory.$inferInsert, 'id' | 'recordedAt'>
 
+// Walgett is on Sydney time. Used to decide which day an observation was made on.
+export const OBSERVATION_TIME_ZONE = 'Australia/Sydney'
+
 export type ReviewFlag = typeof reviewFlags.$inferSelect
 export type NewReviewFlag = Pick<typeof reviewFlags.$inferInsert, 'observationId' | 'reason' | 'historyId' | 'duplicateOfId'>
 
@@ -60,6 +63,10 @@ export interface ObservationRepository {
   // Oldest first
   listHistory(observationId: string): Promise<HistoryEntry[]>
   addReviewFlag(flag: NewReviewFlag): Promise<ReviewFlag>
+  // Other complete observations with the same category, location, day and creator
+  findPossibleDuplicates(observation: Observation): Promise<string[]>
+  // Whether the two have been flagged as possible duplicates before, either way round, resolved or not
+  duplicateFlagExists(observationId: string, otherId: string): Promise<boolean>
   // Names used to describe an observation in messages
   findNames(observation: Pick<Observation, 'categoryId' | 'siteId'>): Promise<{ category?: string; site?: string }>
 
@@ -182,6 +189,50 @@ export class DrizzleObservationRepository implements ObservationRepository {
   async addReviewFlag(flag: NewReviewFlag) {
     const [row] = await getDb().insert(reviewFlags).values(flag).returning()
     return row
+  }
+
+  async findPossibleDuplicates(observation: Observation) {
+    const { id, status, categoryId, observedAt, siteId, locationName, createdBy } = observation
+    if (status !== 'complete' || !categoryId || !observedAt) return []
+
+    const day = sql`(${observedAt.toISOString()}::timestamptz at time zone ${OBSERVATION_TIME_ZONE})::date`
+    const rows = await getDb()
+      .select({ id: observations.id })
+      .from(observations)
+      .where(
+        and(
+          ne(observations.id, id),
+          isNull(observations.deletedAt),
+          eq(observations.status, 'complete'),
+          eq(observations.categoryId, categoryId),
+          eq(observations.createdBy, createdBy),
+          siteId
+            ? eq(observations.siteId, siteId)
+            : and(
+                isNull(observations.siteId),
+                sql`lower(trim(${observations.locationName})) = lower(trim(${locationName ?? ''}))`,
+              ),
+          sql`(${observations.observedAt} at time zone ${OBSERVATION_TIME_ZONE})::date = ${day}`,
+        ),
+      )
+    return rows.map((r) => r.id)
+  }
+
+  async duplicateFlagExists(observationId: string, otherId: string) {
+    const [row] = await getDb()
+      .select({ id: reviewFlags.id })
+      .from(reviewFlags)
+      .where(
+        and(
+          eq(reviewFlags.reason, 'possible_duplicate'),
+          or(
+            and(eq(reviewFlags.observationId, observationId), eq(reviewFlags.duplicateOfId, otherId)),
+            and(eq(reviewFlags.observationId, otherId), eq(reviewFlags.duplicateOfId, observationId)),
+          ),
+        ),
+      )
+      .limit(1)
+    return row !== undefined
   }
 
   async findNames({ categoryId, siteId }: Pick<Observation, 'categoryId' | 'siteId'>) {
