@@ -1,3 +1,4 @@
+<<<<<<< src/components/ObservationForm.tsx
 import type {
   ActivityCategory,
   FieldDefinition,
@@ -7,6 +8,9 @@ import type {
   StaffMember,
 } from '../types/observation'
 
+=======
+import type { ActivityCategory, MonitoringSite, ObservationForm as ObservationFormValues, StaffMember } from '../types/observation'
+>>>>>>> src/components/ObservationForm.tsx
 import CoordinateInput from './Coordinate'
 import { activityButtonStyle, DisplayField, subPanelStyle } from '../helper/ActivityHelper.tsx'
 
@@ -88,6 +92,49 @@ export default function ObservationForm({ categories, staff, sites, form, onChan
   return (
     <div className="space-y-4">
 
+      {/* Activity details */}
+      <section className={panelStyle}>
+        <h2 className={panelHeadingStyle}>
+          {selectedCategory
+            ? `${selectedCategory.name} details`
+            : 'Activity details'}
+        </h2>
+
+        <div className="px-3 py-4 sm:px-5">
+          <label className={labelStyle}>
+            Activity category
+          </label>
+
+          <select
+            className={inputStyle}
+            value={form.categoryId ?? ''}
+            onChange={(event) => {
+              const selected = categories.find(
+                (item) => item.id === event.target.value
+              )
+
+              onChange({
+                ...form,
+                categoryId: selected?.id ?? null,
+                categoryVersionId: selected?.categoryVersionId ?? null,
+              })
+            }}
+          >
+            <option value="">Select an activity</option>
+
+            {categories.map((item) => (
+              <option key={item.id} value={item.id}>
+                {item.name}
+              </option>
+            ))}
+          </select>
+
+          {selectedCategory?.description && (
+            <p className="mt-2 text-xs text-[#505c51]">{selectedCategory.description}</p>
+          )}
+        </div>
+      </section>
+
       {/* Observation details */}
       <section className={panelStyle}>
         <h2 className={panelHeadingStyle}>Observation details</h2>
@@ -117,7 +164,7 @@ export default function ObservationForm({ categories, staff, sites, form, onChan
               <div className="relative">
                 <select
                   id="observation-site"
-                  className={`${inputStyle}`}
+                  className={inputStyle}
                   value={form.siteId ?? ''}
                   onChange={(event) =>
                     updateField('siteId', event.target.value || null)

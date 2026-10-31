@@ -1,15 +1,39 @@
-import { apiRequest } from './api'
+import { apiRequest, isNetworkError } from './api'
+import { deviceStorageAvailable, offlineDb, type ReferenceKey } from './offlineDb'
 
 import type { ActivityCategory, CreateObservationInput, MonitoringSite, Observation, CompletionStatus, SpeciesOption, StaffMember, UpdateObservationInput, CreateSpeciesInput } from '../types/observation'
 
+// Lists for the observation form. Every successful load is copied to the device, and the
+// copy is used when the server cannot be reached, so forms can be filled in offline.
+async function cachedList<T>(key: ReferenceKey, path: string): Promise<T[]> {
+  if (!deviceStorageAvailable) return apiRequest<T[]>(path)
+
+  // Known to be offline: use the copy straight away instead of waiting for the request to fail
+  if (!navigator.onLine) {
+    const cached = await offlineDb.reference.get(key).catch(() => undefined)
+    if (cached) return cached.items as T[]
+  }
+
+  try {
+    const items = await apiRequest<T[]>(path)
+    await offlineDb.reference.put({ key, items, savedAt: new Date().toISOString() }).catch(() => {})
+    return items
+  } catch (err) {
+    if (!isNetworkError(err)) throw err
+    const cached = await offlineDb.reference.get(key).catch(() => undefined)
+    if (cached) return cached.items as T[]
+    throw err
+  }
+}
+
 export const getCategories = () =>
-  apiRequest<ActivityCategory[]>('/categories')
+  cachedList<ActivityCategory>('categories', '/categories')
 
 export const getSites = () =>
-  apiRequest<MonitoringSite[]>('/sites')
+  cachedList<MonitoringSite>('sites', '/sites')
 
 export const getStaff = () =>
-  apiRequest<StaffMember[]>('/staff')
+  cachedList<StaffMember>('staff', '/staff')
 
 export const getSpecies = () =>
   apiRequest<SpeciesOption[]>('/species')

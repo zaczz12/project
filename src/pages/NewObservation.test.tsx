@@ -1,17 +1,31 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
-import { afterEach, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import type { ActivityCategory } from '../types/observation'
-import { getCategories } from '../helper/observationsApi'
+import { getCategories, getSites, getStaff } from '../helper/observationsApi'
 import NewObservation from './NewObservation'
 
-vi.mock('../helper/observationsApi', () => ({ getCategories: vi.fn() }))
+vi.mock('../helper/observationsApi', () => ({ getCategories: vi.fn(), getSites: vi.fn(), getStaff: vi.fn() }))
 const mockGetCategories = vi.mocked(getCategories)
+
+beforeEach(() => {
+  vi.mocked(getSites).mockResolvedValue([])
+  vi.mocked(getStaff).mockResolvedValue([])
+})
 
 afterEach(() => {
   cleanup()
   vi.resetAllMocks()
+})
+
+test('loads sites and staff in the background so they are on the device for offline forms', async () => {
+  mockGetCategories.mockResolvedValue([])
+  renderPage()
+
+  await screen.findByText('No activities set up yet.')
+  expect(getSites).toHaveBeenCalled()
+  expect(getStaff).toHaveBeenCalled()
 })
 
 function category(id: string, name: string, description: string | null): ActivityCategory {

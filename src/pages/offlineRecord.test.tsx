@@ -187,7 +187,8 @@ describe('Records view, edit and delete (W18DAPPLE-7)', () => {
     renderRecords()
 
     expect(await screen.findByText(/Sync status: Pending/)).toBeTruthy()
-    expect(screen.queryByRole('link', { name: 'Continue draft' })).toBeNull()
+    // Drafts saved on the device can be continued on the device
+    expect(screen.getByRole('link', { name: 'Continue draft' }).getAttribute('href')).toBe('/observations/local-1/edit')
     fireEvent.click(screen.getByRole('button', { name: 'Delete' }))
 
     await waitFor(() => expect(offlineDb.observations.delete).toHaveBeenCalledWith('local-1'))
