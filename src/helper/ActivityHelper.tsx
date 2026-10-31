@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react"
+import { useMemo, useState, type ReactNode } from "react"
 import type { FieldDefinition, SpeciesOption } from "../types/observation"
 import { inputStyle } from "../components/ObservationForm"
 
@@ -94,9 +94,6 @@ export type ActivityFieldKeys = {
     const selectedSpecies = species.find((animal) => animal.id === value) ?? null
     const [search, setSearch] = useState(selectedSpecies?.commonName ?? '')
     const [isVisible, setIsVisible] = useState(true);
-
-    useEffect(() => {
-      setSearch(selectedSpecies?.commonName ?? '')}, [selectedSpecies?.commonName, value])
 
     const filteredSpecies = useMemo(() => {
       const textEntry = search.trim().toLowerCase()
