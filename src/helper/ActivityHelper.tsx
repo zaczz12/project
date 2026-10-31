@@ -96,8 +96,7 @@ export type ActivityFieldKeys = {
     const [isVisible, setIsVisible] = useState(true);
 
     useEffect(() => {
-      setSearch(selectedSpecies?.commonName ?? '')
-    }, [selectedSpecies?.commonName, value])
+      setSearch(selectedSpecies?.commonName ?? '')}, [selectedSpecies?.commonName, value])
 
     const filteredSpecies = useMemo(() => {
       const textEntry = search.trim().toLowerCase()
@@ -154,17 +153,16 @@ export type ActivityFieldKeys = {
           </div>
         )}
 
-        {isVisible && search.trim() && !hasExactTextMatch && onCreateSpecies && (
+        {search.trim() && !hasExactTextMatch && onCreateSpecies && (
           <button
             type="button"
-            className=""
+            className="flex cursor-pointer items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-xs transition border-[#36553a] bg-[#e6ece3] text-[#25402a] hover:bg-[#edf3ee]"
             onClick={async () => {
               const speciesGroup = field.speciesGroup ?? 'other'
               const created = await onCreateSpecies(search.trim(), speciesGroup, field.key)
               if (created) {
                 setSearch(created.commonName)
                 onValueChange(created.id)
-                setIsVisible(false)
               }
             }}
           >

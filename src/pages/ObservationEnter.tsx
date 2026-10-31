@@ -6,7 +6,6 @@ import { errorMessage } from '../helper/api'
 import { createObservation, createSpecies, getCategories, getObservation, getSites, getSpecies, getStaff, updateObservation } from '../helper/observationsApi'
 import { offlineDb } from '../helper/offlineDb'
 import type { ActivityCategory, CompletionStatus, MonitoringSite, ObservationForm as ObservationFormValues, SpeciesOption, StaffMember } from '../types/observation'
-import { speciesGroup } from '../../server/db/schema'
 
 export default function ObservationEnter() {
   const { category, id } = useParams<'category' | 'id'>()
