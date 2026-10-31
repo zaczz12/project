@@ -1,10 +1,14 @@
 // In memory ObservationRepository for tests.
-import type {
-  NewObservation,
-  ObservationChanges,
-  Observation,
-  ObservationRepository,
-  ObservationStatus,
+import { randomUUID } from 'node:crypto'
+import {
+  toSnapshot,
+  type HistoryEntry,
+  type NewHistoryEntry,
+  type NewObservation,
+  type ObservationChanges,
+  type Observation,
+  type ObservationRepository,
+  type ObservationStatus,
 } from './repository.js'
 
 export class MemoryObservationRepository implements ObservationRepository {
@@ -13,6 +17,7 @@ export class MemoryObservationRepository implements ObservationRepository {
   categoryVersions = new Map<string, string[]>()
   siteIds = new Set<string>()
   userIds = new Set<string>()
+  history: HistoryEntry[] = []
 
   async findById(id: string) {
     const observation = this.observations.get(id)
@@ -47,6 +52,7 @@ export class MemoryObservationRepository implements ObservationRepository {
       deletedAt: null,
     }
     this.observations.set(observation.id, structuredClone(observation))
+    this.record(observation, 'created')
     return observation
   }
 
@@ -62,6 +68,7 @@ export class MemoryObservationRepository implements ObservationRepository {
       serverUpdatedAt: new Date(),
     }
     this.observations.set(id, structuredClone(updated))
+    this.record(updated, 'updated')
     return updated
   }
 
@@ -69,12 +76,35 @@ export class MemoryObservationRepository implements ObservationRepository {
     const existing = this.observations.get(id)
     if (!existing) throw new Error(`No observation ${id}`)
 
-    this.observations.set(id, {
+    const deleted: Observation = {
       ...existing,
       deletedAt: at,
       updatedAt: at,
       updatedBy: userId,
       version: existing.version + 1,
+    }
+    this.observations.set(id, deleted)
+    this.record(deleted, 'deleted')
+  }
+
+  async addHistory(entry: NewHistoryEntry) {
+    const row: HistoryEntry = { ...entry, id: randomUUID(), recordedAt: new Date() }
+    this.history.push(row)
+    return structuredClone(row)
+  }
+
+  async listHistory(observationId: string) {
+    return this.history.filter((h) => h.observationId === observationId).map((h) => structuredClone(h))
+  }
+
+  private record(observation: Observation, action: 'created' | 'updated' | 'deleted') {
+    void this.addHistory({
+      observationId: observation.id,
+      version: observation.version,
+      action,
+      snapshot: toSnapshot(observation),
+      changedBy: observation.updatedBy,
+      changedAt: observation.updatedAt,
     })
   }
 

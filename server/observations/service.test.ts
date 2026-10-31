@@ -377,3 +377,52 @@ describe('ObservationService.delete', () => {
     await expectApiError(service.delete(ranger, input.id), 404)
   })
 })
+
+describe('history', () => {
+  test('records the first version when an observation is created', async () => {
+    const input = complete()
+
+    await service.create(ranger, input)
+
+    const history = await repo.listHistory(input.id)
+    expect(history).toHaveLength(1)
+    expect(history[0]).toMatchObject({ version: 1, action: 'created', changedBy: ranger.id })
+    expect(history[0].snapshot).toMatchObject({ id: input.id, status: 'complete' })
+  })
+
+  test('adds an entry for every edit, with the version it became', async () => {
+    const input = complete({ notes: 'First count' })
+    await service.create(ranger, input)
+
+    await service.update(ranger, input.id, { notes: 'Second count' })
+    await service.update(ranger, input.id, { notes: 'Third count' })
+
+    const history = await repo.listHistory(input.id)
+    expect(history.map((h) => [h.version, h.action])).toEqual([
+      [1, 'created'],
+      [2, 'updated'],
+      [3, 'updated'],
+    ])
+    expect(history.map((h) => h.snapshot.notes)).toEqual(['First count', 'Second count', 'Third count'])
+  })
+
+  test('keeps the history when an observation is deleted', async () => {
+    const input = complete()
+    await service.create(ranger, input)
+
+    await service.delete(ranger, input.id)
+
+    const history = await repo.listHistory(input.id)
+    expect(history.map((h) => h.action)).toEqual(['created', 'deleted'])
+    expect(history[1].version).toBe(2)
+  })
+
+  test('does not add an entry when the same observation is uploaded again', async () => {
+    const input = complete()
+    await service.create(ranger, input)
+
+    await service.create(ranger, input)
+
+    expect(await repo.listHistory(input.id)).toHaveLength(1)
+  })
+})

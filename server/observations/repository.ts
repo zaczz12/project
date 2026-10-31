@@ -1,8 +1,8 @@
 // Database access for observations. The service talks to the ObservationRepository
 // interface so it can be tested without a database.
-import { and, desc, eq, inArray, isNull, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm'
 import { getDb } from '../db/client.js'
-import { categoryVersions, observationStaff, observations, sites, users } from '../db/schema.js'
+import { categoryVersions, observationHistory, observationStaff, observations, sites, users } from '../db/schema.js'
 
 export type ObservationRow = typeof observations.$inferSelect
 
@@ -23,6 +23,14 @@ export type ObservationChanges = Partial<
 
 export type ObservationStatus = ObservationRow['status']
 
+export type HistoryEntry = typeof observationHistory.$inferSelect
+export type NewHistoryEntry = Omit<typeof observationHistory.$inferInsert, 'id' | 'recordedAt'>
+
+// The copy of an observation kept in its history. Dates become ISO strings.
+export function toSnapshot(observation: Observation): Record<string, unknown> {
+  return JSON.parse(JSON.stringify(observation)) as Record<string, unknown>
+}
+
 export interface ObservationRepository {
   findById(id: string): Promise<Observation | undefined>
   // Observations the user created that have not been deleted, most recently edited first
@@ -32,6 +40,11 @@ export interface ObservationRepository {
   update(id: string, changes: ObservationChanges): Promise<Observation>
   // Marks the observation as deleted. The row is kept so the deletion can sync to other devices.
   softDelete(id: string, userId: string, at: Date): Promise<void>
+  // insert, update and softDelete add a history entry themselves, in the same transaction.
+  // This is for entries that are not a write to the observation (e.g. a conflict copy).
+  addHistory(entry: NewHistoryEntry): Promise<HistoryEntry>
+  // Oldest first
+  listHistory(observationId: string): Promise<HistoryEntry[]>
 
   // Checks for the records an observation refers to
   categoryVersionExists(categoryId: string, categoryVersionId: string): Promise<boolean>
@@ -90,7 +103,9 @@ export class DrizzleObservationRepository implements ObservationRepository {
           .insert(observationStaff)
           .values(staffIds.map((userId) => ({ observationId: row.id, userId })))
       }
-      return { ...row, staffIds }
+      const observation = { ...row, staffIds }
+      await tx.insert(observationHistory).values(historyEntry(observation, 'created'))
+      return observation
     })
   }
 
@@ -107,22 +122,38 @@ export class DrizzleObservationRepository implements ObservationRepository {
         if (staffIds.length > 0) {
           await tx.insert(observationStaff).values(staffIds.map((userId) => ({ observationId: id, userId })))
         }
-        return { ...row, staffIds }
       }
 
-      const staff = await tx
-        .select({ userId: observationStaff.userId })
-        .from(observationStaff)
-        .where(eq(observationStaff.observationId, id))
-      return { ...row, staffIds: staff.map((s) => s.userId) }
+      const observation = { ...row, staffIds: staffIds ?? (await staffPresent(tx, id)) }
+      await tx.insert(observationHistory).values(historyEntry(observation, 'updated'))
+      return observation
     })
   }
 
   async softDelete(id: string, userId: string, at: Date) {
-    await getDb()
-      .update(observations)
-      .set({ deletedAt: at, updatedAt: at, updatedBy: userId, version: sql`${observations.version} + 1` })
-      .where(eq(observations.id, id))
+    await getDb().transaction(async (tx) => {
+      const [row] = await tx
+        .update(observations)
+        .set({ deletedAt: at, updatedAt: at, updatedBy: userId, version: sql`${observations.version} + 1` })
+        .where(eq(observations.id, id))
+        .returning()
+      await tx
+        .insert(observationHistory)
+        .values(historyEntry({ ...row, staffIds: await staffPresent(tx, id) }, 'deleted'))
+    })
+  }
+
+  async addHistory(entry: NewHistoryEntry) {
+    const [row] = await getDb().insert(observationHistory).values(entry).returning()
+    return row
+  }
+
+  async listHistory(observationId: string) {
+    return getDb()
+      .select()
+      .from(observationHistory)
+      .where(eq(observationHistory.observationId, observationId))
+      .orderBy(asc(observationHistory.recordedAt), asc(observationHistory.version))
   }
 
   async categoryVersionExists(categoryId: string, categoryVersionId: string) {
@@ -148,5 +179,26 @@ export class DrizzleObservationRepository implements ObservationRepository {
       .from(users)
       .where(and(inArray(users.id, userIds), eq(users.isActive, true)))
     return rows.map((r) => r.id)
+  }
+}
+
+type Transaction = Parameters<Parameters<ReturnType<typeof getDb>['transaction']>[0]>[0]
+
+async function staffPresent(tx: Transaction, observationId: string) {
+  const staff = await tx
+    .select({ userId: observationStaff.userId })
+    .from(observationStaff)
+    .where(eq(observationStaff.observationId, observationId))
+  return staff.map((s) => s.userId)
+}
+
+function historyEntry(observation: Observation, action: 'created' | 'updated' | 'deleted'): NewHistoryEntry {
+  return {
+    observationId: observation.id,
+    version: observation.version,
+    action,
+    snapshot: toSnapshot(observation),
+    changedBy: observation.updatedBy,
+    changedAt: observation.updatedAt,
   }
 }
