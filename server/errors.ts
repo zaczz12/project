@@ -14,6 +14,9 @@ export type ErrorCode =
   | 'not_permitted'
   | 'not_found'
   | 'duplicate_id'
+  | 'username_taken'
+  | 'weak_password'
+  | 'cannot_change_own_account'
 
 type ErrorStatus = 400 | 403 | 404 | 409
 
