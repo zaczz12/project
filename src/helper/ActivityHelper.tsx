@@ -14,7 +14,7 @@ export type ActivityFieldKeys = {
   ) => Promise<SpeciesOption | null> | SpeciesOption | null
 }
 
-  function displayBooleanField(field: FieldDefinition, value: unknown, onValueChange: (value: unknown) => void): ReactNode {
+  function DisplayBooleanField(field: FieldDefinition, value: unknown, onValueChange: (value: unknown) => void): ReactNode {
     return (
       <label className="flex cursor-pointer items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-xs transition border-[#36553a] bg-[#e6ece3] text-[#25402a]">
         <input
@@ -28,7 +28,7 @@ export type ActivityFieldKeys = {
     )
   }
 
-  function displayNumberField(field: FieldDefinition, value: unknown, onValueChange: (value: unknown) => void): ReactNode {
+  function DisplayNumberField(field: FieldDefinition, value: unknown, onValueChange: (value: unknown) => void): ReactNode {
     return (
       <input
         type="number"
@@ -41,7 +41,7 @@ export type ActivityFieldKeys = {
     )
   }
 
-  function displayDateField(value: unknown, onValueChange: (value: unknown) => void): ReactNode {
+  function DisplayDateField(value: unknown, onValueChange: (value: unknown) => void): ReactNode {
     return (
       <input
         type="date"
@@ -52,7 +52,7 @@ export type ActivityFieldKeys = {
     )
   }
 
-  function displayTimeField(value: unknown, onValueChange: (value: unknown) => void): ReactNode {
+  function DisplayTimeField(value: unknown, onValueChange: (value: unknown) => void): ReactNode {
     return (
       <input
         type="time"
@@ -63,7 +63,7 @@ export type ActivityFieldKeys = {
     )
   }
 
-  function displaySelectField(field: FieldDefinition, value: unknown, onValueChange: (value: unknown) => void): ReactNode {
+  function DisplaySelectField(field: FieldDefinition, value: unknown, onValueChange: (value: unknown) => void): ReactNode {
     return (
       <select
         className={inputStyle}
@@ -78,7 +78,7 @@ export type ActivityFieldKeys = {
     )
   }
 
-  function displayDefaultField(field: FieldDefinition, value: unknown, onValueChange: (value: unknown) => void): ReactNode {
+  function DisplayDefaultField(field: FieldDefinition, value: unknown, onValueChange: (value: unknown) => void): ReactNode {
     return (
       <input
         type={field.type === 'date' ? 'date' : field.type === 'time' ? 'time' : 'text'}
@@ -89,7 +89,7 @@ export type ActivityFieldKeys = {
     )
   }
 
-  function displaySpeciesField(prop: ActivityFieldKeys): ReactNode {
+  function DisplaySpeciesField(prop: ActivityFieldKeys): ReactNode {
     const { field, value, onValueChange, species, onCreateSpecies } = prop
     const selectedSpecies = species.find((animal) => animal.id === value) ?? null
     const [search, setSearch] = useState(selectedSpecies?.commonName ?? '')
@@ -174,11 +174,11 @@ export type ActivityFieldKeys = {
   }
 
 
-  // function displayGroupField(field: FieldDefinition, value: unknown, onValueChange: (value: unknown) => void): ReactNode {
+  // function DisplayGroupField(field: FieldDefinition, value: unknown, onValueChange: (value: unknown) => void): ReactNode {
   //  
   // }
 
-  // function displayPhotoField(value: unknown, onValueChange: (value: unknown) => void): ReactNode {
+  // function DisplayPhotoField(value: unknown, onValueChange: (value: unknown) => void): ReactNode {
   //   
   // }
 
@@ -186,22 +186,22 @@ export type ActivityFieldKeys = {
     const { field, value, onValueChange, species, onCreateSpecies } = prop
     switch (field.type) {
       case 'boolean':
-        return displayBooleanField(field, value, onValueChange)
+        return DisplayBooleanField(field, value, onValueChange)
       case 'date':
-        return displayDateField(value, onValueChange)
+        return DisplayDateField(value, onValueChange)
       case 'number':
-        return displayNumberField(field, value, onValueChange)
+        return DisplayNumberField(field, value, onValueChange)
       case 'time':
-        return displayTimeField(value, onValueChange)
+        return DisplayTimeField(value, onValueChange)
       case 'select':
-        return displaySelectField(field, value, onValueChange)
+        return DisplaySelectField(field, value, onValueChange)
       case 'species':
-        return displaySpeciesField({ field, value, onValueChange, species, onCreateSpecies })
+        return DisplaySpeciesField({ field, value, onValueChange, species, onCreateSpecies })
       // case 'group':
-      //   return displayGroupField(field, value, onValueChange)
+      //   return DisplayGroupField(field, value, onValueChange)
       // case 'photo':
-      //   return displayPhotoField(value, onValueChange)
+      //   return DisplayPhotoField(value, onValueChange)
       default:
-        return displayDefaultField(field, value, onValueChange)
+        return DisplayDefaultField(field, value, onValueChange)
     }
   }
