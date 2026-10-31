@@ -118,6 +118,7 @@ describe('ObservationForm GPS', () => {
         categories={[]}
         staff={[]}
         sites={[]}
+        species={[]}
       />
     )
 
@@ -151,6 +152,7 @@ describe('ObservationForm GPS', () => {
         categories={[]}
         staff={[]}
         sites={[]}
+        species={[]}
       />
     )
 
@@ -192,6 +194,7 @@ describe('ObservationForm GPS', () => {
         categories={[]}
         staff={[]}
         sites={[]}
+        species={[]}
       />
     )
 
