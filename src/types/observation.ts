@@ -101,6 +101,11 @@ export type CreateObservationInput = {
   updatedAt: string
 }
 
+export type CreateSpeciesInput = {
+  commonName: string
+  group: 'bird' | 'turtle' | 'other'
+}
+
 export type UpdateObservationInput = Partial<
   Omit<CreateObservationInput, 'id' | 'createdAt'>
 >

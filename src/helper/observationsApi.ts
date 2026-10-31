@@ -1,6 +1,6 @@
 import { apiRequest } from './api'
 
-import type { ActivityCategory, CreateObservationInput, MonitoringSite, Observation, CompletionStatus, SpeciesOption, StaffMember, UpdateObservationInput } from '../types/observation'
+import type { ActivityCategory, CreateObservationInput, MonitoringSite, Observation, CompletionStatus, SpeciesOption, StaffMember, UpdateObservationInput, CreateSpeciesInput } from '../types/observation'
 
 export const getCategories = () =>
   apiRequest<ActivityCategory[]>('/categories')
@@ -25,6 +25,12 @@ export const getObservation = (id: string) =>
 // Saves a new observation (draft or complete). Returns 201, or 200 if this ID was already uploaded
 export const createObservation = (body: CreateObservationInput) =>
   apiRequest<Observation>('/observations', {
+    method: 'POST',
+    body: JSON.stringify(body),
+  })
+
+export const createSpecies = (body: CreateSpeciesInput) =>
+  apiRequest<SpeciesOption>('/species', {
     method: 'POST',
     body: JSON.stringify(body),
   })

@@ -3,18 +3,25 @@ import type {
   FieldDefinition,
   MonitoringSite,
   ObservationForm as ObservationFormValues,
+  SpeciesOption,
   StaffMember,
 } from '../types/observation'
 
 import CoordinateInput from './Coordinate'
-import { displayField } from '../helper/ActivityHelper.tsx'
+import { DisplayField } from '../helper/ActivityHelper.tsx'
 
 type Props = {
   categories: ActivityCategory[]
   staff: StaffMember[]
   sites: MonitoringSite[]
   form: ObservationFormValues
-  onChange: (form: ObservationFormValues) => void
+  onChange: (form: ObservationFormValues) => void,
+  species: SpeciesOption[]
+  onCreateSpecies?: (
+    commonName: string,
+    speciesGroup: 'bird' | 'turtle' | 'other',
+    fieldKey?: string,
+  ) => Promise<SpeciesOption | null> | SpeciesOption | null
 }
 
 export const inputStyle = 'w-full min-w-0 rounded-md border border-[#c7cbc5] bg-white px-3 py-2.5 text-sm text-[#202820] outline-none transition focus:border-[#36553a] focus:ring-2 focus:ring-[#36553a]/20 h-10'
@@ -25,7 +32,7 @@ const panelStyle = 'overflow-hidden rounded-xl border border-[#dfe4dc] bg-[#d7d7
 
 const panelHeadingStyle = 'bg-[#e5ebe1] px-4 py-3 text-base font-bold text-[#1c291e]'
 
-export default function ObservationForm({ categories, staff, sites, form, onChange }: Props) {
+export default function ObservationForm({ categories, staff, sites, form, onChange, species, onCreateSpecies }: Props) {
   const selectedCategory = categories.find(
     (item) => item.id === form.categoryId
   )
@@ -258,10 +265,13 @@ export default function ObservationForm({ categories, staff, sites, form, onChan
               {categoryFields.map((field) => (
                 <div key={field.key}>
                   <label className={labelStyle}>{field.label}</label>
-                  {displayField(
+                  {DisplayField({
                     field,
-                    form.data?.[field.key],
-                    (value) => updateActivityFields(field.key, value),
+                    value: form.data?.[field.key],
+                    onValueChange: (value) => updateActivityFields(field.key, value),
+                    species,
+                    onCreateSpecies,
+                  }
                   )}
                 </div>
               ))}
