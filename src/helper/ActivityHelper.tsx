@@ -96,7 +96,7 @@ function DisplayGroupField(prop: ActivityFieldKeys): ReactNode {
               <DisplayField
                 field={subField}
                 value={item[subField.key]}
-                onValueChange={(subValue: any) => {
+                onValueChange={(subValue) => {
                   const next = [...subFields]
                   next[index] = {
                     ...next[index],
