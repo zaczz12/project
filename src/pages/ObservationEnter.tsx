@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useLocation, useParams } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import ObservationForm from '../components/ObservationForm'
+import ObservationHistory from '../components/ObservationHistory'
 import { emptyObservation, newObservationPayload, observationPayload, observationToForm, validateObservation } from '../helper/ObservationCheck'
 import { errorMessage, isNetworkError } from '../helper/api'
 import { createObservation, getCategories, getObservation, getSites, getStaff, updateObservation } from '../helper/observationsApi'
@@ -210,6 +211,10 @@ export default function ObservationEnter() {
         <p className="rounded-xl bg-[#f0f2ef] px-4 py-3 text-sm text-[#52634f]">
           This observation is saved on this device and has not been uploaded yet.
         </p>
+      )}
+
+      {!loading && !loadError && id && !localRecord && (user?.role === 'supervisor' || user?.role === 'administrator') && (
+        <ObservationHistory observationId={id} />
       )}
 
       {!loading && !loadError && (

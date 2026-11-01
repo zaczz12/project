@@ -54,6 +54,20 @@ export type SyncConflict = {
   message: string
 }
 
+// One saved version of an observation. Only supervisors and administrators can see these.
+export type HistoryEntry = {
+  id: string
+  observationId: string
+  version: number
+  // conflict_copy is an edit that lost a sync conflict and was not applied
+  action: 'created' | 'updated' | 'deleted' | 'conflict_copy'
+  snapshot: Record<string, unknown>
+  changedBy: string
+  changedByName: string
+  changedAt: string
+  recordedAt: string
+}
+
 export type ObservationForm = {
   categoryId: string | null
   categoryVersionId: string | null

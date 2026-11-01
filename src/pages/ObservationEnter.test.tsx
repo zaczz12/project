@@ -8,6 +8,7 @@ import {
   createObservation,
   getCategories,
   getObservation,
+  getObservationHistory,
   getSites,
   getStaff,
   updateObservation,
@@ -20,6 +21,7 @@ vi.mock('../helper/observationsApi', () => ({
   createObservation: vi.fn(),
   getCategories: vi.fn(),
   getObservation: vi.fn(),
+  getObservationHistory: vi.fn(),
   getSites: vi.fn(),
   getStaff: vi.fn(),
   updateObservation: vi.fn(),
@@ -304,8 +306,13 @@ describe('edits made somewhere else at the same time (W18DAPPLE-24)', () => {
     version: 3,
   }
 
+  function loginAs(role: string) {
+    vi.mocked(useAuth).mockReturnValue({ user: { id: 'user-1', role }, loading: false } as unknown as AuthContextValue)
+  }
+
   beforeEach(() => {
     vi.mocked(getObservation).mockResolvedValue(uploaded)
+    vi.mocked(getObservationHistory).mockResolvedValue([])
   })
 
   test('the edit is sent with the version that was opened', async () => {
@@ -329,5 +336,49 @@ describe('edits made somewhere else at the same time (W18DAPPLE-24)', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Submit' }))
 
     expect(await screen.findByText(`Records page: ${message}`)).toBeTruthy()
+  })
+
+  test.each(['supervisor', 'administrator'])('a %s can see the edit history', async (role) => {
+    loginAs(role)
+    vi.mocked(getObservationHistory).mockResolvedValue([
+      {
+        id: 'h-1',
+        observationId: 'server-1',
+        version: 1,
+        action: 'created',
+        snapshot: {},
+        changedBy: 'user-1',
+        changedByName: 'Test Ranger',
+        changedAt: '2026-10-14T09:31:00.000Z',
+        recordedAt: '2026-10-14T09:31:05.000Z',
+      },
+      {
+        id: 'h-2',
+        observationId: 'server-1',
+        version: 1,
+        action: 'conflict_copy',
+        snapshot: {},
+        changedBy: 'user-2',
+        changedByName: 'Other Ranger',
+        changedAt: '2026-10-14T10:00:00.000Z',
+        recordedAt: '2026-10-14T12:00:00.000Z',
+      },
+    ])
+    renderAt('/observations/server-1/edit')
+
+    expect(await screen.findByText('Edit history')).toBeTruthy()
+    expect(await screen.findByText('Version 1: Created')).toBeTruthy()
+    expect(screen.getByText('Version 1: Not kept (sync conflict)')).toBeTruthy()
+    expect(screen.getByText(/^Other Ranger,/)).toBeTruthy()
+    expect(getObservationHistory).toHaveBeenCalledWith('server-1')
+  })
+
+  test('a ranger cannot see the edit history', async () => {
+    loginAs('ranger')
+    renderAt('/observations/server-1/edit')
+
+    await screen.findByRole('button', { name: 'Submit' })
+    expect(screen.queryByText('Edit history')).toBeNull()
+    expect(getObservationHistory).not.toHaveBeenCalled()
   })
 })
