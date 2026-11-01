@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react"
+import { useMemo, useState, type ReactNode } from "react"
 import type { FieldDefinition, SpeciesOption } from "../types/observation"
 import { inputStyle, labelStyle } from "../components/ObservationForm"
 
@@ -17,7 +17,9 @@ export type ActivityFieldKeys = {
 export const activityButtonStyle = "inline-flex cursor-pointer items-center rounded-md border border-[#9cae9b] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#36553a] transition hover:bg-[#f1f6ef] gap-1"
 export const subPanelStyle = "rounded-md border border-[#c7cbc5] bg-[#f7f8f6] p-3"
 
-function DisplayBooleanField(field: FieldDefinition, value: unknown, onValueChange: (value: unknown) => void): ReactNode {
+function DisplayBooleanField(prop: ActivityFieldKeys): ReactNode {
+  const { field, value, onValueChange } = prop
+
   return (
     <label className={activityButtonStyle}>
       <input
@@ -30,7 +32,9 @@ function DisplayBooleanField(field: FieldDefinition, value: unknown, onValueChan
   )
 }
 
-function DisplayNumberField(field: FieldDefinition, value: unknown, onValueChange: (value: unknown) => void): ReactNode {
+function DisplayNumberField(prop: ActivityFieldKeys): ReactNode {
+  const { field, value, onValueChange } = prop
+
   return (
     <input
       type="number"
@@ -43,7 +47,9 @@ function DisplayNumberField(field: FieldDefinition, value: unknown, onValueChang
   )
 }
 
-function DisplayDateField(value: unknown, onValueChange: (value: unknown) => void): ReactNode {
+function DisplayDateField(prop: ActivityFieldKeys): ReactNode {
+  const { value, onValueChange } = prop
+
   return (
     <input
       type="date"
@@ -54,7 +60,9 @@ function DisplayDateField(value: unknown, onValueChange: (value: unknown) => voi
   )
 }
 
-function DisplayTimeField(value: unknown, onValueChange: (value: unknown) => void): ReactNode {
+function DisplayTimeField(prop: ActivityFieldKeys): ReactNode {
+  const { value, onValueChange } = prop
+
   return (
     <input
       type="time"
@@ -65,7 +73,9 @@ function DisplayTimeField(value: unknown, onValueChange: (value: unknown) => voi
   )
 }
 
-function DisplaySelectField(field: FieldDefinition, value: unknown, onValueChange: (value: unknown) => void): ReactNode {
+function DisplaySelectField(prop: ActivityFieldKeys): ReactNode {
+  const { field, value, onValueChange } = prop
+
   return (
     <select
       className={inputStyle}
@@ -82,18 +92,18 @@ function DisplaySelectField(field: FieldDefinition, value: unknown, onValueChang
 
 function DisplayGroupField(prop: ActivityFieldKeys): ReactNode {
   const { field, value, onValueChange, species, onCreateSpecies } = prop
-  const itemIds = useRef(new WeakMap<object, string>())
+
   const subFields = Array.isArray(value) && value.length > 0
       ? (value as Record<string, unknown>[])
       : [{}]
 
+  const createGroupItem = (item: Record<string, unknown> = {}): Record<string, unknown> => ({
+    ...item,
+    _id: item._id ?? crypto.randomUUID(),
+  })
   // Using manually generated key due to json structure
   const getGroupItemKey = (item: Record<string, unknown>, index: number): string => {
-    if (!itemIds.current.has(item)) {
-      itemIds.current.set(item, `${field.key}-${index}-${crypto.randomUUID()}`)
-    }
-
-    return itemIds.current.get(item) ?? `${field.key}-${index}`
+    return String(item._id ?? `${field.key}-${index}`)
   }
 
   return (
@@ -130,7 +140,7 @@ function DisplayGroupField(prop: ActivityFieldKeys): ReactNode {
                 className={activityButtonStyle}
                 onClick={() => {
                   const next = subFields.filter((_, itemIndex) => itemIndex !== index)
-                  onValueChange(next.length === 0 ? [{}] : next)
+                  onValueChange(next.length === 0 ? [createGroupItem()] : next)
                 }}
               >
                 Remove
@@ -155,7 +165,9 @@ function DisplayGroupField(prop: ActivityFieldKeys): ReactNode {
 }
 
 
-function DisplayDefaultField(field: FieldDefinition, value: unknown, onValueChange: (value: unknown) => void): ReactNode {
+function DisplayDefaultField(prop: ActivityFieldKeys): ReactNode {
+  const { field, value, onValueChange } = prop
+
   return (
     <input
       type={field.type === 'date' ? 'date' : field.type === 'time' ? 'time' : 'text'}
@@ -172,11 +184,6 @@ function DisplaySpeciesField(prop: ActivityFieldKeys): ReactNode {
   const fallbackValue = typeof value === 'string' ? value : value == null ? '' : String(value)
   const [search, setSearch] = useState(() => selectedSpecies?.commonName ?? fallbackValue)
   const [isVisible, setIsVisible] = useState(false)
-
-  useEffect(() => {
-    const nextSearch = selectedSpecies?.commonName ?? fallbackValue
-    setSearch((current) => current === nextSearch ? current : nextSearch)
-  }, [fallbackValue, selectedSpecies])
 
   const filteredSpecies = useMemo(() => {
     const textEntry = search.trim().toLowerCase()
@@ -287,25 +294,25 @@ function DisplaySpeciesField(prop: ActivityFieldKeys): ReactNode {
 // }
 
 export function DisplayField(prop: ActivityFieldKeys): ReactNode {
-  const { field, value, onValueChange, species, onCreateSpecies } = prop
-  switch (field.type) {
+
+  switch (prop.field.type) {
     case 'boolean':
-      return DisplayBooleanField(field, value, onValueChange)
+      return <DisplayBooleanField {...prop} />
     case 'date':
-      return DisplayDateField(value, onValueChange)
+      return <DisplayDateField {...prop} />
     case 'number':
-      return DisplayNumberField(field, value, onValueChange)
+      return <DisplayNumberField {...prop} />
     case 'time':
-      return DisplayTimeField(value, onValueChange)
+      return <DisplayTimeField {...prop} />
     case 'select':
-      return DisplaySelectField(field, value, onValueChange)
+      return <DisplaySelectField {...prop} />
     case 'species':
-      return DisplaySpeciesField({ field, value, onValueChange, species, onCreateSpecies })
+      return <DisplaySpeciesField {...prop} />
     case 'group':
-      return DisplayGroupField({ field, value, onValueChange, species, onCreateSpecies })
+      return <DisplayGroupField {...prop} />
     // case 'photo':
-    //   return DisplayPhotoField(value, onValueChange)
+    //   return <DisplayPhotoField {...prop} />
     default:
-      return DisplayDefaultField(field, value, onValueChange)
+      return <DisplayDefaultField {...prop} />
   }
 }
