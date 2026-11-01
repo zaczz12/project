@@ -13,7 +13,7 @@ import {
   updateObservation,
 } from '../helper/observationsApi'
 import { offlineDb, type offlineObservation } from '../helper/offlineDb'
-import type { ActivityCategory, MonitoringSite, StaffMember } from '../types/observation'
+import type { ActivityCategory, MonitoringSite, Observation, StaffMember } from '../types/observation'
 import ObservationEnter, { NOT_ON_DEVICE_MESSAGE, OFFLINE_EDIT_MESSAGE } from './ObservationEnter'
 
 vi.mock('../helper/observationsApi', () => ({
@@ -282,5 +282,52 @@ describe('editing an uploaded observation without a connection', () => {
 
     await waitFor(() => expect(screen.getByRole('alert').textContent).toBe(OFFLINE_EDIT_MESSAGE))
     expect(offlineDb.observations.put).not.toHaveBeenCalled()
+  })
+})
+
+describe('edits made somewhere else at the same time (W18DAPPLE-24)', () => {
+  const uploaded: Observation = {
+    id: 'server-1',
+    status: 'complete',
+    categoryId: 'cat-bird',
+    categoryVersionId: 'cat-bird-v1',
+    observedAt: '2026-10-14T09:30:00.000Z',
+    siteId: 'site-1',
+    locationName: null,
+    notes: null,
+    staffIds: ['user-1'],
+    data: {},
+    createdBy: 'user-1',
+    updatedBy: 'user-1',
+    createdAt: '2026-10-14T09:31:00.000Z',
+    updatedAt: '2026-10-14T09:31:00.000Z',
+    version: 3,
+  }
+
+  beforeEach(() => {
+    vi.mocked(getObservation).mockResolvedValue(uploaded)
+  })
+
+  test('the edit is sent with the version that was opened', async () => {
+    vi.mocked(updateObservation).mockResolvedValue({ ...uploaded, version: 4 })
+    renderAt('/observations/server-1/edit')
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Submit' }))
+
+    await screen.findByText(/Observation saved successfully/)
+    expect(updateObservation).toHaveBeenCalledWith('server-1', expect.objectContaining({ baseVersion: 3 }))
+  })
+
+  test('the conflict message from the server is shown instead of "saved successfully"', async () => {
+    const message = 'The Bird Survey observation at Bird Survey Site 1 on 14 Oct 2026 was changed by someone else after you edited it, so their changes were kept.'
+    vi.mocked(updateObservation).mockResolvedValue({
+      ...uploaded,
+      conflict: { kept: 'theirs', reviewFlagId: 'flag-1', message },
+    })
+    renderAt('/observations/server-1/edit')
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Submit' }))
+
+    expect(await screen.findByText(`Records page: ${message}`)).toBeTruthy()
   })
 })

@@ -42,6 +42,16 @@ export type Observation = {
   createdAt: string
   updatedAt: string
   version: number
+  // Only on the response to an edit that clashed with a change made elsewhere (W18DAPPLE-24)
+  conflict?: SyncConflict
+}
+
+export type SyncConflict = {
+  // Whose edit is now the current version
+  kept: 'yours' | 'theirs'
+  reviewFlagId: string
+  // Names the observation and says what happened, can be shown as is
+  message: string
 }
 
 export type ObservationForm = {
@@ -75,4 +85,7 @@ export type CreateObservationInput = {
 
 export type UpdateObservationInput = Partial<
   Omit<CreateObservationInput, 'id' | 'createdAt'>
->
+> & {
+  // The version the edit was made from, so the server can tell if someone else changed it since
+  baseVersion?: number
+}
