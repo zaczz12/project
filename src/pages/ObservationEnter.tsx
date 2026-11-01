@@ -4,7 +4,7 @@ import { useAuth } from '../auth/AuthContext'
 import ObservationForm from '../components/ObservationForm'
 import { emptyObservation, newObservationPayload, observationPayload, observationToForm, validateObservation, validateOnlineSpeciesEntries } from '../helper/ObservationCheck'
 import { createObservation, createSpecies, getCategories, getObservation, getSites, getSpecies, getStaff, updateObservation } from '../helper/observationsApi'
-import type { ActivityCategory, CompletionStatus, FieldDefinition, MonitoringSite, Observation, ObservationForm as ObservationFormValues, SpeciesOption, StaffMember } from '../types/observation'
+import type { ActivityCategory, CompletionStatus, MonitoringSite, Observation, ObservationForm as ObservationFormValues, SpeciesOption, StaffMember } from '../types/observation'
 import { errorMessage, isNetworkError } from '../helper/api'
 import { offlineDb, type offlineObservation } from '../helper/offlineDb'
 export const NOT_ON_DEVICE_MESSAGE =
