@@ -1,7 +1,6 @@
 import { sql } from 'drizzle-orm'
 import { Hono } from 'hono'
 import { createAuthController } from './controllers/auth.controller.js'
-import { createSignupController } from './controllers/signup.controller.js'
 import { getDb } from './db/client.js'
 import { handleError } from './errors.js'
 import { type AppEnv, requireAuth } from './middleware/auth.js'
@@ -40,7 +39,6 @@ export function createApp({ authRepository }: AppDependencies = { authRepository
   })
 
   app.route('/auth', createAuthController(authService))
-  app.route('/auth', createSignupController())
 
   // All routes registered below require a logged in user
   app.use('*', requireAuth(authService))

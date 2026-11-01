@@ -1,5 +1,5 @@
   import { useState, type FormEvent, type ReactNode } from 'react'
-  import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
+  import { Navigate, useLocation, useNavigate } from 'react-router-dom'
   import { AuthError, OFFLINE_MESSAGE } from '../auth/api'
   import { useAuth } from '../auth/AuthContext'
   import ShowPasswordButton from '../components/ShowPasswordButton'
@@ -157,10 +157,7 @@
             </button>
 
             <div className="flex items-center justify-between gap-4 border-b border-[#737773] pt-4.5 pb-3.5 text-base max-[600px]:flex-wrap max-[600px]:gap-3 max-[600px]:text-sm">
-              <p className="text-[#62635f]">
-                Don't have an account?{' '}
-                <Link to="/signup" className={`text-[#304e34] underline underline-offset-3 ${buttonFocusClasses}`}>Sign up</Link>
-              </p>
+              <p className="text-[#62635f]">Don't have an account? Ask your manager.</p>
               <button
                 className={`cursor-pointer border-0 bg-transparent p-0 text-[#5d7561] underline underline-offset-3 ${buttonFocusClasses}`}
                 type="button"

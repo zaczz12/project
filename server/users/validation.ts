@@ -13,7 +13,6 @@ const email = z
   .nullish()
   .or(z.literal('').transform(() => null))
 
-// Same rules as the signup form
 const username = z
   .string()
   .trim()
