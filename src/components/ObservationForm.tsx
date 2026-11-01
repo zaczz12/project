@@ -1,4 +1,3 @@
-<<<<<<< src/components/ObservationForm.tsx
 import type {
   ActivityCategory,
   FieldDefinition,
@@ -8,9 +7,6 @@ import type {
   StaffMember,
 } from '../types/observation'
 
-=======
-import type { ActivityCategory, MonitoringSite, ObservationForm as ObservationFormValues, StaffMember } from '../types/observation'
->>>>>>> src/components/ObservationForm.tsx
 import CoordinateInput from './Coordinate'
 import { activityButtonStyle, DisplayField, subPanelStyle } from '../helper/ActivityHelper.tsx'
 

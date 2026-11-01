@@ -10,6 +10,7 @@ import {
   getObservation,
   getSites,
   getStaff,
+  getSpecies,
   updateObservation,
 } from '../helper/observationsApi'
 import { offlineDb, type offlineObservation } from '../helper/offlineDb'
@@ -21,6 +22,7 @@ vi.mock('../helper/observationsApi', () => ({
   getCategories: vi.fn(),
   getObservation: vi.fn(),
   getSites: vi.fn(),
+  getSpecies: vi.fn(),
   getStaff: vi.fn(),
   updateObservation: vi.fn(),
 }))
@@ -76,6 +78,7 @@ beforeEach(() => {
   vi.mocked(useAuth).mockReturnValue({ user: { id: 'user-1' }, loading: false } as unknown as AuthContextValue)
   vi.mocked(getCategories).mockResolvedValue([birdSurvey])
   vi.mocked(getSites).mockResolvedValue([site])
+  vi.mocked(getSpecies).mockResolvedValue([])
   vi.mocked(getStaff).mockResolvedValue([ranger])
   vi.mocked(offlineDb.observations.get).mockResolvedValue(undefined)
   vi.mocked(offlineDb.observations.put).mockResolvedValue('saved')
@@ -231,7 +234,7 @@ describe('continuing an observation saved on the device', () => {
     expect(screen.getByDisplayValue('River bend')).toBeTruthy()
     expect(getObservation).not.toHaveBeenCalled()
 
-    fireEvent.change(screen.getByDisplayValue('Select an activity'), { target: { value: 'cat-bird' } })
+    fireEvent.change(screen.getAllByRole('combobox')[0], { target: { value: 'cat-bird' } })
     fireEvent.click(screen.getByRole('checkbox', { name: 'Test Ranger' }))
     fireEvent.click(screen.getByRole('button', { name: 'Submit' }))
 

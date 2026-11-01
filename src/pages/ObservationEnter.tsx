@@ -41,60 +41,13 @@ export default function ObservationEnter() {
     let active = true
 
     async function load() {
-<<<<<<< src/pages/ObservationEnter.tsx
-      try {
-        const [
-          availableCategories,
-          availableSpecies,
-          availableStaff,
-          availableSites,
-          previous,
-        ] = await Promise.all([
-          getCategories(),
-          getSpecies(),
-          getStaff(),
-          getSites(),
-          id ? getObservation(id) : Promise.resolve(null),
-        ])
-
-        if (!active) return
-
-        setCategories(availableCategories)
-        setStaff(availableStaff)
-        setSites(availableSites)
-        setSpecies(availableSpecies)
-
-        if (previous) {
-          setForm(observationToForm(previous))
-          setSavedStatus(previous.status)
-        } else {
-          const chosenCategory = availableCategories.find(
-            (item) => item.id === category
-          )
-          setForm(emptyObservation(chosenCategory))
-          setSavedStatus(null)
-        }
-      } catch (err) {
-        if (!active) return
-          setCategories([])
-          setStaff([])
-          setSites([])
-          setSpecies([])
-          setForm(emptyObservation())
-          setSavedStatus(null)
-          setLoading(false)
-          console.error('Offline draft template. ', errorMessage(err))
-          return
-      } finally {
-        if (active) {
-          setLoading(false)
-=======
       // The lists come from the device when offline (see observationsApi), and an
       // empty list is better than no form at all
-      const [availableCategories, availableStaff, availableSites] = await Promise.all([
+      const [availableCategories, availableStaff, availableSites, availableSpecies] = await Promise.all([
         getCategories().catch(() => []),
         getStaff().catch(() => []),
         getSites().catch(() => []),
+        getSpecies().catch(() => []),
       ])
 
       // An observation saved on this device is opened from the device, otherwise from the server
@@ -109,7 +62,6 @@ export default function ObservationEnter() {
           } catch (err) {
             failed = isNetworkError(err) ? NOT_ON_DEVICE_MESSAGE : errorMessage(err)
           }
->>>>>>> src/pages/ObservationEnter.tsx
         }
       }
 
@@ -118,6 +70,7 @@ export default function ObservationEnter() {
       setCategories(availableCategories)
       setStaff(availableStaff)
       setSites(availableSites)
+      setSpecies(availableSpecies)
       setLocalRecord(local)
       setLoadError(failed)
 
