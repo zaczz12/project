@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from "react"
+import { useMemo, useRef, useState, type ReactNode } from "react"
 import type { FieldDefinition, SpeciesOption } from "../types/observation"
 import { inputStyle, labelStyle } from "../components/ObservationForm"
 
@@ -82,49 +82,63 @@ function DisplaySelectField(field: FieldDefinition, value: unknown, onValueChang
 
 function DisplayGroupField(prop: ActivityFieldKeys): ReactNode {
   const { field, value, onValueChange, species, onCreateSpecies } = prop
+  const itemIds = useRef(new WeakMap<object, string>())
   const subFields = Array.isArray(value) && value.length > 0
       ? (value as Record<string, unknown>[])
       : [{}]
 
+  // Using manually generated key due to json structure
+  const getGroupItemKey = (item: Record<string, unknown>, index: number): string => {
+    if (!itemIds.current.has(item)) {
+      itemIds.current.set(item, `${field.key}-${index}-${crypto.randomUUID()}`)
+    }
+
+    return itemIds.current.get(item) ?? `${field.key}-${index}`
+  }
+
   return (
     <div className="space-y-2">
-      {subFields.map((item, index) => (
-        <div key={`${field.key}${index}`} className={subPanelStyle}>
-          {(field.fields ?? []).map((subField) => (
-            <div key={`${field.key}${index}${subField.key}`} className="mb-3 last:mb-0">
-              <label className={labelStyle}>{subField.label}</label>
-              <DisplayField
-                field={subField}
-                value={item[subField.key]}
-                onValueChange={(subValue) => {
-                  const next = [...subFields]
-                  next[index] = {
-                    ...next[index],
-                    [subField.key]: subValue,
-                  }
-                  onValueChange(next)
-                }}
-                species={species}
-                onCreateSpecies={onCreateSpecies}
-              />
-            </div>
-          ))}
+      {subFields.map((item, index) => {
+        const itemKey = getGroupItemKey(item, index)
 
-          {/* Remove item and keeps subsequent items. Return nothing if no more items exist */}
-          {field.repeatable && subFields.length > 1 && (
-            <button
-              type="button"
-              className={activityButtonStyle}
-              onClick={() => {
-                const next = subFields.filter((_, itemIndex) => itemIndex !== index)
-                onValueChange(next.length === 0 ? [{}] : next)
-              }}
-            >
-              Remove
-            </button>
-          )}
-        </div>
-      ))}
+        return (
+          <div key={itemKey} className={subPanelStyle}>
+            {(field.fields ?? []).map((subField) => (
+              <div key={`${itemKey}-${subField.key}`} className="mb-3 last:mb-0">
+                <label className={labelStyle}>{subField.label}</label>
+                <DisplayField
+                  field={subField}
+                  value={item[subField.key]}
+                  onValueChange={(subValue) => {
+                    const next = [...subFields]
+                    next[index] = {
+                      ...next[index],
+                      [subField.key]: subValue,
+                    }
+                    onValueChange(next)
+                  }}
+                  species={species}
+                  onCreateSpecies={onCreateSpecies}
+                />
+              </div>
+            ))}
+
+            {/* Remove item and keeps subsequent items. Return nothing if no more items exist */}
+            {field.repeatable && subFields.length > 1 && (
+              <button
+                type="button"
+                className={activityButtonStyle}
+                onClick={() => {
+                  const next = subFields.filter((_, itemIndex) => itemIndex !== index)
+                  onValueChange(next.length === 0 ? [{}] : next)
+                }}
+              >
+                Remove
+              </button>
+            )}
+          </div>
+        )
+      })}
 
       {/* Add items if repeatable */}
       {field.repeatable && (
