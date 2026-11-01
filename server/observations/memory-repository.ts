@@ -22,7 +22,7 @@ export class MemoryObservationRepository implements ObservationRepository {
   userIds = new Set<string>()
   history: HistoryEntry[] = []
   reviewFlags: ReviewFlag[] = []
-  // ID to name, for messages
+  // Category, site or user ID to its name
   names = new Map<string, string>()
 
   async findById(id: string) {
@@ -101,7 +101,9 @@ export class MemoryObservationRepository implements ObservationRepository {
   }
 
   async listHistory(observationId: string) {
-    return this.history.filter((h) => h.observationId === observationId).map((h) => structuredClone(h))
+    return this.history
+      .filter((h) => h.observationId === observationId)
+      .map((h) => ({ ...structuredClone(h), changedByName: this.names.get(h.changedBy) ?? '' }))
   }
 
   async addReviewFlag(flag: NewReviewFlag) {

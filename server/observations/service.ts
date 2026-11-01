@@ -164,6 +164,16 @@ export class ObservationService {
     return { ...updated, conflict: await this.conflict(updated, 'yours', flag.id) }
   }
 
+  // Every saved version of the observation, oldest first, including deleted observations
+  // and edits that lost a sync conflict. The route only lets supervisors and administrators in.
+  async history(id: string) {
+    const observation = await this.repo.findById(id)
+    if (!observation) {
+      throw notFound('This observation could not be found.')
+    }
+    return this.repo.listHistory(id)
+  }
+
   // The app asks the user to confirm before calling this
   async delete(user: CurrentUser, id: string) {
     await this.findOwn(user, id)

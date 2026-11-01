@@ -3,7 +3,7 @@ import { Hono } from 'hono'
 import { beforeEach, describe, expect, test } from 'vitest'
 import { handleError } from '../errors.js'
 import type { AppEnv } from '../middleware/auth.js'
-import type { AuthContext } from '../services/auth.service.js'
+import type { AuthContext, UserRole } from '../services/auth.service.js'
 import { MemoryObservationRepository } from './memory-repository.js'
 import { observationRoutes } from './routes.js'
 import { ObservationService } from './service.js'
@@ -23,18 +23,19 @@ beforeEach(() => {
   repo.userIds.add(rangerId)
   app = new Hono<AppEnv>()
     .basePath('/api')
-    // Stands in for requireAuth: logs in the user named in the X-Test-User header
+    // Stands in for requireAuth: logs in the user named in the X-Test-User header,
+    // with the role in X-Test-Role (a ranger if not sent)
     .use('*', async (c, next) => {
-      c.set('auth', loggedIn(c.req.header('X-Test-User') ?? rangerId))
+      c.set('auth', loggedIn(c.req.header('X-Test-User') ?? rangerId, (c.req.header('X-Test-Role') ?? 'ranger') as UserRole))
       await next()
     })
     .route('/observations', observationRoutes(new ObservationService(repo)))
     .onError(handleError)
 })
 
-function loggedIn(id: string): AuthContext {
+function loggedIn(id: string, role: UserRole): AuthContext {
   return {
-    user: { id, username: 'ranger', displayName: 'Test Ranger', role: 'ranger', mustChangePassword: false },
+    user: { id, username: role, displayName: `Test ${role}`, role, mustChangePassword: false },
     sessionId: randomUUID(),
     expiresAt: new Date(Date.now() + 60_000),
   }
@@ -278,5 +279,69 @@ describe('DELETE /api/observations/:id', () => {
     const res = await send('DELETE', `/${randomUUID()}`)
 
     expect(res.status).toBe(404)
+  })
+})
+
+describe('GET /api/observations/:id/history', () => {
+  function history(id: string, role: UserRole) {
+    return app.request(`/api/observations/${id}/history`, { headers: { 'X-Test-User': randomUUID(), 'X-Test-Role': role } })
+  }
+
+  test.each(['supervisor', 'administrator'] as const)('lists every version for a %s', async (role) => {
+    repo.names.set(rangerId, 'Test Ranger')
+    const body = completeBody()
+    await send('POST', '', body)
+    await send('PATCH', `/${body.id}`, { notes: 'Seven black swans' })
+
+    const res = await history(body.id, role)
+
+    expect(res.status).toBe(200)
+    const entries = (await res.json()) as Record<string, unknown>[]
+    expect(entries).toMatchObject([
+      { version: 1, action: 'created', changedBy: rangerId, changedByName: 'Test Ranger' },
+      { version: 2, action: 'updated', changedBy: rangerId, snapshot: { notes: 'Seven black swans' } },
+    ])
+    expect(entries[0]).toHaveProperty('changedAt')
+  })
+
+  test('returns 403 for a ranger, even for their own observation', async () => {
+    const body = completeBody()
+    await send('POST', '', body)
+
+    const res = await send('GET', `/${body.id}/history`)
+
+    expect(res.status).toBe(403)
+    expect((await readJson(res)).error).toBe('not_permitted')
+  })
+
+  test('still shows the history of a deleted observation', async () => {
+    const body = completeBody()
+    await send('POST', '', body)
+    await send('DELETE', `/${body.id}`)
+
+    const res = await history(body.id, 'supervisor')
+
+    expect(res.status).toBe(200)
+    expect(((await res.json()) as { action: string }[]).map((e) => e.action)).toEqual(['created', 'deleted'])
+  })
+
+  test('returns 404 for an unknown observation', async () => {
+    const res = await history(randomUUID(), 'supervisor')
+
+    expect(res.status).toBe(404)
+  })
+
+  test.each(['PATCH', 'PUT', 'DELETE'])('has no %s route, so history cannot be edited', async (method) => {
+    const body = completeBody()
+    await send('POST', '', body)
+
+    const res = await app.request(`/api/observations/${body.id}/history`, {
+      method,
+      headers: { 'Content-Type': 'application/json', 'X-Test-Role': 'administrator' },
+      body: method === 'DELETE' ? undefined : '{}',
+    })
+
+    expect(res.status).toBe(404)
+    expect(await repo.listHistory(body.id)).toHaveLength(1)
   })
 })

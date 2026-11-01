@@ -34,6 +34,8 @@ export type ObservationStatus = ObservationRow['status']
 
 export type HistoryEntry = typeof observationHistory.$inferSelect
 export type NewHistoryEntry = Omit<typeof observationHistory.$inferInsert, 'id' | 'recordedAt'>
+// A history entry with the name of the person who made the change
+export type HistoryListEntry = HistoryEntry & { changedByName: string }
 
 // Walgett is on Sydney time. Used to decide which day an observation was made on.
 export const OBSERVATION_TIME_ZONE = 'Australia/Sydney'
@@ -61,7 +63,7 @@ export interface ObservationRepository {
   // This is for entries that are not a write to the observation (e.g. a conflict copy).
   addHistory(entry: NewHistoryEntry): Promise<HistoryEntry>
   // Oldest first
-  listHistory(observationId: string): Promise<HistoryEntry[]>
+  listHistory(observationId: string): Promise<HistoryListEntry[]>
   addReviewFlag(flag: NewReviewFlag): Promise<ReviewFlag>
   // Other complete observations with the same category, location, day and creator
   findPossibleDuplicates(observation: Observation): Promise<string[]>
@@ -179,11 +181,13 @@ export class DrizzleObservationRepository implements ObservationRepository {
   }
 
   async listHistory(observationId: string) {
-    return getDb()
-      .select()
+    const rows = await getDb()
+      .select({ entry: observationHistory, changedByName: users.displayName })
       .from(observationHistory)
+      .innerJoin(users, eq(users.id, observationHistory.changedBy))
       .where(eq(observationHistory.observationId, observationId))
       .orderBy(asc(observationHistory.recordedAt), asc(observationHistory.version))
+    return rows.map(({ entry, changedByName }) => ({ ...entry, changedByName }))
   }
 
   async addReviewFlag(flag: NewReviewFlag) {
