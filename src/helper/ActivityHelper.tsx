@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type ReactNode } from "react"
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import type { FieldDefinition, SpeciesOption } from "../types/observation"
 import { inputStyle, labelStyle } from "../components/ObservationForm"
 
@@ -169,8 +169,14 @@ function DisplayDefaultField(field: FieldDefinition, value: unknown, onValueChan
 function DisplaySpeciesField(prop: ActivityFieldKeys): ReactNode {
   const { field, value, onValueChange, species, onCreateSpecies } = prop
   const selectedSpecies = species.find((animal) => animal.id === value) ?? null
-  const [search, setSearch] = useState(selectedSpecies?.commonName ?? '')
-  const [isVisible, setIsVisible] = useState(false);
+  const fallbackValue = typeof value === 'string' ? value : value == null ? '' : String(value)
+  const [search, setSearch] = useState(() => selectedSpecies?.commonName ?? fallbackValue)
+  const [isVisible, setIsVisible] = useState(false)
+
+  useEffect(() => {
+    const nextSearch = selectedSpecies?.commonName ?? fallbackValue
+    setSearch((current) => current === nextSearch ? current : nextSearch)
+  }, [fallbackValue, selectedSpecies])
 
   const filteredSpecies = useMemo(() => {
     const textEntry = search.trim().toLowerCase()
@@ -185,7 +191,7 @@ function DisplaySpeciesField(prop: ActivityFieldKeys): ReactNode {
         return animal.commonName.toLowerCase().includes(textEntry)
           || (animal.scientificName ?? '').toLowerCase().includes(textEntry)
       }
-      
+
     })
     return filteredSpecies.slice(0, 10)
   }, [field.speciesGroup, search, species])
@@ -194,17 +200,45 @@ function DisplaySpeciesField(prop: ActivityFieldKeys): ReactNode {
     (animal) => animal.commonName.toLowerCase() === search.trim().toLowerCase()
   )
 
+  const enterSearchValue = () => {
+    const trimmed = search.trim()
+    if (!trimmed) {
+      onValueChange(undefined)
+      return
+    }
+
+    const matchedSpecies = species.find(
+      (animal) => animal.commonName.toLowerCase() === trimmed.toLowerCase()
+    )
+
+    if (matchedSpecies) {
+      setSearch(matchedSpecies.commonName)
+      onValueChange(matchedSpecies.id)
+      return
+    }
+
+    onValueChange(trimmed)
+  }
+
   return (
-    <div className="relative">
+    
+    <div className="flex flex-col gap-y-2">
       <input
         type="text"
         className={inputStyle}
         value={search}
         placeholder={"Enter species name"}
-        onChange={(event) => setSearch(event.target.value)}
+        onChange={(event) => {
+          const nextValue = event.target.value
+          setSearch(nextValue)
+        }}
+        onBlur={() => {
+          setIsVisible(false)
+          enterSearchValue()
+        }}
         onClick={() => setIsVisible(true)}
       />
-
+      
       {isVisible && search.trim() && filteredSpecies.length > 0 && (
         <div className="rounded-md border border-[#c7cbc5] bg-white p-1.5">
           {filteredSpecies.map((animal) => (
@@ -220,7 +254,7 @@ function DisplaySpeciesField(prop: ActivityFieldKeys): ReactNode {
             >
               <span>{animal.commonName}</span>
               {animal.scientificName && (
-                <span className="text-xs text-[#586558]"><i>{animal.scientificName}</i></span>
+                <span className="text-xs text-[#586558] w-fit"><i>{animal.scientificName}</i></span>
               )}
             </button>
           ))}
@@ -230,7 +264,7 @@ function DisplaySpeciesField(prop: ActivityFieldKeys): ReactNode {
       {search.trim() && !hasExactTextMatch && onCreateSpecies && (
         <button
           type="button"
-          className={activityButtonStyle}
+          className={`${activityButtonStyle} w-fit`}
           onClick={async () => {
             const speciesGroup = field.speciesGroup ?? 'other'
             const created = await onCreateSpecies(search.trim(), speciesGroup, field.key)
@@ -243,7 +277,7 @@ function DisplaySpeciesField(prop: ActivityFieldKeys): ReactNode {
           Add '{search.trim()}' as a new {field.speciesGroup}?
         </button>
       )}
-    </div>
+      </div>
   )
 }
 

@@ -2,9 +2,9 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useLocation, useParams } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import ObservationForm from '../components/ObservationForm'
-import { emptyObservation, newObservationPayload, observationPayload, observationToForm, validateObservation } from '../helper/ObservationCheck'
+import { emptyObservation, newObservationPayload, observationPayload, observationToForm, validateObservation, validateOnlineSpeciesEntries } from '../helper/ObservationCheck'
 import { createObservation, createSpecies, getCategories, getObservation, getSites, getSpecies, getStaff, updateObservation } from '../helper/observationsApi'
-import type { ActivityCategory, CompletionStatus, MonitoringSite, Observation, ObservationForm as ObservationFormValues, SpeciesOption, StaffMember } from '../types/observation'
+import type { ActivityCategory, CompletionStatus, FieldDefinition, MonitoringSite, Observation, ObservationForm as ObservationFormValues, SpeciesOption, StaffMember } from '../types/observation'
 import { errorMessage, isNetworkError } from '../helper/api'
 import { offlineDb, type offlineObservation } from '../helper/offlineDb'
 export const NOT_ON_DEVICE_MESSAGE =
@@ -113,6 +113,8 @@ export default function ObservationEnter() {
     })
   }
 
+  
+
   async function handleSave(status: CompletionStatus) {
     if (savingRef.current) return
 
@@ -124,6 +126,14 @@ export default function ObservationEnter() {
 
       if (validationError) {
         setError(validationError)
+        return
+      }
+    }
+
+    if (navigator.onLine) {
+      const speciesValidationError = validateOnlineSpeciesEntries(selectedCategory?.fields ?? [], form.data ?? {}, species)
+      if (speciesValidationError && status === 'complete') {
+        setError(speciesValidationError)
         return
       }
     }

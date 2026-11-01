@@ -1,4 +1,4 @@
-import type { Observation, ObservationForm, CreateObservationInput, CompletionStatus } from '../types/observation'
+import type { Observation, ObservationForm, CreateObservationInput, CompletionStatus, FieldDefinition, SpeciesOption } from '../types/observation'
 
 export function localDateTime(date = new Date()): string {
   const local = new Date(
@@ -47,6 +47,45 @@ export function validateObservation(form: ObservationForm): string | null {
     return 'Choose a monitoring site or enter a location name.'
   }
 
+  return null
+}
+
+export function validateOnlineSpeciesEntries(fields: FieldDefinition[] = [], data: Record<string, unknown>, species: SpeciesOption[]): string | null {
+  for (const field of fields) {
+    const value = data[field.key]
+
+    if (field.type === 'species') {
+      if (value === undefined || value === null || value === '') {
+        continue
+      } 
+      const speciesValue = typeof value === 'string' ? value.trim() : String(value)
+      if (!speciesValue) {
+        continue
+      }
+
+      const isValid = species.some((animal) =>
+        animal.id === speciesValue || animal.commonName.toLowerCase() === speciesValue.toLowerCase()
+        || (animal.scientificName ?? '').toLowerCase() === speciesValue.toLowerCase()
+      )
+
+      if (!isValid) {
+        return `${field.label} must be an existing species. Add the species if it doesn't exist.`
+      }
+    }
+    
+    if (field.type === 'group' && field.fields) {
+      const groupItems = Array.isArray(value) ? value as Record<string, unknown>[] : [value as Record<string, unknown>]
+      for (const item of groupItems) {
+        if (!item || typeof item !== 'object') {
+          continue
+        }
+        const nestedError = validateOnlineSpeciesEntries(field.fields, item as Record<string, unknown> ?? {}, species)
+        if (nestedError) {
+          return nestedError
+        } 
+      }
+    }
+  }
   return null
 }
 
