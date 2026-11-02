@@ -40,10 +40,13 @@ export const createObservationBody = z.object({
 export type CreateObservationInput = z.infer<typeof createObservationBody>
 
 // Only the fields that are sent are changed. updatedAt is the device's time of the edit.
+// baseVersion is the version the device's copy was edited from. If the observation has
+// been changed since, the edit is a sync conflict (see ObservationService.update).
 export const updateObservationBody = z
   .object({
     ...observationFields,
     updatedAt: deviceTime,
+    baseVersion: z.number().int().min(1),
   })
   .partial()
 

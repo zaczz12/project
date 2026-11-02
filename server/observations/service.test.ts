@@ -377,3 +377,260 @@ describe('ObservationService.delete', () => {
     await expectApiError(service.delete(ranger, input.id), 404)
   })
 })
+
+describe('history', () => {
+  test('records the first version when an observation is created', async () => {
+    const input = complete()
+
+    await service.create(ranger, input)
+
+    const history = await repo.listHistory(input.id)
+    expect(history).toHaveLength(1)
+    expect(history[0]).toMatchObject({ version: 1, action: 'created', changedBy: ranger.id })
+    expect(history[0].snapshot).toMatchObject({ id: input.id, status: 'complete' })
+  })
+
+  test('adds an entry for every edit, with the version it became', async () => {
+    const input = complete({ notes: 'First count' })
+    await service.create(ranger, input)
+
+    await service.update(ranger, input.id, { notes: 'Second count' })
+    await service.update(ranger, input.id, { notes: 'Third count' })
+
+    const history = await repo.listHistory(input.id)
+    expect(history.map((h) => [h.version, h.action])).toEqual([
+      [1, 'created'],
+      [2, 'updated'],
+      [3, 'updated'],
+    ])
+    expect(history.map((h) => h.snapshot.notes)).toEqual(['First count', 'Second count', 'Third count'])
+  })
+
+  test('keeps the history when an observation is deleted', async () => {
+    const input = complete()
+    await service.create(ranger, input)
+
+    await service.delete(ranger, input.id)
+
+    const history = await repo.listHistory(input.id)
+    expect(history.map((h) => h.action)).toEqual(['created', 'deleted'])
+    expect(history[1].version).toBe(2)
+  })
+
+  test('does not add an entry when the same observation is uploaded again', async () => {
+    const input = complete()
+    await service.create(ranger, input)
+
+    await service.create(ranger, input)
+
+    expect(await repo.listHistory(input.id)).toHaveLength(1)
+  })
+})
+
+describe('sync conflicts', () => {
+  const morning = new Date('2026-10-09T09:00:00+11:00')
+  const midday = new Date('2026-10-09T12:00:00+11:00')
+  const evening = new Date('2026-10-09T18:00:00+11:00')
+
+  // Version 1 is uploaded, then someone else edits it online (version 2)
+  async function editedElsewhere(at: Date) {
+    const input = complete({ notes: 'Original', observedAt: new Date('2026-10-09T08:00:00+11:00'), updatedAt: morning })
+    await service.create(ranger, input)
+    await service.update(ranger, input.id, { notes: 'Edited online', updatedAt: at })
+    return input.id
+  }
+
+  test('saves normally when the device edited the latest version', async () => {
+    const input = complete()
+    await service.create(ranger, input)
+
+    const updated = await service.update(ranger, input.id, { notes: 'No clash', baseVersion: 1 })
+
+    expect(updated.version).toBe(2)
+    expect(updated.conflict).toBeUndefined()
+    expect(repo.reviewFlags).toEqual([])
+  })
+
+  test('keeps the device edit when it was made later', async () => {
+    const id = await editedElsewhere(midday)
+
+    const updated = await service.update(ranger, id, { notes: 'Edited offline', updatedAt: evening, baseVersion: 1 })
+
+    expect(updated).toMatchObject({ notes: 'Edited offline', version: 3 })
+    expect(updated.conflict?.kept).toBe('yours')
+  })
+
+  test('keeps the other edit when the device edit is older', async () => {
+    const id = await editedElsewhere(evening)
+
+    const updated = await service.update(ranger, id, { notes: 'Edited offline', updatedAt: midday, baseVersion: 1 })
+
+    expect(updated).toMatchObject({ notes: 'Edited online', version: 2 })
+    expect(updated.conflict?.kept).toBe('theirs')
+    expect((await service.get(ranger, id)).notes).toBe('Edited online')
+  })
+
+  test('keeps the version that lost in the history', async () => {
+    const id = await editedElsewhere(evening)
+
+    await service.update(ranger, id, { notes: 'Edited offline', updatedAt: midday, baseVersion: 1 })
+
+    const history = await repo.listHistory(id)
+    expect(history.map((h) => [h.version, h.action, h.snapshot.notes])).toEqual([
+      [1, 'created', 'Original'],
+      [2, 'updated', 'Edited online'],
+      [1, 'conflict_copy', 'Edited offline'],
+    ])
+  })
+
+  test('flags the conflict for a supervisor with the version that was not kept', async () => {
+    const id = await editedElsewhere(midday)
+
+    const updated = await service.update(ranger, id, { notes: 'Edited offline', updatedAt: evening, baseVersion: 1 })
+
+    expect(repo.reviewFlags).toHaveLength(1)
+    const [flag] = repo.reviewFlags
+    expect(flag).toMatchObject({ id: updated.conflict?.reviewFlagId, observationId: id, reason: 'sync_conflict' })
+    const replaced = repo.history.find((h) => h.id === flag.historyId)
+    expect(replaced).toMatchObject({ version: 2, snapshot: { notes: 'Edited online' } })
+  })
+
+  test('names the observation in the conflict message', async () => {
+    repo.names.set(categoryId, 'Bird Survey')
+    repo.names.set(siteId, 'Bird Survey Site 1')
+    const id = await editedElsewhere(evening)
+
+    const updated = await service.update(ranger, id, { notes: 'Edited offline', updatedAt: midday, baseVersion: 1 })
+
+    expect(updated.conflict?.message).toMatch(/^The Bird Survey observation at Bird Survey Site 1 on 9 Oct 2026 /)
+  })
+
+  test('rejects a version newer than the saved one', async () => {
+    const input = complete()
+    await service.create(ranger, input)
+
+    await expectApiError(service.update(ranger, input.id, { notes: 'From the future', baseVersion: 5 }), 400, 'invalid_request')
+  })
+
+  test('returns 409 when someone else saves while the edit is being saved', async () => {
+    const input = complete()
+    await service.create(ranger, input)
+    // Another upload is saved between reading the observation and writing the edit
+    const findById = repo.findById.bind(repo)
+    repo.findById = async (id) => {
+      const found = await findById(id)
+      await repo.update(id, { notes: 'Saved first', updatedBy: otherRanger.id, updatedAt: new Date() })
+      repo.findById = findById
+      return found
+    }
+
+    await expectApiError(service.update(ranger, input.id, { notes: 'Saved second', baseVersion: 1 }), 409, 'version_changed')
+    expect((await service.get(ranger, input.id)).notes).toBe('Saved first')
+  })
+})
+
+describe('possible duplicates', () => {
+  const nineAm = new Date('2026-10-09T09:00:00+11:00')
+  const otherCategoryId = randomUUID()
+  const otherVersionId = randomUUID()
+
+  beforeEach(() => {
+    repo.categoryVersions.set(otherCategoryId, [otherVersionId])
+  })
+
+  function flags() {
+    return repo.reviewFlags.filter((f) => f.reason === 'possible_duplicate')
+  }
+
+  test('flags a second observation with the same category, site, day and observer', async () => {
+    const first = await service.create(ranger, complete({ observedAt: nineAm }))
+
+    const second = await service.create(ranger, complete({ observedAt: new Date('2026-10-09T15:30:00+11:00') }))
+
+    expect(flags()).toEqual([
+      expect.objectContaining({ observationId: second.observation.id, duplicateOfId: first.observation.id, resolvedAt: null }),
+    ])
+  })
+
+  test('keeps both observations', async () => {
+    await service.create(ranger, complete({ observedAt: nineAm }))
+    await service.create(ranger, complete({ observedAt: nineAm }))
+
+    expect(await service.list(ranger)).toHaveLength(2)
+  })
+
+  test('matches a typed location name ignoring case', async () => {
+    await service.create(ranger, complete({ observedAt: nineAm, siteId: null, locationName: 'Namoi bridge' }))
+
+    await service.create(ranger, complete({ observedAt: nineAm, siteId: null, locationName: ' namoi Bridge ' }))
+
+    expect(flags()).toHaveLength(1)
+  })
+
+  test('uses the Walgett day, not the UTC day', async () => {
+    // 10am on 10 Oct in Walgett is still 9 Oct in UTC
+    await service.create(ranger, complete({ observedAt: new Date('2026-10-09T23:30:00Z') }))
+
+    await service.create(ranger, complete({ observedAt: new Date('2026-10-09T01:00:00Z') }))
+
+    expect(flags()).toEqual([])
+  })
+
+  test.each([
+    ['a different day', { observedAt: new Date('2026-10-10T09:00:00+11:00') }],
+    ['a different site', { siteId: null, locationName: 'Somewhere else' }],
+    ['a different category', { categoryId: otherCategoryId, categoryVersionId: otherVersionId }],
+    ['a draft', { status: 'draft' as const }],
+  ])('does not flag %s', async (_name, overrides) => {
+    await service.create(ranger, complete({ observedAt: nineAm }))
+
+    await service.create(ranger, complete({ observedAt: nineAm, ...overrides }))
+
+    expect(flags()).toEqual([])
+  })
+
+  test("does not flag another observer's record", async () => {
+    await service.create(otherRanger, complete({ observedAt: nineAm }))
+
+    await service.create(ranger, complete({ observedAt: nineAm }))
+
+    expect(flags()).toEqual([])
+  })
+
+  test('ignores deleted observations', async () => {
+    const first = await service.create(ranger, complete({ observedAt: nineAm }))
+    await service.delete(ranger, first.observation.id)
+
+    await service.create(ranger, complete({ observedAt: nineAm }))
+
+    expect(flags()).toEqual([])
+  })
+
+  test('flags a draft when it is completed', async () => {
+    await service.create(ranger, complete({ observedAt: nineAm }))
+    const input = draft()
+    await service.create(ranger, input)
+
+    await service.update(ranger, input.id, {
+      status: 'complete',
+      categoryId,
+      categoryVersionId,
+      observedAt: nineAm,
+      siteId,
+      staffIds: [ranger.id],
+    })
+
+    expect(flags()).toHaveLength(1)
+    expect(flags()[0].observationId).toBe(input.id)
+  })
+
+  test('does not flag the same pair again on later edits', async () => {
+    await service.create(ranger, complete({ observedAt: nineAm }))
+    const second = await service.create(ranger, complete({ observedAt: nineAm }))
+
+    await service.update(ranger, second.observation.id, { observedAt: new Date('2026-10-09T10:00:00+11:00') })
+    await service.update(ranger, second.observation.id, { notes: 'Edited' })
+
+    expect(flags()).toHaveLength(1)
+  })
+})

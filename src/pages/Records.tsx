@@ -59,6 +59,10 @@ export default function RecordList() {
   const [notice, setNotice] = useState<string | null>(
     (location.state as { notice?: string } | null)?.notice ?? null,
   )
+  // Set when the notice is something to check, such as a sync conflict, rather than a success
+  const [noticeIsWarning, setNoticeIsWarning] = useState(
+    (location.state as { warning?: boolean } | null)?.warning ?? false,
+  )
   const [openId, setOpenId] = useState<string | null>(null)
   const [deletingId, setDeletingId] = useState<string | null>(null)
 
@@ -144,6 +148,7 @@ export default function RecordList() {
       }
       setObservations((current) => current.filter((o) => o.id !== obs.id))
       setNotice('Observation deleted.')
+      setNoticeIsWarning(false)
     } catch (err) {
       setError(errorMessage(err))
     } finally {
@@ -175,9 +180,14 @@ export default function RecordList() {
         </Link>
       </div>
 
-      {notice && (
+      {notice && !noticeIsWarning && (
         <p role="status" className="flex items-center gap-2 rounded-lg border border-[#b9cbb5] bg-[#eef3ec] px-3 py-2.5 text-sm font-semibold text-[#304e34]">
           <CircleCheck size={18} className="shrink-0" aria-hidden="true" />{notice}
+        </p>
+      )}
+      {notice && noticeIsWarning && (
+        <p role="status" className="flex items-center gap-2 rounded-lg border border-[#e3c48f] bg-[#fdf6e7] px-3 py-2.5 text-sm font-semibold text-[#6b4a12]">
+          <TriangleAlert size={18} className="shrink-0" aria-hidden="true" />{notice}
         </p>
       )}
       {error && (
