@@ -10,6 +10,8 @@ import Records from './pages/Records'
 import Report from './pages/Report'
 import NewObservation from './pages/NewObservation'
 import ObservationEnter from './pages/ObservationEnter'
+import ManageUsers from './pages/ManageUsers'
+import RequireRole from './auth/RequireRole'
 
 export default function App() {
   return (
@@ -28,6 +30,10 @@ export default function App() {
               <Route path="/new-observation" element={<NewObservation />} />
               <Route path="/observations/new/:category" element={<ObservationEnter />} />
               <Route path="/observations/:id/edit" element={<ObservationEnter />} />
+              <Route
+                path="/users"
+                element={<RequireRole roles={['administrator']}><ManageUsers /></RequireRole>}
+              />
             </Route>
           </Route>
         </Routes>

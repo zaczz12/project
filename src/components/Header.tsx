@@ -1,6 +1,6 @@
 ﻿import { useEffect, useRef, useState } from 'react'
-import { CircleUserRound, LogOut } from 'lucide-react'
-import { useLocation, useNavigate } from 'react-router-dom'
+import { CircleUserRound, LogOut, Users } from 'lucide-react'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 
 const ROLE_LABELS = { ranger: 'Ranger', supervisor: 'Supervisor', administrator: 'Administrator' }
@@ -50,6 +50,9 @@ export default function Header() {
           </button>
           {open && <div id="profile-menu" className="absolute right-0 z-20 mt-3 w-64 rounded-2xl bg-white p-4 text-[#304e34] shadow-xl" onBlur={(event) => { if (!event.currentTarget.parentElement?.contains(event.relatedTarget)) setOpen(false) }}>
             <p className="break-words font-semibold">{user.displayName} ({ROLE_LABELS[user.role]})</p>
+            {user.role === 'administrator' && <Link to="/users" onClick={() => setOpen(false)} className="mt-3 flex w-full items-center gap-3 rounded-lg px-3 py-3 hover:bg-[#304e34]/10 focus-visible:outline-2 focus-visible:outline-[#304e34]">
+              <Users size={20} aria-hidden="true" />Manage users
+            </Link>}
             <button type="button" disabled={loggingOut} onClick={handleLogout} className="mt-3 flex w-full cursor-pointer items-center gap-3 rounded-lg px-3 py-3 text-left hover:bg-[#304e34]/10 focus-visible:outline-2 focus-visible:outline-[#304e34] disabled:opacity-60">
               <LogOut size={20} aria-hidden="true" />{loggingOut ? 'Logging out…' : 'Log out'}
             </button>
