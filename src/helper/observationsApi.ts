@@ -1,7 +1,7 @@
 import { apiRequest, isNetworkError } from './api'
 import { deviceStorageAvailable, offlineDb, type ReferenceKey } from './offlineDb'
 
-import type { ActivityCategory, CreateObservationInput, CreateSpeciesInput, HistoryEntry, MonitoringSite, Observation, CompletionStatus, StaffMember, UpdateObservationInput } from '../types/observation'
+import type { ActivityCategory, CreateObservationInput, CreateSpeciesInput, HistoryEntry, MonitoringSite, Observation, CompletionStatus, SpeciesOption, StaffMember, UpdateObservationInput } from '../types/observation'
 
 // Lists for the observation form. Every successful load is copied to the device, and the
 // copy is used when the server cannot be reached, so forms can be filled in offline.
