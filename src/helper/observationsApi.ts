@@ -1,7 +1,7 @@
 import { apiRequest, isNetworkError } from './api'
 import { deviceStorageAvailable, offlineDb, type ReferenceKey } from './offlineDb'
 
-import type { ActivityCategory, CreateObservationInput, MonitoringSite, Observation, CompletionStatus, SpeciesOption, StaffMember, UpdateObservationInput, CreateSpeciesInput } from '../types/observation'
+import type { ActivityCategory, CreateObservationInput, CreateSpeciesInput, HistoryEntry, MonitoringSite, Observation, CompletionStatus, StaffMember, UpdateObservationInput } from '../types/observation'
 
 // Lists for the observation form. Every successful load is copied to the device, and the
 // copy is used when the server cannot be reached, so forms can be filled in offline.
@@ -68,6 +68,10 @@ export const updateObservation = (id: string, body: UpdateObservationInput) =>
       body: JSON.stringify(body),
     },
   )
+
+// Every saved version of an observation, oldest first. Supervisors and administrators only
+export const getObservationHistory = (id: string) =>
+  apiRequest<HistoryEntry[]>(`/observations/${encodeURIComponent(id)}/history`)
 
 // Deletes an observation (soft delete). Returns 204
 export const deleteObservation = (id: string) =>

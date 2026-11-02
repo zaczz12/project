@@ -5,6 +5,7 @@ import ObservationForm from '../components/ObservationForm'
 import { emptyObservation, newObservationPayload, observationPayload, observationToForm, validateObservation, validateOnlineSpeciesEntries } from '../helper/ObservationCheck'
 import { createObservation, createSpecies, getCategories, getObservation, getSites, getSpecies, getStaff, updateObservation } from '../helper/observationsApi'
 import type { ActivityCategory, CompletionStatus, MonitoringSite, Observation, ObservationForm as ObservationFormValues, SpeciesOption, StaffMember } from '../types/observation'
+import ObservationHistory from '../components/ObservationHistory'
 import { errorMessage, isNetworkError } from '../helper/api'
 import { offlineDb, type offlineObservation } from '../helper/offlineDb'
 export const NOT_ON_DEVICE_MESSAGE =
@@ -30,6 +31,9 @@ export default function ObservationEnter() {
   const [savedStatus, setSavedStatus] = useState<CompletionStatus | null>(null)
   // Set when the observation being edited is only saved on this device (not uploaded yet)
   const [localRecord, setLocalRecord] = useState<offlineObservation | null>(null)
+  // The version of the uploaded observation that was opened, so the server can detect
+  // if someone else saved it while this edit was being made (W18DAPPLE-24)
+  const [baseVersion, setBaseVersion] = useState<number | null>(null)
 
   const newId = useRef(crypto.randomUUID())
   const createdAt = useRef(new Date().toISOString())
@@ -72,6 +76,7 @@ export default function ObservationEnter() {
       setSites(availableSites)
       setSpecies(availableSpecies)
       setLocalRecord(local)
+      setBaseVersion(previous?.version ?? null)
       setLoadError(failed)
 
       const existing = local ?? previous
@@ -156,7 +161,15 @@ export default function ObservationEnter() {
       try {
         if (id) {
           // Edit a previously saved observation
-          await updateObservation(id, observationPayload(form, status))
+          const saved = await updateObservation(id, {
+            ...observationPayload(form, status),
+            ...(baseVersion !== null && { baseVersion }),
+          })
+          // Someone else changed it too. The server kept the later edit and says which.
+          if (saved?.conflict) {
+            navigate('/records', { replace: true, state: { notice: saved.conflict.message, warning: true } })
+            return
+          }
         } else {
           // Create a new observation
           await createObservation(newObservationPayload(form, status, createdAt.current, newId.current))
@@ -245,6 +258,10 @@ export default function ObservationEnter() {
         <p className="rounded-xl bg-[#f0f2ef] px-4 py-3 text-sm text-[#52634f]">
           This observation is saved on this device and has not been uploaded yet.
         </p>
+      )}
+
+      {!loading && !loadError && id && !localRecord && (user?.role === 'supervisor' || user?.role === 'administrator') && (
+        <ObservationHistory observationId={id} />
       )}
 
       {!loading && !loadError && (

@@ -14,6 +14,7 @@ export type ErrorCode =
   | 'not_permitted'
   | 'not_found'
   | 'duplicate_id'
+  | 'version_changed'
 
 type ErrorStatus = 400 | 403 | 404 | 409
 

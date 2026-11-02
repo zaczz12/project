@@ -90,6 +90,7 @@ server/       Backend code
     validation.ts  Request body checks and the rules for a complete observation
     service.ts     Business rules (drafts, ownership, editing, deleting)
     repository.ts  Database queries, behind an interface so the service can be tested without a database
+  reviews/      Sync conflicts and possible duplicates for supervisors to look at
   db/
     client.ts   Database connection (Drizzle + postgres.js)
     schema.ts   All tables, defined in TypeScript
@@ -122,7 +123,8 @@ These will be cached on the device for offline use in W18DAPPLE-28.
 | `GET` | `/observations` | The current user's observations, most recently edited first. `?status=draft` or `?status=complete` filters them |
 | `GET` | `/observations/:id` | One observation, with everything recorded for it |
 | `POST` | `/observations` | Saves a new observation (draft or complete). Returns 201, or 200 if this ID was already uploaded |
-| `PATCH` | `/observations/:id` | Edits an observation. Only the fields sent are changed. Also used to finish a draft |
+| `PATCH` | `/observations/:id` | Edits an observation. Only the fields sent are changed. Also used to finish a draft. Send `baseVersion` to detect sync conflicts (see below) |
+| `GET` | `/observations/:id/history` | Every saved version of the observation, oldest first. Supervisors and administrators only |
 | `DELETE` | `/observations/:id` | Deletes an observation (soft delete). Returns 204 |
 
 The observation's `id`, `createdAt` and `updatedAt` come from the device, since observations are created offline. Times must include a timezone, e.g. `2026-10-09T09:30:00+11:00`.
@@ -146,6 +148,41 @@ Errors use the same format as the auth routes: `{ "error": "<code>", "message": 
 | `not_permitted` | 403 | The observation belongs to someone else |
 | `not_found` | 404 | The observation does not exist or was deleted |
 | `duplicate_id` | 409 | Another user's observation already has this ID |
+| `version_changed` | 409 | Someone else saved the observation at the same moment. Send the edit again |
+
+### Sync conflicts, history and review (W18DAPPLE-24)
+
+**Sending an edit from the device.** Include `baseVersion`: the `version` the device's copy had when the user started editing (the `version` from the last time it was downloaded or uploaded). Without it the edit is saved as is, which is fine for edits made online straight after opening the observation.
+
+If the observation is still at `baseVersion`, the edit is saved normally. If it has been saved since (for example edited offline on one iPad and online on another), it is a **conflict**:
+
+- The edit with the later `updatedAt` becomes the current version. A tie keeps the one already saved.
+- The other edit is kept in the history, and the observation is flagged for a supervisor.
+- The response is still 200, with the current observation plus a `conflict` object:
+
+```json
+{
+  "id": "…", "notes": "Edited online", "version": 2,
+  "conflict": {
+    "kept": "theirs",
+    "reviewFlagId": "…",
+    "message": "The Bird Survey observation at Bird Survey Site 1 on 9 Oct 2026 was changed by someone else after you edited it, so their changes were kept. Your version is saved in its history for a supervisor to review."
+  }
+}
+```
+
+`kept` is `"yours"` or `"theirs"`. Either way the device should replace its copy with the observation in the response and mark it Synced, since nothing is lost. `message` can be shown to the user as is. A 409 `version_changed` means two uploads arrived at the same moment; the edit was not saved and can be retried.
+
+**History.** Every create, edit and delete adds a row to `observation_history` with a copy of the observation, who made the change, the device's time (`changedAt`), the server's time (`recordedAt`) and the version number. Edits that lost a conflict are added with `action: "conflict_copy"` and the version they were based on. History is read only: there are no routes to change it, and a database trigger rejects any `UPDATE`, `DELETE` or `TRUNCATE` on the table. Observations are only ever soft deleted, so their history is never removed. Observations saved before this was added only have history from their next change.
+
+**Possible duplicates.** When a complete observation is saved with the same category, location (site, or typed location name ignoring case), day (Walgett time) and creator as another complete observation, it is flagged as a possible duplicate. Both are kept. A pair is only flagged once, even if one of them is edited later.
+
+**Review list.** Supervisors and administrators only (403 for Rangers):
+
+| Method | Path | What it does |
+| --- | --- | --- |
+| `GET` | `/reviews` | Open flags, newest first. Each has `reason` (`sync_conflict` or `possible_duplicate`), the `observation` it is about, `historyId` (the version that was not kept) or `duplicateOfId` (the observation it looks like) |
+| `POST` | `/reviews/:id/resolve` | Marks a flag as looked at. Any fix is made by editing or deleting the observation as usual |
 
 ## Testing
 
@@ -184,6 +221,8 @@ The schema is defined in `server/db/schema.ts`. Column names are camelCase in Ty
 | `observation_staff` | Staff present for each observation |
 | `photos` | Photo records. The images themselves will be stored in Supabase Storage |
 | `sessions` | Login sessions: the user, a SHA-256 hash of the session token, and when it expires |
+| `observation_history` | A copy of each observation every time it is saved, with who changed it and the version. Append only |
+| `review_flags` | Sync conflicts and possible duplicates waiting for a supervisor, and who resolved them |
 
 How it is designed:
 
@@ -197,7 +236,7 @@ How it is designed:
 
 `updated_at` and `server_updated_at` are updated by Drizzle when rows are changed through the app. Changes made directly in SQL do not update them.
 
-Planned additions: an edit history table and review flags for conflicts and duplicates (W18DAPPLE-24).
+Migration `0003_observation_history` includes a hand written trigger that makes `observation_history` append only. Drizzle does not track triggers, so it will not appear in the schema snapshot.
 
 ### Changing the schema
 

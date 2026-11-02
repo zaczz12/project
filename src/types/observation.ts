@@ -69,6 +69,30 @@ export type Observation = {
   createdAt: string
   updatedAt: string
   version: number
+  // Only on the response to an edit that clashed with a change made elsewhere (W18DAPPLE-24)
+  conflict?: SyncConflict
+}
+
+export type SyncConflict = {
+  // Whose edit is now the current version
+  kept: 'yours' | 'theirs'
+  reviewFlagId: string
+  // Names the observation and says what happened, can be shown as is
+  message: string
+}
+
+// One saved version of an observation. Only supervisors and administrators can see these.
+export type HistoryEntry = {
+  id: string
+  observationId: string
+  version: number
+  // conflict_copy is an edit that lost a sync conflict and was not applied
+  action: 'created' | 'updated' | 'deleted' | 'conflict_copy'
+  snapshot: Record<string, unknown>
+  changedBy: string
+  changedByName: string
+  changedAt: string
+  recordedAt: string
 }
 
 export type ObservationForm = {
@@ -108,4 +132,7 @@ export type CreateSpeciesInput = {
 
 export type UpdateObservationInput = Partial<
   Omit<CreateObservationInput, 'id' | 'createdAt'>
->
+> & {
+  // The version the edit was made from, so the server can tell if someone else changed it since
+  baseVersion?: number
+}

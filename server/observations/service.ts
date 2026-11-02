@@ -1,6 +1,12 @@
 import { badRequest, conflict, forbidden, notFound } from '../errors.js'
 import type { PublicUser } from '../services/auth.service.js'
-import type { Observation, ObservationRepository, ObservationStatus } from './repository.js'
+import {
+  OBSERVATION_TIME_ZONE,
+  toSnapshot,
+  type Observation,
+  type ObservationRepository,
+  type ObservationStatus,
+} from './repository.js'
 import {
   missingRequiredFields,
   type CreateObservationInput,
@@ -13,6 +19,20 @@ type ReferenceFields = {
   siteId?: string | null
   staffIds?: string[]
 }
+
+// Changing any of these can make an observation match another one
+const DUPLICATE_FIELDS = ['status', 'categoryId', 'observedAt', 'siteId', 'locationName'] as const
+
+// Returned with the observation when an edit from a device clashed with a change made
+// elsewhere. The later edit is kept; the other one stays in the history and is flagged.
+export type SyncConflict = {
+  // Whose edit is now the current version
+  kept: 'yours' | 'theirs'
+  reviewFlagId: string
+  message: string
+}
+
+export type UpdateResult = Observation & { conflict?: SyncConflict }
 
 // The logged in user. Only the ID is needed until roles are checked (W18DAPPLE-3).
 export type CurrentUser = Pick<PublicUser, 'id'>
@@ -56,13 +76,23 @@ export class ObservationService {
       createdBy: user.id,
       updatedBy: user.id,
     })
+    await this.flagDuplicates(observation)
     return { observation, created: true }
   }
 
   // Edits an observation the user created. Used both to correct a saved
   // observation and to finish a draft.
-  async update(user: CurrentUser, id: string, input: UpdateObservationInput) {
+  //
+  // When the device sends baseVersion and the observation has changed since that version
+  // (e.g. edited offline on one iPad and online on another), the edit with the later
+  // updatedAt becomes current. The other one is kept in the history and flagged for a
+  // supervisor, and the response says what happened in `conflict`.
+  async update(user: CurrentUser, id: string, { baseVersion, ...input }: UpdateObservationInput): Promise<UpdateResult> {
     const existing = await this.findOwn(user, id)
+
+    if (baseVersion !== undefined && baseVersion > existing.version) {
+      throw badRequest('invalid_request', 'The version sent is newer than the saved observation.')
+    }
 
     if (existing.status === 'complete' && input.status === 'draft') {
       throw badRequest('complete_to_draft', 'A complete observation cannot be changed back to a draft.')
@@ -83,12 +113,65 @@ export class ObservationService {
       staffIds,
     })
 
-    return this.repo.update(id, {
-      ...input,
-      staffIds,
-      updatedBy: user.id,
-      updatedAt: input.updatedAt ?? new Date(),
+    const changes = { ...input, staffIds, updatedBy: user.id, updatedAt: input.updatedAt ?? new Date() }
+    const isConflict = baseVersion !== undefined && baseVersion < existing.version
+
+    // Their edit is later, so it stays current and this one only goes into the history
+    if (isConflict && changes.updatedAt <= existing.updatedAt) {
+      const copy = await this.repo.addHistory({
+        observationId: id,
+        version: baseVersion,
+        action: 'conflict_copy',
+        snapshot: toSnapshot({ ...merged, ...changes, staffIds: merged.staffIds }),
+        changedBy: user.id,
+        changedAt: changes.updatedAt,
+      })
+      const flag = await this.repo.addReviewFlag({ observationId: id, reason: 'sync_conflict', historyId: copy.id })
+      return { ...existing, conflict: await this.conflict(existing, 'theirs', flag.id) }
+    }
+
+    // Saved only if nobody else saved in the meantime, so two uploads cannot overwrite each other
+    const updated = await this.repo.update(id, changes, existing.version)
+    if (!updated) {
+      throw conflict('version_changed', 'This observation was changed while your changes were being saved. Please try again.')
+    }
+    if (DUPLICATE_FIELDS.some((field) => field in input)) {
+      await this.flagDuplicates(updated)
+    }
+    if (!isConflict) return updated
+
+    // This edit is later. The version it replaced is already in the history.
+    const replaced = (await this.repo.listHistory(id)).find(
+      (h) => h.version === existing.version && h.action !== 'conflict_copy',
+    )
+    const flag = await this.repo.addReviewFlag({
+      observationId: id,
+      reason: 'sync_conflict',
+      historyId:
+        replaced?.id ??
+        // Observations saved before history was recorded have no entry yet
+        (
+          await this.repo.addHistory({
+            observationId: id,
+            version: existing.version,
+            action: 'conflict_copy',
+            snapshot: toSnapshot(existing),
+            changedBy: existing.updatedBy,
+            changedAt: existing.updatedAt,
+          })
+        ).id,
     })
+    return { ...updated, conflict: await this.conflict(updated, 'yours', flag.id) }
+  }
+
+  // Every saved version of the observation, oldest first, including deleted observations
+  // and edits that lost a sync conflict. The route only lets supervisors and administrators in.
+  async history(id: string) {
+    const observation = await this.repo.findById(id)
+    if (!observation) {
+      throw notFound('This observation could not be found.')
+    }
+    return this.repo.listHistory(id)
   }
 
   // The app asks the user to confirm before calling this
@@ -108,6 +191,44 @@ export class ObservationService {
       throw forbidden('You can only view or change observations you created.')
     }
     return observation
+  }
+
+  // Observations that look like the same record entered twice are flagged for a
+  // supervisor to decide. Nothing is merged or deleted automatically.
+  private async flagDuplicates(observation: Observation) {
+    for (const otherId of await this.repo.findPossibleDuplicates(observation)) {
+      // A pair a supervisor has already looked at is not flagged again on every edit
+      if (await this.repo.duplicateFlagExists(observation.id, otherId)) continue
+      await this.repo.addReviewFlag({ observationId: observation.id, reason: 'possible_duplicate', duplicateOfId: otherId })
+    }
+  }
+
+  private async conflict(observation: Observation, kept: SyncConflict['kept'], reviewFlagId: string): Promise<SyncConflict> {
+    const label = await this.describe(observation)
+    const message =
+      kept === 'yours'
+        ? `${label} was also changed by someone else. Your changes were kept because they were made later. The other version is saved in its history for a supervisor to review.`
+        : `${label} was changed by someone else after you edited it, so their changes were kept. Your version is saved in its history for a supervisor to review.`
+    return { kept, reviewFlagId, message }
+  }
+
+  // e.g. "The Bird Survey at Bird Survey Site 1 on 9 Oct 2026"
+  private async describe(observation: Observation) {
+    const names = await this.repo.findNames(observation)
+    const place = names.site ?? observation.locationName
+    const day = observation.observedAt?.toLocaleDateString('en-AU', {
+      timeZone: OBSERVATION_TIME_ZONE,
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric',
+    })
+    return [
+      names.category ? `The ${names.category} observation` : 'An observation',
+      place && `at ${place}`,
+      day && `on ${day}`,
+    ]
+      .filter(Boolean)
+      .join(' ')
   }
 
   private checkComplete(fields: Parameters<typeof missingRequiredFields>[0]) {
