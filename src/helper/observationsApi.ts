@@ -1,7 +1,7 @@
 import { apiRequest, isNetworkError } from './api'
 import { deviceStorageAvailable, offlineDb, type ReferenceKey } from './offlineDb'
 
-import type { ActivityCategory, CreateObservationInput, HistoryEntry, MonitoringSite, Observation, CompletionStatus, StaffMember, UpdateObservationInput } from '../types/observation'
+import type { ActivityCategory, CreateObservationInput, CreateSpeciesInput, HistoryEntry, MonitoringSite, Observation, CompletionStatus, SpeciesOption, StaffMember, UpdateObservationInput } from '../types/observation'
 
 // Lists for the observation form. Every successful load is copied to the device, and the
 // copy is used when the server cannot be reached, so forms can be filled in offline.
@@ -35,6 +35,9 @@ export const getSites = () =>
 export const getStaff = () =>
   cachedList<StaffMember>('staff', '/staff')
 
+export const getSpecies = () =>
+  apiRequest<SpeciesOption[]>('/species')
+
 // The current user's observations, most recently edited first. ?status=draft or ?status=complete filters them
 export const getObservations = (status?: CompletionStatus) =>
   apiRequest<Observation[]>(`/observations${status ? `?status=${status}` : ''}`)
@@ -46,6 +49,12 @@ export const getObservation = (id: string) =>
 // Saves a new observation (draft or complete). Returns 201, or 200 if this ID was already uploaded
 export const createObservation = (body: CreateObservationInput) =>
   apiRequest<Observation>('/observations', {
+    method: 'POST',
+    body: JSON.stringify(body),
+  })
+
+export const createSpecies = (body: CreateSpeciesInput) =>
+  apiRequest<SpeciesOption>('/species', {
     method: 'POST',
     body: JSON.stringify(body),
   })

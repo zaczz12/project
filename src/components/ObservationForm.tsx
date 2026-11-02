@@ -1,23 +1,38 @@
-import type { ActivityCategory, MonitoringSite, ObservationForm as ObservationFormValues, StaffMember } from '../types/observation'
+import type {
+  ActivityCategory,
+  FieldDefinition,
+  MonitoringSite,
+  ObservationForm as ObservationFormValues,
+  SpeciesOption,
+  StaffMember,
+} from '../types/observation'
+
 import CoordinateInput from './Coordinate'
+import { activityButtonStyle, DisplayField, subPanelStyle } from '../helper/ActivityHelper.tsx'
 
 type Props = {
   categories: ActivityCategory[]
   staff: StaffMember[]
   sites: MonitoringSite[]
   form: ObservationFormValues
-  onChange: (form: ObservationFormValues) => void
+  onChange: (form: ObservationFormValues) => void,
+  species: SpeciesOption[]
+  onCreateSpecies?: (
+    commonName: string,
+    speciesGroup: 'bird' | 'turtle' | 'other',
+    fieldKey?: string,
+  ) => Promise<SpeciesOption | null> | SpeciesOption | null
 }
 
-const inputStyle = 'w-full min-w-0 rounded-md border border-[#c7cbc5] bg-white px-3 py-2.5 text-sm text-[#202820] outline-none transition focus:border-[#36553a] focus:ring-2 focus:ring-[#36553a]/20'
+export const inputStyle = 'w-full min-w-0 rounded-md border border-[#c7cbc5] bg-white px-3 py-2.5 text-sm text-[#202820] outline-none transition focus:border-[#36553a] focus:ring-2 focus:ring-[#36553a]/20 h-10'
 
-const labelStyle = 'mb-1.5 block text-xs font-semibold text-[#333a32]'
+export const labelStyle = 'mb-1.5 block text-xs font-semibold text-[#333a32]'
 
 const panelStyle = 'overflow-hidden rounded-xl border border-[#dfe4dc] bg-[#d7d7d7]'
 
 const panelHeadingStyle = 'bg-[#e5ebe1] px-4 py-3 text-base font-bold text-[#1c291e]'
 
-export default function ObservationForm({ categories, staff, sites, form, onChange }: Props) {
+export default function ObservationForm({ categories, staff, sites, form, onChange, species, onCreateSpecies }: Props) {
   const selectedCategory = categories.find(
     (item) => item.id === form.categoryId
   )
@@ -27,6 +42,16 @@ export default function ObservationForm({ categories, staff, sites, form, onChan
     value: ObservationFormValues[K],
   ) {
     onChange({ ...form, [field]: value })
+  }
+  
+  function updateActivityFields(key: string, value: unknown) {
+    onChange({
+      ...form,
+      data: {
+        ...(form.data ?? {}),
+        [key]: value,
+      },
+    })
   }
 
   function selectStaff(id: string) {
@@ -56,22 +81,21 @@ export default function ObservationForm({ categories, staff, sites, form, onChan
     )
   }
 
+  // Check if the category has fields to display
+  const categoryFields = (selectedCategory?.fields ?? []) as FieldDefinition[]
+
+
   return (
     <div className="space-y-4">
 
       {/* Activity details */}
+      
       <section className={panelStyle}>
         <h2 className={panelHeadingStyle}>
-          {selectedCategory
-            ? `${selectedCategory.name} details`
-            : 'Activity details'}
+          {selectedCategory ? `${selectedCategory.name} details` : 'Activity details'}
         </h2>
-
         <div className="px-3 py-4 sm:px-5">
-          <label className={labelStyle}>
-            Activity category
-          </label>
-
+          <label className={labelStyle}>Activity category</label>
           <select
             className={inputStyle}
             value={form.categoryId ?? ''}
@@ -79,25 +103,38 @@ export default function ObservationForm({ categories, staff, sites, form, onChan
               const selected = categories.find(
                 (item) => item.id === event.target.value
               )
-
               onChange({
                 ...form,
                 categoryId: selected?.id ?? null,
-                categoryVersionId: selected?.categoryVersionId ?? null,
+                categoryVersionId:
+                  selected?.categoryVersionId ?? null,
               })
             }}
           >
             <option value="">Select an activity</option>
-
             {categories.map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.name}
-              </option>
+              <option key={item.id} value={item.id}>{item.name}</option>
             ))}
           </select>
 
           {selectedCategory?.description && (
             <p className="mt-2 text-xs text-[#505c51]">{selectedCategory.description}</p>
+          )}
+            {selectedCategory && categoryFields.length > 0 && (
+            <div className="mt-4 space-y-4">
+              {categoryFields.map((field) => (
+                <div key={field.key}>
+                  <label className={labelStyle}>{field.label}</label>
+                  <DisplayField
+                    field={field}
+                    value={form.data?.[field.key]}
+                    onValueChange={(value) => updateActivityFields(field.key, value)}
+                    species={species}
+                    onCreateSpecies={onCreateSpecies}
+                  />
+                </div>
+              ))}
+            </div>
           )}
         </div>
       </section>
@@ -200,47 +237,50 @@ export default function ObservationForm({ categories, staff, sites, form, onChan
           </div>
 
           {/* GPS and manual coordinates */}
-          <div className="rounded-lg border border-[#c7cbc5] bg-[#e8e9e7] p-3">
-
-            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-              <p className="text-xs font-semibold text-[#333a32]">Coordinates</p>
-
-              <button
-                type="button"
-                onClick={gpsLocation}
-                className="inline-flex cursor-pointer items-center rounded-md border border-[#9cae9b] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#36553a] transition hover:bg-[#f1f6ef] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#36553a]"
-              >
-                Get Current Coordinates
-              </button>
+          <p className={labelStyle}>Coordinates</p>
+          <div className={`${subPanelStyle} flex flex-col gap-4`}>
+            <div className='flex flex-col sm:flex-row gap-4'>
+              <div className='flex-1 flex flex-col gap'>
+                <div>
+                  <CoordinateInput
+                    label='Latitude'
+                    id="latitude-value"
+                    value={form.latitude}
+                    min={-90}
+                    max={90}
+                    onChange={(value) =>
+                      updateField('latitude', value)
+                    }
+                  />
+                </div>
+              </div>
+              <div className='flex-1 flex flex-col gap'>
+                <div>
+                  <CoordinateInput
+                    id="longitude-value"
+                    label="Longitude"
+                    value={form.longitude}
+                    min={-180}
+                    max={180}
+                    onChange={(value) =>
+                      updateField('longitude', value)
+                    }
+                  />
+                </div>
+              </div>
             </div>
-
-            <div className="grid grid-cols-2 gap-3 [&_input]:mt-1 [&_input]:w-full [&_input]:min-w-0 [&_input]:rounded-md [&_input]:border [&_input]:border-[#c7cbc5] [&_input]:bg-white [&_input]:px-3 [&_input]:py-2.5 [&_input]:text-sm [&_input]:outline-none [&_input:focus]:border-[#36553a] [&_input:focus]:ring-2 [&_input:focus]:ring-[#36553a]/20 [&_label]:text-xs [&_label]:font-semibold [&_label]:text-[#333a32]">
-
-              <CoordinateInput
-                id="latitude-value"
-                label="Latitude: "
-                value={form.latitude}
-                min={-90}
-                max={90}
-                onChange={(value) =>
-                  updateField('latitude', value)
-                }
-              />
-
-              <CoordinateInput
-                id="longitude-value"
-                label="Longitude: "
-                value={form.longitude}
-                min={-180}
-                max={180}
-                onChange={(value) =>
-                  updateField('longitude', value)
-                }
-              />
-            </div>
+            
+            <button
+              type="button"
+              onClick={gpsLocation}
+              className={`${activityButtonStyle} w-fit`}
+            >
+              Get Current Coordinates
+            </button>
           </div>
         </div>
       </section>
+
 
       {/* Notes */}
       <section className={panelStyle}>

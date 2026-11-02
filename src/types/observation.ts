@@ -1,5 +1,32 @@
 export type CompletionStatus = 'draft' | 'complete' | 'unsynced draft' | 'unsynced complete'
 
+export type FieldOption = {
+  value: string
+  label: string
+}
+
+export type SpeciesOption = {
+  id: string
+  group: 'bird' | 'turtle' | 'other'
+  commonName: string
+  scientificName: string | null
+}
+
+export type FieldDefinition = {
+  key: string
+  label: string
+  type: 'text' | 'number' | 'boolean' | 'select' | 'date' | 'time' | 'photo' | 'species' | 'group'
+  required?: boolean
+  requiredWhen?: { field: string; equals: string }
+  min?: number
+  max?: number
+  unit?: string
+  options?: FieldOption[]
+  speciesGroup?: 'bird' | 'turtle' | 'other'
+  repeatable?: boolean
+  fields?: FieldDefinition[]
+}
+
 export type ActivityCategory = {
   id: string
   name: string
@@ -7,7 +34,7 @@ export type ActivityCategory = {
   isBuiltIn: boolean
   categoryVersionId: string
   version: number
-  fields: unknown
+  fields: FieldDefinition[]
 }
 
 export type StaffMember = {
@@ -78,6 +105,7 @@ export type ObservationForm = {
   latitude?: number
   longitude?: number
   notes: string
+  data: Record<string, unknown>
 }
 
 export type CreateObservationInput = {
@@ -95,6 +123,11 @@ export type CreateObservationInput = {
   data: Record<string, unknown>
   createdAt: string
   updatedAt: string
+}
+
+export type CreateSpeciesInput = {
+  commonName: string
+  group: 'bird' | 'turtle' | 'other'
 }
 
 export type UpdateObservationInput = Partial<
