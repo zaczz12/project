@@ -156,7 +156,7 @@ export default function ObservationEnter() {
       if (fieldError) { setError(fieldError); return }
     }
 
-    if (navigator.onLine) {
+    if (navigator.onLine && !localRecord) {
       const speciesValidationError = validateOnlineSpeciesEntries(selectedCategory?.fields ?? [], form.data ?? {}, species)
       if (speciesValidationError && status === 'complete') {
         setError(speciesValidationError)

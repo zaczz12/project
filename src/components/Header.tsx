@@ -9,7 +9,8 @@ const ROLE_LABELS = { ranger: 'Ranger', supervisor: 'Supervisor', administrator:
 
 export default function Header() {
   const { user, logout } = useAuth()
-  const { pending } = useSync()
+  const { pending, failed } = useSync()
+  const unsent = pending + failed
   const navigate = useNavigate()
   const { pathname } = useLocation()
   const [open, setOpen] = useState(false)
@@ -37,7 +38,7 @@ export default function Header() {
   }, [open])
 
   async function handleLogout() {
-    if (pending && !window.confirm(`${pending} ${pending === 1 ? 'observation has' : 'observations have'} not been uploaded yet. They stay on this device and upload when you log in again. Log out anyway?`)) return
+    if (unsent && !window.confirm(`${unsent} ${unsent === 1 ? 'observation has' : 'observations have'} not been uploaded yet. They stay on this device and upload when you log in again. Log out anyway?`)) return
     setLoggingOut(true)
     await logout()
     navigate('/login', { replace: true })

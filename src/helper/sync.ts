@@ -46,7 +46,7 @@ function deviceCopy(saved: Observation): offlineObservation {
 async function storeSynced(saved: Observation, sent: offlineObservation) {
   await offlineDb.transaction('rw', offlineDb.observations, async () => {
     const current = await offlineDb.observations.get(saved.id)
-    if (current && current.updatedAt !== sent.updatedAt) {
+    if (current && (current.updatedAt !== sent.updatedAt || current.deleted)) {
       await offlineDb.observations.update(saved.id, { baseVersion: saved.version })
       return
     }
