@@ -1,4 +1,4 @@
-export type CompletionStatus = 'draft' | 'complete' | 'unsynced draft' | 'unsynced complete'
+export type CompletionStatus = 'draft' | 'complete'
 
 export type FieldOption = {
   value: string

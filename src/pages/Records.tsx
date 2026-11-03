@@ -37,7 +37,7 @@ function formatDateTime(value: string | null | undefined) {
 }
 
 const isPending = (obs: LocalObservation) => obs.syncStatus === 'pending'
-const isDraft = (obs: LocalObservation) => obs.status === 'draft' || obs.status === 'unsynced draft'
+const isDraft = (obs: LocalObservation) => obs.status === 'draft'
 
 // Same styles as the observation form (ObservationForm.tsx and ObservationEnter.tsx)
 const panelStyle = 'overflow-hidden rounded-xl border border-[#dfe4dc] bg-[#d7d7d7]'
@@ -98,17 +98,8 @@ export default function RecordList() {
             dbObservations.map((obs): [string, LocalObservation] => [obs.id, obs])
           )
 
-          // To this (keep syncStatus):
           for (const local of localRecords) {
-            if (local.syncStatus === 'pending' || !merged.has(local.id)) {
-              merged.set(local.id, local)
-            } else {
-              // Check if still pending. WILL NEED TO UPDATE IN SPRINT 2
-              const existing = merged.get(local.id)
-              if (existing && local.syncStatus === 'pending') {
-                merged.set(local.id, { ...existing, syncStatus: 'pending' })
-              }
-            }
+            if (local.syncStatus !== 'synced' || !merged.has(local.id)) merged.set(local.id, local)
           }
           if (!cancelled) setObservations(Array.from(merged.values()))
         } catch {

@@ -87,7 +87,7 @@ export default function RecentObservations() {
       {items.map((obs) => {
         const activity = (obs.categoryId && categoryNames.get(obs.categoryId)) || 'No activity selected'
         const place = (obs.siteId && siteNames.get(obs.siteId)) || obs.locationName || 'No location'
-        const draft = obs.status === 'draft' || obs.status === 'unsynced draft'
+        const draft = obs.status === 'draft'
         const pending = obs.syncStatus === 'pending'
 
         return (
