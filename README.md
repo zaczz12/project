@@ -90,6 +90,7 @@ server/       Backend code
     validation.ts  Request body checks and the rules for a complete observation
     service.ts     Business rules (drafts, ownership, editing, deleting)
     repository.ts  Database queries, behind an interface so the service can be tested without a database
+  users/         The /api/users routes for administrators, laid out the same way as observations/
   db/
     client.ts   Database connection (Drizzle + postgres.js)
     schema.ts   All tables, defined in TypeScript
@@ -119,7 +120,7 @@ These will be cached on the device for offline use in W18DAPPLE-28.
 
 | Method | Path | What it does |
 | --- | --- | --- |
-| `GET` | `/observations` | The current user's observations, most recently edited first. `?status=draft` or `?status=complete` filters them |
+| `GET` | `/observations` | The observations the user can see (see Roles), most recently edited first. `?status=draft` or `?status=complete` filters them |
 | `GET` | `/observations/:id` | One observation, with everything recorded for it |
 | `POST` | `/observations` | Saves a new observation (draft or complete). Returns 201, or 200 if this ID was already uploaded |
 | `PATCH` | `/observations/:id` | Edits an observation. Only the fields sent are changed. Also used to finish a draft |
@@ -129,7 +130,7 @@ The observation's `id`, `createdAt` and `updatedAt` come from the device, since 
 
 A draft can be saved with nothing filled in. Saving with `"status": "complete"` (or changing a draft to complete) needs an activity category (`categoryId` and `categoryVersionId`), `observedAt`, at least one ID in `staffIds`, and either a `siteId` or a typed `locationName`. Otherwise the response is 400 with the missing fields in `details.missing`. A complete observation cannot be turned back into a draft.
 
-Rangers can only view, edit and delete observations they created (403 otherwise). Deleted observations return 404.
+Rangers can only view, edit and delete observations they created (403 otherwise). Supervisors and administrators can view, edit and delete everyone's. Deleted observations return 404.
 
 Errors use the same format as the auth routes: `{ "error": "<code>", "message": "<text>" }`, sometimes with a `details` field. Check `error` in code; `message` can be shown to the user as is.
 
@@ -146,6 +147,32 @@ Errors use the same format as the auth routes: `{ "error": "<code>", "message": 
 | `not_permitted` | 403 | The observation belongs to someone else |
 | `not_found` | 404 | The observation does not exist or was deleted |
 | `duplicate_id` | 409 | Another user's observation already has this ID |
+
+### Users
+
+Administrators only. Other roles get 403 `not_permitted`.
+
+| Method | Path | What it does |
+| --- | --- | --- |
+| `GET` | `/users` | Every staff account, including deactivated ones |
+| `POST` | `/users` | Creates an account. Returns 201 |
+| `PATCH` | `/users/:id` | Changes `displayName`, `email`, `role` or `isActive`. Only the fields sent are changed |
+| `PUT` | `/users/:id/password` | Sets a new password. Body `{ password, temporary }` |
+
+The body for `POST /users` is `{ username, displayName, email, role, password, temporary }`. `email` is optional and `role` defaults to `ranger`. Usernames are 3 to 30 lowercase letters, numbers or underscores.
+
+`temporary` defaults to `true`, which makes the user choose their own password when they next log in. Send `false` to give someone a password they keep, for example a Ranger who would find choosing one hard.
+
+Each route returns the account as `{ id, username, displayName, email, role, isActive, mustChangePassword, createdAt }`. Password hashes are never sent.
+
+Deactivating someone or resetting their password logs them out on every device. Administrators cannot deactivate themselves or remove their own administrator role.
+
+| Code | Status | When |
+| --- | --- | --- |
+| `weak_password` | 400 | The password breaks the password rules (see Authentication) |
+| `cannot_change_own_account` | 400 | An administrator tried to deactivate or demote themselves |
+| `not_found` | 404 | The user does not exist |
+| `username_taken` | 409 | The username or email is already in use |
 
 ## Testing
 
@@ -304,13 +331,31 @@ How it works:
 - **Temporary passwords.** While `must_change_password` is true, the user can only use `/auth/me` and `/auth/change-password`; every other route returns 403 `password_change_required`.
 - **New passwords** need at least 8 characters, spaces allowed, and are refused if they are very common or the same as the username. There are no "must include a symbol" rules, since several words together are easier to remember and harder to guess.
 
-**Creating users.** Run `npm run user:create` (needs `DATABASE_URL` in `.env`). It asks for the username, display name, role and password and saves the password as a bcrypt hash. Running it with an existing username resets that user's password. Do not add users with the Insert button in Supabase: `password_hash` must be a bcrypt hash, so a password typed there can never log in.
+### Roles
 
-**Protecting routes.** Every route added in `createApp` after `requireAuth` needs a login, so new routes are protected by default. Inside a route, `c.get('auth').user` is the logged in user. For role checks (W18DAPPLE-3) add `requireRole`:
+There is no public sign up. Every account has one of three roles:
+
+| Role | Can do |
+| --- | --- |
+| `ranger` | Record observations, and view, edit and delete their own |
+| `supervisor` | Everything a Ranger can, for everyone's observations |
+| `administrator` | Everything a supervisor can, and manage staff accounts |
+
+**Creating users.** Administrators add staff on the Manage users page (`/users`, in the profile menu). From there they can also change roles, reset passwords and deactivate accounts. A new account or reset password can be temporary, so the user chooses their own at next login, or one they keep.
+
+To create the first administrator, run `npm run user:create` (needs `DATABASE_URL` in `.env`). It asks for the username, display name, role and password and saves the password as a bcrypt hash. Running it with an existing username resets that user's password. Do not add users with the Insert button in Supabase: `password_hash` must be a bcrypt hash, so a password typed there can never log in.
+
+**Protecting routes.** Every route added in `createApp` after `requireAuth` needs a login, so new routes are protected by default. Inside a route, `c.get('auth').user` is the logged in user. For role checks add `requireRole`, which returns 403 `not_permitted` for other roles:
 
 ```ts
-app.get('/observations', listObservations)                         // any logged in user
-app.post('/users', requireRole('administrator'), createUser)       // administrators only
+routes.use('*', requireRole('administrator'))                 // every route in this group
+routes.get('/report', requireRole('supervisor', 'administrator'), getReport)  // one route
+```
+
+On the frontend, wrap a page in `RequireRole` so other roles see "Not permitted":
+
+```tsx
+<Route path="/users" element={<RequireRole roles={['administrator']}><ManageUsers /></RequireRole>} />
 ```
 
 **Offline.** The server can only check a session when the device is online. After logging in, the frontend should keep the returned `user` and `expiresAt` on the device so the app can be used offline. When it syncs and gets a 401, the session has expired: keep the pending observations and ask the user to log in again (W18DAPPLE-1 AC7).
