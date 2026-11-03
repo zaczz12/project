@@ -29,6 +29,7 @@ export default function ObservationEnter() {
   const [loadError, setLoadError] = useState('')
   const [error, setError] = useState('')
   const [savedStatus, setSavedStatus] = useState<CompletionStatus | null>(null)
+  const [speciesNote, setSpeciesNote] = useState('')
   // Set when the observation being edited has changes on this device that are not uploaded yet
   const [localRecord, setLocalRecord] = useState<offlineObservation | null>(null)
   // The uploaded observation that was opened. Its version lets the server detect
@@ -224,6 +225,12 @@ export default function ObservationEnter() {
     if (!name) {
       return null
     }
+    // The typed name is kept, and sync adds it to the species list before uploading the observation
+    const addLater = () => {
+      setSpeciesNote(`'${name}' will be added to the species list when you are back online.`)
+      return null
+    }
+    if (!navigator.onLine) return addLater()
     try {
       const newSpecies = await createSpecies({ commonName: name, group: group })
       setSpecies((curr) => {
@@ -245,6 +252,7 @@ export default function ObservationEnter() {
       return newSpecies
     } 
     catch (err) {
+      if (isNetworkError(err)) return addLater()
       console.error('Species not created', err)
       return null
     }
@@ -261,6 +269,10 @@ export default function ObservationEnter() {
 
       {error && (
         <p role="alert" className="validation-error">{error}</p>
+      )}
+
+      {speciesNote && (
+        <p role="status" className="rounded-xl bg-[#f0f2ef] px-4 py-3 text-sm text-[#52634f]">{speciesNote}</p>
       )}
 
       {loadError && (

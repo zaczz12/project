@@ -1,14 +1,14 @@
 import { useState, useEffect } from 'react'
-import { CalendarDays, ChevronDown, ChevronUp, CircleCheck, CirclePlus, CloudCheck, CloudOff, FilePen, MapPin, NotepadText, Pencil, Trash2, TriangleAlert, Users } from 'lucide-react'
+import { CalendarDays, ChevronDown, ChevronUp, CircleCheck, CirclePlus, CloudAlert, CloudCheck, CloudOff, FilePen, MapPin, NotepadText, Pencil, Trash2, TriangleAlert, Users } from 'lucide-react'
 import { Link, useLocation } from 'react-router-dom'
 import { deleteObservation, getCategories, getObservations, getSites, getStaff } from '../helper/observationsApi'
 import { errorMessage, isNetworkError } from '../helper/api'
 import type { Observation } from '../types/observation'
 import { useAuth } from '../auth/AuthContext'
 import { offlineDb } from '../helper/offlineDb'
-import { storeServerCopies, syncEvents } from '../helper/sync'
+import { storeServerCopies, syncEvents, syncNow } from '../helper/sync'
 
-type LocalObservation = Observation & { syncStatus?: string; baseVersion?: number; deleted?: boolean }
+type LocalObservation = Observation & { syncStatus?: string; baseVersion?: number; deleted?: boolean; lastError?: string }
 
 // ID to name lookups for showing activity, site and staff names instead of IDs
 type Names = {
@@ -38,6 +38,7 @@ function formatDateTime(value: string | null | undefined) {
 }
 
 const isPending = (obs: LocalObservation) => obs.syncStatus === 'pending'
+const isFailed = (obs: LocalObservation) => obs.syncStatus === 'failed'
 const newestFirst = (a: LocalObservation, b: LocalObservation) => (b.updatedAt ?? '').localeCompare(a.updatedAt ?? '')
 const isDraft = (obs: LocalObservation) => obs.status === 'draft'
 
@@ -67,6 +68,7 @@ export default function RecordList() {
   )
   const [openId, setOpenId] = useState<string | null>(null)
   const [deletingId, setDeletingId] = useState<string | null>(null)
+  const [retryingId, setRetryingId] = useState<string | null>(null)
   const [refresh, setRefresh] = useState(0)
 
   useEffect(() => {
@@ -134,6 +136,28 @@ export default function RecordList() {
 
     return () => { cancelled = true }
   }, [user, authLoading, refresh])
+
+  // For when the problem was fixed elsewhere, e.g. an archived site was restored
+  async function handleRetry(obs: LocalObservation) {
+    if (!user) return
+    setRetryingId(obs.id)
+    setNotice(null)
+    setError(null)
+    try {
+      await offlineDb.observations.update(obs.id, { syncStatus: 'pending', lastError: undefined })
+      const result = await syncNow(user.id)
+      if (result.needsLogin) setError('Your login has expired. Log in again to upload.')
+      else if (result.offline) {
+        setNotice('No connection. It will upload when you are back online.')
+        setNoticeIsWarning(true)
+      }
+      setRefresh((count) => count + 1)
+    } catch (err) {
+      setError(errorMessage(err))
+    } finally {
+      setRetryingId(null)
+    }
+  }
 
   async function handleDelete(obs: LocalObservation) {
     if (!window.confirm('Delete this observation? This cannot be undone.')) return
@@ -238,10 +262,16 @@ export default function RecordList() {
                       <FilePen size={14} aria-hidden="true" />Draft
                     </span>
                   )}
-                  <span className={`${badgeStyle} ${isPending(obs) ? 'border border-[#e8b49c] bg-[#fde2d6] text-[#8a3413]' : 'border border-[#9cae9b] bg-white text-[#36553a]'}`}>
-                    {isPending(obs) ? <CloudOff size={14} aria-hidden="true" /> : <CloudCheck size={14} aria-hidden="true" />}
-                    Sync status: {isPending(obs) ? 'Pending' : 'Synced'}
-                  </span>
+                  {isFailed(obs) ? (
+                    <span className={`${badgeStyle} border border-[#d8a99b] bg-[#fbeceb] text-[#a3261c]`}>
+                      <CloudAlert size={14} aria-hidden="true" />Sync status: Failed
+                    </span>
+                  ) : (
+                    <span className={`${badgeStyle} ${isPending(obs) ? 'border border-[#e8b49c] bg-[#fde2d6] text-[#8a3413]' : 'border border-[#9cae9b] bg-white text-[#36553a]'}`}>
+                      {isPending(obs) ? <CloudOff size={14} aria-hidden="true" /> : <CloudCheck size={14} aria-hidden="true" />}
+                      Sync status: {isPending(obs) ? 'Pending' : 'Synced'}
+                    </span>
+                  )}
                 </div>
 
                 <div className="space-y-3 px-3 py-4 sm:px-5">
@@ -250,6 +280,16 @@ export default function RecordList() {
                     <p className="flex items-center gap-2"><MapPin size={16} className="shrink-0 text-[#36553a]" aria-hidden="true" />Site: {place}</p>
                   </div>
                   {obs.notes && <p className="line-clamp-2 text-sm text-[#202820]">{obs.notes}</p>}
+
+                  {isFailed(obs) && (
+                    <div className="flex flex-wrap items-center gap-2 rounded-lg border border-[#d8a99b] bg-[#fff2eb] px-3 py-2.5 text-sm text-[#a3261c]">
+                      <TriangleAlert size={16} className="shrink-0" aria-hidden="true" />
+                      <span className="mr-auto">Could not upload: {obs.lastError || 'the server rejected it.'}</span>
+                      <button type="button" disabled={retryingId === obs.id} onClick={() => void handleRetry(obs)} className={secondaryButton}>
+                        {retryingId === obs.id ? 'Retrying…' : 'Retry upload'}
+                      </button>
+                    </div>
+                  )}
 
                   {open && (
                     <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 rounded-lg border border-[#c7cbc5] bg-[#e8e9e7] p-3 text-sm">

@@ -13,7 +13,7 @@ export type offlineObservation = Observation & {
 }
 
 // The lists the observation form needs, copied to the device for offline use
-export type ReferenceKey = 'categories' | 'sites' | 'staff'
+export type ReferenceKey = 'categories' | 'sites' | 'staff' | 'species'
 
 export type CachedList = {
   key: ReferenceKey

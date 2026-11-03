@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { ChevronRight, CloudOff, FilePen, NotepadText } from 'lucide-react'
+import { ChevronRight, CloudAlert, CloudOff, FilePen, NotepadText } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { getCategories, getObservations, getSites } from '../helper/observationsApi'
 import { deviceStorageAvailable, offlineDb } from '../helper/offlineDb'
@@ -102,6 +102,7 @@ export default function RecentObservations({ userId }: { userId?: string }) {
         const place = (obs.siteId && siteNames.get(obs.siteId)) || obs.locationName || 'No location'
         const draft = obs.status === 'draft'
         const pending = obs.syncStatus === 'pending'
+        const failed = obs.syncStatus === 'failed'
 
         return (
           <li key={obs.id}>
@@ -120,6 +121,11 @@ export default function RecentObservations({ userId }: { userId?: string }) {
                   {pending && (
                     <span className={`${badgeStyle} border border-[#e8b49c] bg-[#fde2d6] text-[#8a3413]`}>
                       <CloudOff size={14} aria-hidden="true" />Not uploaded
+                    </span>
+                  )}
+                  {failed && (
+                    <span className={`${badgeStyle} border border-[#d8a99b] bg-[#fbeceb] text-[#a3261c]`}>
+                      <CloudAlert size={14} aria-hidden="true" />Upload failed
                     </span>
                   )}
                 </span>

@@ -1,8 +1,8 @@
 import { apiRequest, ApiError, errorMessage, isNetworkError, loginCheck } from './api'
-import { createObservation, deleteObservation, getObservations, updateObservation } from './observationsApi'
-import { storeUploadedCategory, type DeviceCategory } from './categories'
+import { createObservation, createSpecies, deleteObservation, getObservations, getSpecies, updateObservation } from './observationsApi'
+import { categoryVersion, storeUploadedCategory, type DeviceCategory } from './categories'
 import { deviceStorageAvailable, offlineDb, type offlineObservation } from './offlineDb'
-import type { CreateObservationInput, Observation } from '../types/observation'
+import type { CreateObservationInput, FieldDefinition, Observation, SpeciesOption } from '../types/observation'
 
 export type SyncResult = {
   synced: number
@@ -64,6 +64,35 @@ export async function storeServerCopies(userId: string, list: Observation[]) {
     await offlineDb.observations.bulkDelete(removed.map((obs) => obs.id))
     await offlineDb.observations.bulkPut(list.filter((obs) => !unsent.has(obs.id)).map(deviceCopy))
   })
+}
+
+// Species typed in offline are still names. Each one is matched to a species with that name
+// (someone may have added it since) or added to the list, and replaced with its ID.
+async function speciesIds(fields: FieldDefinition[], data: Record<string, unknown>, known: SpeciesOption[]) {
+  const next = { ...data }
+  for (const field of fields) {
+    const value = next[field.key]
+    if (field.type === 'species' && typeof value === 'string' && value.trim() && !known.some((item) => item.id === value)) {
+      const name = value.trim()
+      let match = known.find((item) => item.commonName.toLowerCase() === name.toLowerCase())
+      if (!match) {
+        match = await createSpecies({ commonName: name, group: field.speciesGroup ?? 'other' })
+        known.push(match)
+      }
+      next[field.key] = match.id
+    } else if (field.type === 'group' && field.fields && value && typeof value === 'object') {
+      if (Array.isArray(value)) {
+        const items = []
+        for (const item of value) {
+          items.push(item && typeof item === 'object' ? await speciesIds(field.fields, item, known) : item)
+        }
+        next[field.key] = items
+      } else {
+        next[field.key] = await speciesIds(field.fields, value as Record<string, unknown>, known)
+      }
+    }
+  }
+  return next
 }
 
 // Returns the conflict message if the server had to choose between two edits
@@ -132,6 +161,8 @@ async function run(userId: string): Promise<SyncResult> {
       .filter((obs) => obs.createdBy === userId)
       .sort((a, b) => a.updatedAt.localeCompare(b.updatedAt))
 
+    let known: SpeciesOption[] | null = null
+
     for (const obs of queue) {
       const categoryError = obs.categoryVersionId && failedCategories.get(obs.categoryVersionId)
       if (categoryError) {
@@ -144,7 +175,13 @@ async function run(userId: string): Promise<SyncResult> {
       }
 
       try {
-        const conflict = await pushObservation(obs)
+        let upload = obs
+        if (!obs.deleted && obs.categoryVersionId) {
+          const category = await categoryVersion(obs.categoryVersionId)
+          known ??= await getSpecies()
+          upload = { ...obs, data: await speciesIds(category.fields, obs.data ?? {}, known) }
+        }
+        const conflict = await pushObservation(upload)
         result.synced++
         if (conflict) result.conflicts.push(conflict)
       } catch (err) {
