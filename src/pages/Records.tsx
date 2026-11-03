@@ -6,6 +6,7 @@ import { errorMessage } from '../helper/api'
 import type { Observation } from '../types/observation'
 import { useAuth } from '../auth/AuthContext'
 import { offlineDb } from '../helper/offlineDb'
+import { syncEvents } from '../helper/sync'
 
 type LocalObservation = Observation & { syncStatus?: string; baseVersion?: number; deleted?: boolean }
 
@@ -65,6 +66,13 @@ export default function RecordList() {
   )
   const [openId, setOpenId] = useState<string | null>(null)
   const [deletingId, setDeletingId] = useState<string | null>(null)
+  const [refresh, setRefresh] = useState(0)
+
+  useEffect(() => {
+    const reload = () => setRefresh((count) => count + 1)
+    syncEvents.addEventListener('change', reload)
+    return () => syncEvents.removeEventListener('change', reload)
+  }, [])
 
   useEffect(() => {
     // Check authorisation status
@@ -76,7 +84,7 @@ export default function RecordList() {
     // Get observations and set cancelled to false
     let cancelled = false
     async function fetchObservations() {
-    setIsLoading(true)
+    if (!refresh) setIsLoading(true)
     setError(null)
 
       try {
@@ -123,7 +131,7 @@ export default function RecordList() {
     fetchObservations()
 
     return () => { cancelled = true }
-  }, [user, authLoading])
+  }, [user, authLoading, refresh])
 
   async function handleDelete(obs: LocalObservation) {
     if (!window.confirm('Delete this observation? This cannot be undone.')) return

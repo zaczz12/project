@@ -11,7 +11,7 @@ export type SyncResult = {
   offline: boolean
 }
 
-// Fires 'change' after every sync so pages can reload what they show
+// Fires 'change' when a sync uploaded or failed something, so pages can reload what they show
 export const syncEvents = new EventTarget()
 
 let running: Promise<SyncResult> | null = null
@@ -119,17 +119,11 @@ export function syncNow(userId: string): Promise<SyncResult> {
     ? navigator.locks.request('observation-sync', () => run(userId))
     : run(userId)
 
-  running = locked.finally(() => {
-    running = null
-    syncEvents.dispatchEvent(new Event('change'))
-  })
+  running = locked
+    .then((result) => {
+      if (result.synced || result.failed) syncEvents.dispatchEvent(new Event('change'))
+      return result
+    })
+    .finally(() => { running = null })
   return running
-}
-
-export async function pendingCount(userId: string): Promise<number> {
-  if (!deviceStorageAvailable) return 0
-  return offlineDb.observations
-    .where('syncStatus').equals('pending')
-    .filter((obs) => obs.createdBy === userId)
-    .count()
 }

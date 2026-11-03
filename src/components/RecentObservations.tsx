@@ -3,6 +3,7 @@ import { ChevronRight, CloudOff, FilePen, NotepadText } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { getCategories, getObservations, getSites } from '../helper/observationsApi'
 import { deviceStorageAvailable, offlineDb } from '../helper/offlineDb'
+import { syncEvents } from '../helper/sync'
 import type { Observation } from '../types/observation'
 
 type Recent = Observation & { syncStatus?: string; deleted?: boolean }
@@ -50,6 +51,13 @@ export default function RecentObservations() {
   const [items, setItems] = useState<Recent[] | null>(null)
   const [categoryNames, setCategoryNames] = useState(new Map<string, string>())
   const [siteNames, setSiteNames] = useState(new Map<string, string>())
+  const [refresh, setRefresh] = useState(0)
+
+  useEffect(() => {
+    const reload = () => setRefresh((count) => count + 1)
+    syncEvents.addEventListener('change', reload)
+    return () => syncEvents.removeEventListener('change', reload)
+  }, [])
 
   useEffect(() => {
     let active = true
@@ -64,7 +72,7 @@ export default function RecentObservations() {
     return () => {
       active = false
     }
-  }, [])
+  }, [refresh])
 
   if (items === null) {
     return (
