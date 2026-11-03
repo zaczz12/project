@@ -11,6 +11,7 @@ import Records from './pages/Records'
 import Report from './pages/Report'
 import NewObservation from './pages/NewObservation'
 import ObservationEnter from './pages/ObservationEnter'
+import CategoryEditor from './pages/CategoryEditor'
 
 export default function App() {
   return (
@@ -28,6 +29,8 @@ export default function App() {
               <Route path="/report" element={<Report />} />
               <Route path="*" element={<Home />} />
               <Route path="/new-observation" element={<NewObservation />} />
+              <Route path="/categories/new" element={<CategoryEditor />} />
+              <Route path="/categories/:id/edit" element={<CategoryEditor />} />
               <Route path="/observations/new/:category" element={<ObservationEnter />} />
               <Route path="/observations/:id/edit" element={<ObservationEnter />} />
             </Route>
