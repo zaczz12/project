@@ -1,6 +1,5 @@
-import { apiRequest, ApiError, errorMessage, isNetworkError, loginCheck } from './api'
+import { ApiError, errorMessage, isNetworkError, loginCheck } from './api'
 import { createObservation, deleteObservation, updateObservation } from './observationsApi'
-import { storeUploadedCategory, type DeviceCategory } from './categories'
 import { deviceStorageAvailable, offlineDb, type offlineObservation } from './offlineDb'
 import type { CreateObservationInput, Observation } from '../types/observation'
 
@@ -78,55 +77,15 @@ async function pushObservation(obs: offlineObservation): Promise<string | undefi
   return saved.conflict?.message
 }
 
-// Categories go first, since observations made with a new category need it on the server
-async function pushCategories(): Promise<Map<string, string>> {
-  const failed = new Map<string, string>()
-  const pending = (await offlineDb.categories.toArray())
-    .filter((item) => item.pending)
-    .sort((a, b) => a.version - b.version)
-
-  for (const category of pending) {
-    if (category.lastError) {
-      failed.set(category.categoryVersionId, category.lastError)
-      continue
-    }
-    try {
-      const saved = await apiRequest<DeviceCategory>('/category-definitions', {
-        method: 'POST',
-        body: JSON.stringify({ ...category, pending: undefined, lastError: undefined }),
-      })
-      await storeUploadedCategory(saved)
-    } catch (err) {
-      if (loginCheck(err) || isNetworkError(err)) throw err
-      const message = errorMessage(err)
-      await offlineDb.categories.put({ ...category, lastError: message })
-      failed.set(category.categoryVersionId, message)
-    }
-  }
-  return failed
-}
-
 async function run(userId: string): Promise<SyncResult> {
   const result: SyncResult = { synced: 0, failed: 0, conflicts: [], needsLogin: false, offline: false }
 
   try {
-    const failedCategories = await pushCategories()
-
     const queue = (await offlineDb.observations.where('syncStatus').equals('pending').toArray())
       .filter((obs) => obs.createdBy === userId)
       .sort((a, b) => a.updatedAt.localeCompare(b.updatedAt))
 
     for (const obs of queue) {
-      const categoryError = obs.categoryVersionId && failedCategories.get(obs.categoryVersionId)
-      if (categoryError) {
-        await offlineDb.observations.update(obs.id, {
-          syncStatus: 'failed',
-          lastError: `The activity category could not be uploaded. ${categoryError}`,
-        })
-        result.failed++
-        continue
-      }
-
       try {
         const conflict = await pushObservation(obs)
         result.synced++

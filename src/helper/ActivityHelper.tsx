@@ -180,6 +180,7 @@ function DisplaySpeciesField(prop: ActivityFieldKeys): ReactNode {
   const [search, setSearch] = useState(() => selectedSpecies?.commonName ?? fallbackValue)
   const [isVisible, setIsVisible] = useState(false)
 
+  // Filters the species based on the text box
   const filteredSpecies = useMemo(() => {
     const textEntry = search.trim().toLowerCase()
     const filteredSpecies = species.filter((animal) => {
@@ -202,6 +203,7 @@ function DisplaySpeciesField(prop: ActivityFieldKeys): ReactNode {
     (animal) => animal.commonName.toLowerCase() === search.trim().toLowerCase()
   )
 
+  // Trims text and chacks for match
   const enterSearchValue = () => {
     const trimmed = search.trim()
     if (!trimmed) {
@@ -223,7 +225,7 @@ function DisplaySpeciesField(prop: ActivityFieldKeys): ReactNode {
   }
 
   return (
-    
+    // Default text box for entry
     <div className="flex flex-col gap-y-2">
       <input
         type="text"
@@ -233,6 +235,7 @@ function DisplaySpeciesField(prop: ActivityFieldKeys): ReactNode {
         onChange={(event) => {
           const nextValue = event.target.value
           setSearch(nextValue)
+          setIsVisible(true)
         }}
         onBlur={() => {
           setIsVisible(false)
@@ -241,6 +244,7 @@ function DisplaySpeciesField(prop: ActivityFieldKeys): ReactNode {
         onClick={() => setIsVisible(true)}
       />
       
+      {/* Dropdown box of filtered species */}
       {isVisible && search.trim() && filteredSpecies.length > 0 && (
         <div className="rounded-md border border-[#c7cbc5] bg-white p-1.5">
           {filteredSpecies.map((animal) => (
@@ -248,11 +252,12 @@ function DisplaySpeciesField(prop: ActivityFieldKeys): ReactNode {
               key={animal.id}
               className="flex w-full justify-between text-left gap-2 px-2 py-1.5 text-sm hover:bg-[#edf3ee]"
               type="button"
+              onMouseDown={(event) => event.preventDefault()}
               onClick={() => {
                 setSearch(animal.commonName)
                 onValueChange(animal.id)
                 setIsVisible(false)
-              }}
+            }}
             >
               <span>{animal.commonName}</span>
               {animal.scientificName && (
@@ -282,11 +287,6 @@ function DisplaySpeciesField(prop: ActivityFieldKeys): ReactNode {
       </div>
   )
 }
-
-
-// function DisplayPhotoField(value: unknown, onValueChange: (value: unknown) => void): ReactNode {
-//   
-// }
 
 function DisplayPhotoField({ field, value, onValueChange }: ActivityFieldKeys): ReactNode {
   const [error, setError] = useState('')

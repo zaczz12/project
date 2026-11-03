@@ -1,4 +1,4 @@
-import { Bird, ChevronRight, ClipboardList, Egg, Eye, Pencil, Turtle } from 'lucide-react'
+import { Bird, ChevronRight, ClipboardList, Egg, Eye, Turtle } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import type { ActivityCategory } from '../types/observation'
 
@@ -20,10 +20,9 @@ function CategoryIcon({ name }: { name: string }) {
 
 export default function CategoryCard({ category }: Props) {
   return (
-    <div className="flex h-full items-center rounded-2xl bg-[#d7ddd6] text-[#304e34]">
     <Link
       to={`/observations/new/${category.id}`}
-      className="group flex min-h-24 min-w-0 flex-1 self-stretch items-center gap-3 rounded-l-2xl p-4 transition hover:bg-[#c3cfc2] focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-[#55735a] sm:gap-5 sm:p-5"
+      className="group flex min-h-24 items-center gap-4 rounded-2xl bg-[#d7ddd6] p-4 text-[#304e34] transition hover:bg-[#c3cfc2] focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-[#55735a] sm:gap-5 sm:p-5"
     >
       <span className="flex size-14 shrink-0 items-center justify-center rounded-xl bg-[#304e34] text-white sm:size-16">
         <CategoryIcon name={category.name} />
@@ -40,16 +39,5 @@ export default function CategoryCard({ category }: Props) {
         aria-hidden="true"
       />
     </Link>
-      <div className="shrink-0 border-l border-[#304e34]/15 px-2 sm:px-3">
-        <Link
-          to={`/categories/${category.id}/edit`}
-          aria-label={`Edit ${category.name}`}
-          className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg px-2 text-sm font-semibold transition hover:bg-[#c3cfc2] focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-[#55735a] sm:px-3"
-        >
-          <Pencil size={16} strokeWidth={1.8} aria-hidden="true" />
-          Edit
-        </Link>
-      </div>
-    </div>
   )
 }

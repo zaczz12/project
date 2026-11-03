@@ -1,6 +1,5 @@
 import Dexie, { type EntityTable } from 'dexie'
 import type { Observation } from '../types/observation'
-import type { DeviceCategory } from './categories'
 
 export type SyncStatus = 'pending' | 'synced' | 'failed'
 
@@ -24,7 +23,6 @@ export type CachedList = {
 class ObservationDatabase extends Dexie {
   observations!: EntityTable<offlineObservation, 'id'>
   reference!: EntityTable<CachedList, 'key'>
-  categories!: EntityTable<DeviceCategory, 'categoryVersionId'>
 
   constructor() {
     super('ObservationDatabase')
@@ -46,7 +44,7 @@ class ObservationDatabase extends Dexie {
     this.version(4).stores({
       observations: 'id, syncStatus, observedAt, createdBy',
       reference: 'key',
-      categories: 'categoryVersionId, id',
+      categories: null,
     }).upgrade((tx) => tx.table('observations').toCollection().modify((obs) => {
       if (typeof obs.status === 'string') obs.status = obs.status.replace('unsynced ', '')
     }))
