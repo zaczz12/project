@@ -2,6 +2,7 @@ import { sql } from 'drizzle-orm'
 import { Hono } from 'hono'
 import { createAuthController } from './controllers/auth.controller.js'
 import { createSignupController } from './controllers/signup.controller.js'
+import { dashboardRoutes } from './dashboard/routes.js'
 import { getDb } from './db/client.js'
 import { handleError } from './errors.js'
 import { type AppEnv, requireAuth } from './middleware/auth.js'
@@ -50,6 +51,7 @@ export function createApp({ authRepository }: AppDependencies = { authRepository
   app.route('/reviews', reviewRoutes(new ReviewService(new DrizzleReviewRepository())))
   app.route('/', referenceRoutes(new DrizzleReferenceRepository()))
   app.route('/category-definitions', categoryDefinitionRoutes())
+  app.route('/dashboard', dashboardRoutes())
 
   app.onError(handleError)
 
