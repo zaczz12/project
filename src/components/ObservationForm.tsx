@@ -124,7 +124,7 @@ export default function ObservationForm({ categories, staff, sites, form, onChan
             <div className="mt-4 space-y-4">
               {categoryFields.map((field) => (
                 <div key={field.key}>
-                  <label className={labelStyle}>{field.label}{field.required && <span className="ml-1 text-[#7a2620]">*</span>}</label>
+                  <label className={labelStyle}>{field.label}</label>
                   <DisplayField
                     field={field}
                     value={form.data?.[field.key]}

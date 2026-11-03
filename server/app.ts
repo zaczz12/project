@@ -10,7 +10,6 @@ import { observationRoutes } from './observations/routes.js'
 import { ObservationService } from './observations/service.js'
 import { DrizzleReferenceRepository } from './reference/repository.js'
 import { referenceRoutes } from './reference/routes.js'
-import { categoryDefinitionRoutes } from './reference/categories.js'
 import { type AuthRepository, drizzleAuthRepository } from './repositories/auth.repository.js'
 import { DrizzleReviewRepository } from './reviews/repository.js'
 import { reviewRoutes } from './reviews/routes.js'
@@ -49,7 +48,6 @@ export function createApp({ authRepository }: AppDependencies = { authRepository
   app.route('/observations', observationRoutes(new ObservationService(new DrizzleObservationRepository())))
   app.route('/reviews', reviewRoutes(new ReviewService(new DrizzleReviewRepository())))
   app.route('/', referenceRoutes(new DrizzleReferenceRepository()))
-  app.route('/category-definitions', categoryDefinitionRoutes())
 
   app.onError(handleError)
 
