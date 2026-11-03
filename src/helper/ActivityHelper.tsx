@@ -325,8 +325,6 @@ export function DisplayField(prop: ActivityFieldKeys): ReactNode {
       return <DisplaySpeciesField {...prop} />
     case 'group':
       return <DisplayGroupField {...prop} />
-    // case 'photo':
-    //   return <DisplayPhotoField {...prop} />
     default:
       return <DisplayDefaultField {...prop} />
   }
