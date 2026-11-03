@@ -50,6 +50,27 @@ export function validateObservation(form: ObservationForm): string | null {
   return null
 }
 
+export function validateActivityFields(fields: FieldDefinition[], data: Record<string, unknown>): string | null {
+  for (const field of fields) {
+    const value = data[field.key]
+    const required = field.required || (field.requiredWhen && data[field.requiredWhen.field] === field.requiredWhen.equals)
+    const empty = value === undefined || value === null || (typeof value === 'string' && !value.trim()) || (Array.isArray(value) && !value.length)
+    if (required && empty) return `Enter ${field.label}.`
+    if (empty) continue
+    if (field.type === 'number' && (typeof value !== 'number' || !Number.isFinite(value) || (field.min !== undefined && value < field.min) || (field.max !== undefined && value > field.max))) return `Enter a valid number for ${field.label}.`
+    if (field.type === 'select' && !field.options?.some((option) => option.value === value)) return `Choose an option for ${field.label}.`
+    if (field.type === 'group' && field.fields) {
+      for (const item of Array.isArray(value) ? value : [value]) {
+        if (item && typeof item === 'object') {
+          const error = validateActivityFields(field.fields, item as Record<string, unknown>)
+          if (error) return error
+        }
+      }
+    }
+  }
+  return null
+}
+
 export function validateOnlineSpeciesEntries(fields: FieldDefinition[] = [], data: Record<string, unknown>, species: SpeciesOption[]): string | null {
   for (const field of fields) {
     const value = data[field.key]
