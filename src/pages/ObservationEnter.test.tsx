@@ -8,19 +8,23 @@ import {
   createObservation,
   getCategories,
   getObservation,
+  getObservationHistory,
   getSites,
   getStaff,
+  getSpecies,
   updateObservation,
 } from '../helper/observationsApi'
 import { offlineDb, type offlineObservation } from '../helper/offlineDb'
-import type { ActivityCategory, MonitoringSite, StaffMember } from '../types/observation'
+import type { ActivityCategory, MonitoringSite, Observation, StaffMember } from '../types/observation'
 import ObservationEnter, { NOT_ON_DEVICE_MESSAGE, OFFLINE_EDIT_MESSAGE } from './ObservationEnter'
 
 vi.mock('../helper/observationsApi', () => ({
   createObservation: vi.fn(),
   getCategories: vi.fn(),
   getObservation: vi.fn(),
+  getObservationHistory: vi.fn(),
   getSites: vi.fn(),
+  getSpecies: vi.fn(),
   getStaff: vi.fn(),
   updateObservation: vi.fn(),
 }))
@@ -76,6 +80,7 @@ beforeEach(() => {
   vi.mocked(useAuth).mockReturnValue({ user: { id: 'user-1' }, loading: false } as unknown as AuthContextValue)
   vi.mocked(getCategories).mockResolvedValue([birdSurvey])
   vi.mocked(getSites).mockResolvedValue([site])
+  vi.mocked(getSpecies).mockResolvedValue([])
   vi.mocked(getStaff).mockResolvedValue([ranger])
   vi.mocked(offlineDb.observations.get).mockResolvedValue(undefined)
   vi.mocked(offlineDb.observations.put).mockResolvedValue('saved')
@@ -231,7 +236,7 @@ describe('continuing an observation saved on the device', () => {
     expect(screen.getByDisplayValue('River bend')).toBeTruthy()
     expect(getObservation).not.toHaveBeenCalled()
 
-    fireEvent.change(screen.getByDisplayValue('Select an activity'), { target: { value: 'cat-bird' } })
+    fireEvent.change(screen.getAllByRole('combobox')[0], { target: { value: 'cat-bird' } })
     fireEvent.click(screen.getByRole('checkbox', { name: 'Test Ranger' }))
     fireEvent.click(screen.getByRole('button', { name: 'Submit' }))
 
@@ -282,5 +287,101 @@ describe('editing an uploaded observation without a connection', () => {
 
     await waitFor(() => expect(screen.getByRole('alert').textContent).toBe(OFFLINE_EDIT_MESSAGE))
     expect(offlineDb.observations.put).not.toHaveBeenCalled()
+  })
+})
+
+describe('edits made somewhere else at the same time (W18DAPPLE-24)', () => {
+  const uploaded: Observation = {
+    id: 'server-1',
+    status: 'complete',
+    categoryId: 'cat-bird',
+    categoryVersionId: 'cat-bird-v1',
+    observedAt: '2026-10-14T09:30:00.000Z',
+    siteId: 'site-1',
+    locationName: null,
+    notes: null,
+    staffIds: ['user-1'],
+    data: {},
+    createdBy: 'user-1',
+    updatedBy: 'user-1',
+    createdAt: '2026-10-14T09:31:00.000Z',
+    updatedAt: '2026-10-14T09:31:00.000Z',
+    version: 3,
+  }
+
+  function loginAs(role: string) {
+    vi.mocked(useAuth).mockReturnValue({ user: { id: 'user-1', role }, loading: false } as unknown as AuthContextValue)
+  }
+
+  beforeEach(() => {
+    vi.mocked(getObservation).mockResolvedValue(uploaded)
+    vi.mocked(getObservationHistory).mockResolvedValue([])
+  })
+
+  test('the edit is sent with the version that was opened', async () => {
+    vi.mocked(updateObservation).mockResolvedValue({ ...uploaded, version: 4 })
+    renderAt('/observations/server-1/edit')
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Submit' }))
+
+    await screen.findByText(/Observation saved successfully/)
+    expect(updateObservation).toHaveBeenCalledWith('server-1', expect.objectContaining({ baseVersion: 3 }))
+  })
+
+  test('the conflict message from the server is shown instead of "saved successfully"', async () => {
+    const message = 'The Bird Survey observation at Bird Survey Site 1 on 14 Oct 2026 was changed by someone else after you edited it, so their changes were kept.'
+    vi.mocked(updateObservation).mockResolvedValue({
+      ...uploaded,
+      conflict: { kept: 'theirs', reviewFlagId: 'flag-1', message },
+    })
+    renderAt('/observations/server-1/edit')
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Submit' }))
+
+    expect(await screen.findByText(`Records page: ${message}`)).toBeTruthy()
+  })
+
+  test.each(['supervisor', 'administrator'])('a %s can see the edit history', async (role) => {
+    loginAs(role)
+    vi.mocked(getObservationHistory).mockResolvedValue([
+      {
+        id: 'h-1',
+        observationId: 'server-1',
+        version: 1,
+        action: 'created',
+        snapshot: {},
+        changedBy: 'user-1',
+        changedByName: 'Test Ranger',
+        changedAt: '2026-10-14T09:31:00.000Z',
+        recordedAt: '2026-10-14T09:31:05.000Z',
+      },
+      {
+        id: 'h-2',
+        observationId: 'server-1',
+        version: 1,
+        action: 'conflict_copy',
+        snapshot: {},
+        changedBy: 'user-2',
+        changedByName: 'Other Ranger',
+        changedAt: '2026-10-14T10:00:00.000Z',
+        recordedAt: '2026-10-14T12:00:00.000Z',
+      },
+    ])
+    renderAt('/observations/server-1/edit')
+
+    expect(await screen.findByText('Edit history')).toBeTruthy()
+    expect(await screen.findByText('Version 1: Created')).toBeTruthy()
+    expect(screen.getByText('Version 1: Not kept (sync conflict)')).toBeTruthy()
+    expect(screen.getByText(/^Other Ranger,/)).toBeTruthy()
+    expect(getObservationHistory).toHaveBeenCalledWith('server-1')
+  })
+
+  test('a ranger cannot see the edit history', async () => {
+    loginAs('ranger')
+    renderAt('/observations/server-1/edit')
+
+    await screen.findByRole('button', { name: 'Submit' })
+    expect(screen.queryByText('Edit history')).toBeNull()
+    expect(getObservationHistory).not.toHaveBeenCalled()
   })
 })

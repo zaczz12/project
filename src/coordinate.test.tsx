@@ -70,6 +70,7 @@ const mockForm: ObservationFormType = {
   latitude: undefined,
   longitude: undefined,
   notes: '',
+  data: {},
 }
 
 describe('ObservationForm GPS', () => {
@@ -117,6 +118,7 @@ describe('ObservationForm GPS', () => {
         categories={[]}
         staff={[]}
         sites={[]}
+        species={[]}
       />
     )
 
@@ -150,6 +152,7 @@ describe('ObservationForm GPS', () => {
         categories={[]}
         staff={[]}
         sites={[]}
+        species={[]}
       />
     )
 
@@ -191,6 +194,7 @@ describe('ObservationForm GPS', () => {
         categories={[]}
         staff={[]}
         sites={[]}
+        species={[]}
       />
     )
 

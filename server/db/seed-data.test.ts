@@ -1,11 +1,11 @@
 import { describe, expect, test } from 'vitest'
 import {
-  type FieldDefinition,
   SEED_CATEGORIES,
   SEED_OBSERVATIONS,
   SEED_SITES,
   SEED_SPECIES,
 } from './seed-data.js'
+import type { FieldDefinition } from '../../src/types/observation.js'
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
 

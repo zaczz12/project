@@ -1,7 +1,7 @@
 import { Hono, type Context } from 'hono'
 import type { z } from 'zod'
 import { badRequest, notFound } from '../errors.js'
-import type { AppEnv } from '../middleware/auth.js'
+import { type AppEnv, requireRole } from '../middleware/auth.js'
 import type { ObservationService } from './service.js'
 import {
   createObservationBody,
@@ -44,6 +44,11 @@ export function observationRoutes(service: ObservationService) {
 
   routes.get('/:id', async (c) => {
     return c.json(await service.get(c.get('auth').user, idParam(c)))
+  })
+
+  // Read only: there is no route that changes or removes history
+  routes.get('/:id/history', requireRole('supervisor', 'administrator'), async (c) => {
+    return c.json(await service.history(idParam(c)))
   })
 
   routes.post('/', async (c) => {
