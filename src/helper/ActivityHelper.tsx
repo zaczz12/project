@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from "react"
+import { useEffect, useMemo, useState, type ReactNode } from "react"
 import type { FieldDefinition, SpeciesOption } from "../types/observation"
 import { inputStyle, labelStyle } from "../components/ObservationForm"
 
@@ -21,14 +21,9 @@ function DisplayBooleanField(prop: ActivityFieldKeys): ReactNode {
   const { field, value, onValueChange } = prop
 
   return (
-    <label className={activityButtonStyle}>
-      <input
-        type="checkbox"
-        checked={Boolean(value)}
-        onChange={(event) => onValueChange(event.target.checked)}
-      />
-      {field.label}
-    </label>
+    <select className={inputStyle} aria-label={field.label} value={value === true ? 'yes' : value === false ? 'no' : ''} onChange={(event) => onValueChange(event.target.value === '' ? undefined : event.target.value === 'yes')}>
+      <option value="">Select yes or no</option><option value="yes">Yes</option><option value="no">No</option>
+    </select>
   )
 }
 
@@ -185,6 +180,21 @@ function DisplaySpeciesField(prop: ActivityFieldKeys): ReactNode {
   const [search, setSearch] = useState(() => selectedSpecies?.commonName ?? fallbackValue)
   const [isVisible, setIsVisible] = useState(false)
 
+  // Ensures that the selected or typed species is rendered corrrectly in the text box
+  useEffect(() => {
+    if (selectedSpecies) {
+      setSearch(selectedSpecies.commonName)
+    } else if (value == null) {
+      setSearch('')
+    } else {
+      setSearch(typeof value === 'string' ? value : String(value))
+    }
+
+    return
+
+  }, [selectedSpecies, value])
+
+  // Filters the species based on the text box
   const filteredSpecies = useMemo(() => {
     const textEntry = search.trim().toLowerCase()
     const filteredSpecies = species.filter((animal) => {
@@ -228,7 +238,7 @@ function DisplaySpeciesField(prop: ActivityFieldKeys): ReactNode {
   }
 
   return (
-    
+    // Default text box for entry
     <div className="flex flex-col gap-y-2">
       <input
         type="text"
@@ -246,6 +256,7 @@ function DisplaySpeciesField(prop: ActivityFieldKeys): ReactNode {
         onClick={() => setIsVisible(true)}
       />
       
+      {/* Dropdown box of filtered species */}
       {isVisible && search.trim() && filteredSpecies.length > 0 && (
         <div className="rounded-md border border-[#c7cbc5] bg-white p-1.5">
           {filteredSpecies.map((animal) => (
@@ -253,11 +264,12 @@ function DisplaySpeciesField(prop: ActivityFieldKeys): ReactNode {
               key={animal.id}
               className="flex w-full justify-between text-left gap-2 px-2 py-1.5 text-sm hover:bg-[#edf3ee]"
               type="button"
+              onMouseDown={(event) => event.preventDefault()}
               onClick={() => {
                 setSearch(animal.commonName)
                 onValueChange(animal.id)
                 setIsVisible(false)
-              }}
+            }}
             >
               <span>{animal.commonName}</span>
               {animal.scientificName && (
@@ -288,14 +300,29 @@ function DisplaySpeciesField(prop: ActivityFieldKeys): ReactNode {
   )
 }
 
-
-// function DisplayPhotoField(value: unknown, onValueChange: (value: unknown) => void): ReactNode {
-//   
-// }
+function DisplayPhotoField({ field, value, onValueChange }: ActivityFieldKeys): ReactNode {
+  const [error, setError] = useState('')
+  return <div className="space-y-2">
+    <input type="file" accept="image/*" aria-label={field.label} className={`${inputStyle} h-auto`} onChange={(event) => {
+      const file = event.target.files?.[0]
+      setError('')
+      if (!file) return
+      if (!file.type.startsWith('image/') || file.size > 5 * 1024 * 1024) { setError('Choose an image smaller than 5 MB.'); return }
+      const reader = new FileReader()
+      reader.onload = () => onValueChange(reader.result)
+      reader.onerror = () => setError('This photo could not be read. Try again.')
+      reader.readAsDataURL(file)
+    }} />
+    {error && <p role="alert" className="text-sm text-[#7a2620]">{error}</p>}
+    {typeof value === 'string' && value.startsWith('data:image/') && <div className="space-y-2"><img src={value} alt={field.label} className="max-h-48 rounded-lg object-contain" /><button type="button" className={activityButtonStyle} onClick={() => onValueChange(undefined)}>Remove photo</button></div>}
+  </div>
+}
 
 export function DisplayField(prop: ActivityFieldKeys): ReactNode {
 
   switch (prop.field.type) {
+    case 'photo':
+      return <DisplayPhotoField {...prop} />
     case 'boolean':
       return <DisplayBooleanField {...prop} />
     case 'date':
