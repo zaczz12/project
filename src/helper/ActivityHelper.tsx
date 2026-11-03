@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react"
+import { useMemo, useState, type ReactNode } from "react"
 import type { FieldDefinition, SpeciesOption } from "../types/observation"
 import { inputStyle, labelStyle } from "../components/ObservationForm"
 
@@ -180,20 +180,6 @@ function DisplaySpeciesField(prop: ActivityFieldKeys): ReactNode {
   const [search, setSearch] = useState(() => selectedSpecies?.commonName ?? fallbackValue)
   const [isVisible, setIsVisible] = useState(false)
 
-  // Ensures that the selected or typed species is rendered corrrectly in the text box
-  useEffect(() => {
-    if (selectedSpecies) {
-      setSearch(selectedSpecies.commonName)
-    } else if (value == null) {
-      setSearch('')
-    } else {
-      setSearch(typeof value === 'string' ? value : String(value))
-    }
-
-    return
-
-  }, [selectedSpecies, value])
-
   // Filters the species based on the text box
   const filteredSpecies = useMemo(() => {
     const textEntry = search.trim().toLowerCase()
@@ -217,6 +203,7 @@ function DisplaySpeciesField(prop: ActivityFieldKeys): ReactNode {
     (animal) => animal.commonName.toLowerCase() === search.trim().toLowerCase()
   )
 
+  // Trims text and chacks for match
   const enterSearchValue = () => {
     const trimmed = search.trim()
     if (!trimmed) {
@@ -248,6 +235,7 @@ function DisplaySpeciesField(prop: ActivityFieldKeys): ReactNode {
         onChange={(event) => {
           const nextValue = event.target.value
           setSearch(nextValue)
+          setIsVisible(true)
         }}
         onBlur={() => {
           setIsVisible(false)
