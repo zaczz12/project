@@ -1,5 +1,5 @@
 import { apiRequest, ApiError, errorMessage, isNetworkError, loginCheck } from './api'
-import { createObservation, deleteObservation, updateObservation } from './observationsApi'
+import { createObservation, deleteObservation, getObservations, updateObservation } from './observationsApi'
 import { storeUploadedCategory, type DeviceCategory } from './categories'
 import { deviceStorageAvailable, offlineDb, type offlineObservation } from './offlineDb'
 import type { CreateObservationInput, Observation } from '../types/observation'
@@ -36,6 +36,12 @@ function changes(obs: offlineObservation): Omit<CreateObservationInput, 'id' | '
 
 const isLater = (a: string, b: string) => new Date(a).getTime() > new Date(b).getTime()
 
+function deviceCopy(saved: Observation): offlineObservation {
+  const copy: offlineObservation = { ...saved, syncStatus: 'synced', baseVersion: saved.version }
+  delete copy.conflict
+  return copy
+}
+
 // Keeps the server's copy on the device, unless the record was edited again while uploading
 async function storeSynced(saved: Observation, sent: offlineObservation) {
   await offlineDb.transaction('rw', offlineDb.observations, async () => {
@@ -44,9 +50,19 @@ async function storeSynced(saved: Observation, sent: offlineObservation) {
       await offlineDb.observations.update(saved.id, { baseVersion: saved.version })
       return
     }
-    const copy: offlineObservation = { ...saved, syncStatus: 'synced', baseVersion: saved.version }
-    delete copy.conflict
-    await offlineDb.observations.put(copy)
+    await offlineDb.observations.put(deviceCopy(saved))
+  })
+}
+export async function storeServerCopies(userId: string, list: Observation[]) {
+  if (!deviceStorageAvailable) return
+  await offlineDb.transaction('rw', offlineDb.observations, async () => {
+    const onDevice = await offlineDb.observations.where('createdBy').equals(userId).toArray()
+    const unsent = new Set(onDevice.filter((obs) => obs.syncStatus !== 'synced').map((obs) => obs.id))
+    const onServer = new Set(list.map((obs) => obs.id))
+    // Deleted on another device
+    const removed = onDevice.filter((obs) => obs.syncStatus === 'synced' && !onServer.has(obs.id))
+    await offlineDb.observations.bulkDelete(removed.map((obs) => obs.id))
+    await offlineDb.observations.bulkPut(list.filter((obs) => !unsent.has(obs.id)).map(deviceCopy))
   })
 }
 
@@ -139,6 +155,8 @@ async function run(userId: string): Promise<SyncResult> {
         result.failed++
       }
     }
+
+    await storeServerCopies(userId, await getObservations())
   } catch (err) {
     if (loginCheck(err)) result.needsLogin = true
     else if (isNetworkError(err)) result.offline = true

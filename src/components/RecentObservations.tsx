@@ -12,17 +12,19 @@ const LIMIT = 3
 
 // Observations from the server and from this device, most recently edited first.
 // Either source may fail (e.g. offline), in which case it is left out.
-async function loadRecent(): Promise<Recent[]> {
+async function loadRecent(userId?: string): Promise<Recent[]> {
   const [local, server] = await Promise.all([
     deviceStorageAvailable ? offlineDb.observations.toArray().catch(() => []) : [],
-    getObservations().catch(() => []),
+    getObservations().catch(() => null),
   ])
   const byId = new Map<string, Recent>()
   for (const obs of Array.isArray(server) ? server : []) byId.set(obs.id, obs)
-  // Records saved on this device win, since they have not been uploaded yet
+  // Changes saved on this device win, since they have not been uploaded yet. Copies of
+  // uploaded records are only used when the server can't be reached.
   for (const obs of Array.isArray(local) ? local : []) {
+    if (userId && obs.createdBy !== userId) continue
     if (obs.deleted) byId.delete(obs.id)
-    else if (obs.syncStatus !== 'synced' || !byId.has(obs.id)) byId.set(obs.id, obs)
+    else if (obs.syncStatus !== 'synced' || !server) byId.set(obs.id, obs)
   }
   return [...byId.values()]
     .sort((a, b) => (b.updatedAt ?? '').localeCompare(a.updatedAt ?? ''))
@@ -47,7 +49,7 @@ function formatDate(value: string | null) {
 
 const badgeStyle = 'inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold'
 
-export default function RecentObservations() {
+export default function RecentObservations({ userId }: { userId?: string }) {
   const [items, setItems] = useState<Recent[] | null>(null)
   const [categoryNames, setCategoryNames] = useState(new Map<string, string>())
   const [siteNames, setSiteNames] = useState(new Map<string, string>())
@@ -61,7 +63,7 @@ export default function RecentObservations() {
 
   useEffect(() => {
     let active = true
-    void Promise.all([loadRecent(), loadNames(getCategories), loadNames(getSites)]).then(
+    void Promise.all([loadRecent(userId), loadNames(getCategories), loadNames(getSites)]).then(
       ([recent, categories, sites]) => {
         if (!active) return
         setItems(recent)
@@ -72,7 +74,7 @@ export default function RecentObservations() {
     return () => {
       active = false
     }
-  }, [refresh])
+  }, [refresh, userId])
 
   if (items === null) {
     return (

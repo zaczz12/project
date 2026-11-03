@@ -12,8 +12,6 @@ import { categoryVersion } from '../helper/categories'
 import { validateActivityFields } from '../helper/ObservationCheck'
 export const NOT_ON_DEVICE_MESSAGE =
   'This observation is not saved on this device, so it can only be opened when you are online.'
-export const OFFLINE_EDIT_MESSAGE =
-  "The server can't be reached right now. Changes to an uploaded observation can only be saved once you are back online."
 
 export default function ObservationEnter() {
   const { category, id } = useParams<'category' | 'id'>()
@@ -31,11 +29,11 @@ export default function ObservationEnter() {
   const [loadError, setLoadError] = useState('')
   const [error, setError] = useState('')
   const [savedStatus, setSavedStatus] = useState<CompletionStatus | null>(null)
-  // Set when the observation being edited is only saved on this device (not uploaded yet)
+  // Set when the observation being edited has changes on this device that are not uploaded yet
   const [localRecord, setLocalRecord] = useState<offlineObservation | null>(null)
-  // The version of the uploaded observation that was opened, so the server can detect
+  // The uploaded observation that was opened. Its version lets the server detect
   // if someone else saved it while this edit was being made (W18DAPPLE-24)
-  const [baseVersion, setBaseVersion] = useState<number | null>(null)
+  const [uploaded, setUploaded] = useState<Observation | null>(null)
 
   const newId = useRef(crypto.randomUUID())
   const createdAt = useRef(new Date().toISOString())
@@ -56,18 +54,23 @@ export default function ObservationEnter() {
         getSpecies().catch(() => []),
       ])
 
-      // An observation saved on this device is opened from the device, otherwise from the server
+      // Changes not uploaded yet are opened from the device. Otherwise the server has the
+      // latest copy, and the copy kept on the device is used when the server can't be reached.
       let local: offlineObservation | null = null
       let previous: Observation | null = null
       let failed = ''
       if (id) {
         const onDevice = await offlineDb.observations.get(id).catch(() => undefined)
-        local = onDevice && onDevice.syncStatus !== 'synced' ? onDevice : null
-        if (!local) {
+        if (onDevice?.deleted) {
+          failed = 'This observation has been deleted.'
+        } else if (onDevice && onDevice.syncStatus !== 'synced') {
+          local = onDevice
+        } else {
           try {
             previous = await getObservation(id)
           } catch (err) {
-            failed = isNetworkError(err) ? NOT_ON_DEVICE_MESSAGE : errorMessage(err)
+            if (isNetworkError(err) && onDevice) previous = onDevice
+            else failed = isNetworkError(err) ? NOT_ON_DEVICE_MESSAGE : errorMessage(err)
           }
         }
       }
@@ -90,7 +93,7 @@ export default function ObservationEnter() {
       setSites(availableSites)
       setSpecies(availableSpecies)
       setLocalRecord(local)
-      setBaseVersion(previous?.version ?? null)
+      setUploaded(previous)
       setLoadError(failed)
 
       const existing = local ?? previous
@@ -109,28 +112,28 @@ export default function ObservationEnter() {
     return () => {active = false}
   }, [id, category, location.key])
 
-  // Saves the observation on this device, marked Pending, to be uploaded by sync later
-  async function saveOnDevice(status: CompletionStatus, recordId: string, created: string) {
-    const now = new Date().toISOString()
+  // Saves the observation on this device, marked Pending, to be uploaded by sync later.
+  // An edit to an uploaded observation keeps the version it was opened at for the server to compare.
+  async function saveOnDevice(status: CompletionStatus) {
+    if (!user) throw new Error('Log in again to save this observation.')
+    const existing = localRecord ?? uploaded
+    const base = localRecord ? localRecord.baseVersion : uploaded?.version
     await offlineDb.observations.put({
-      ...newObservationPayload(form, status, now),
-      id: recordId,
-      createdAt: created,
-      createdBy: localRecord?.createdBy || user?.id || '',
-      updatedBy: user?.id ?? '',
-      version: localRecord?.version ?? 1,
-      baseVersion: localRecord?.baseVersion,
+      ...newObservationPayload(form, status, new Date().toISOString()),
+      id: id ?? newId.current,
+      createdAt: existing?.createdAt ?? createdAt.current,
+      createdBy: existing?.createdBy ?? user.id,
+      updatedBy: user.id,
+      version: existing?.version ?? 1,
+      baseVersion: base,
       syncStatus: 'pending',
     })
 
-    navigate('/records', {
-      replace: true,
-      state: {
-        notice: status === 'draft'
-          ? 'Draft saved on this device. It has not been uploaded yet.'
-          : 'Observation saved on this device. It has not been uploaded yet.',
-      },
-    })
+    let notice = status === 'draft'
+      ? 'Draft saved on this device. It has not been uploaded yet.'
+      : 'Observation saved on this device. It has not been uploaded yet.'
+    if (base !== undefined) notice = 'Changes saved on this device. They will upload when you are back online.'
+    navigate('/records', { replace: true, state: { notice } })
   }
 
   
@@ -163,15 +166,10 @@ export default function ObservationEnter() {
     savingRef.current = true
 
     try {
-      // Records that are only on this device stay on this device until sync uploads them
-      if (localRecord) {
-        await saveOnDevice(status, localRecord.id, localRecord.createdAt)
-        return
-      }
-
-      // Known to be offline: no point trying the server for a new observation
-      if (!id && (!navigator.onLine || (selectedCategory as { pending?: boolean } | undefined)?.pending)) {
-        await saveOnDevice(status, newId.current, createdAt.current)
+      // Changes already waiting on this device stay there until sync uploads them, so they upload in order.
+      // Offline, or with a category the server doesn't have yet, there is no point trying the server.
+      if (localRecord || !navigator.onLine || (selectedCategory as { pending?: boolean } | undefined)?.pending) {
+        await saveOnDevice(status)
         return
       }
 
@@ -180,7 +178,7 @@ export default function ObservationEnter() {
           // Edit a previously saved observation
           const saved = await updateObservation(id, {
             ...observationPayload(form, status),
-            ...(baseVersion !== null && { baseVersion }),
+            ...(uploaded && { baseVersion: uploaded.version }),
           })
           // Someone else changed it too. The server kept the later edit and says which.
           if (saved?.conflict) {
@@ -193,10 +191,8 @@ export default function ObservationEnter() {
         }
       } catch (err) {
         if (!isNetworkError(err)) throw err
-        // Uploaded observations can only be changed on the server until sync handles edits (W18DAPPLE-23)
-        if (id) throw new Error(OFFLINE_EDIT_MESSAGE, { cause: err })
-        // Weak or no signal: keep the new observation on this device instead of losing it
-        await saveOnDevice(status, newId.current, createdAt.current)
+        // Weak or no signal: keep the changes on this device instead of losing them
+        await saveOnDevice(status)
         return
       }
 
@@ -271,9 +267,17 @@ export default function ObservationEnter() {
         <p role="alert" className="rounded-xl bg-[#fbeceb] px-4 py-3 text-sm text-[#7a2620]">{loadError}</p>
       )}
 
-      {!loading && !loadError && localRecord && (
+      {!loading && !loadError && localRecord?.syncStatus === 'failed' && (
+        <p role="alert" className="rounded-xl bg-[#fbeceb] px-4 py-3 text-sm text-[#7a2620]">
+          This observation could not be uploaded: {localRecord.lastError || 'the server rejected it.'} Fix it and save again to retry.
+        </p>
+      )}
+
+      {!loading && !loadError && localRecord?.syncStatus === 'pending' && (
         <p className="rounded-xl bg-[#f0f2ef] px-4 py-3 text-sm text-[#52634f]">
-          This observation is saved on this device and has not been uploaded yet.
+          {localRecord.baseVersion === undefined
+            ? 'This observation is saved on this device and has not been uploaded yet.'
+            : 'Changes to this observation are saved on this device and have not been uploaded yet.'}
         </p>
       )}
 

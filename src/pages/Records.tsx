@@ -2,11 +2,11 @@ import { useState, useEffect } from 'react'
 import { CalendarDays, ChevronDown, ChevronUp, CircleCheck, CirclePlus, CloudCheck, CloudOff, FilePen, MapPin, NotepadText, Pencil, Trash2, TriangleAlert, Users } from 'lucide-react'
 import { Link, useLocation } from 'react-router-dom'
 import { deleteObservation, getCategories, getObservations, getSites, getStaff } from '../helper/observationsApi'
-import { errorMessage } from '../helper/api'
+import { errorMessage, isNetworkError } from '../helper/api'
 import type { Observation } from '../types/observation'
 import { useAuth } from '../auth/AuthContext'
 import { offlineDb } from '../helper/offlineDb'
-import { syncEvents } from '../helper/sync'
+import { storeServerCopies, syncEvents } from '../helper/sync'
 
 type LocalObservation = Observation & { syncStatus?: string; baseVersion?: number; deleted?: boolean }
 
@@ -38,6 +38,7 @@ function formatDateTime(value: string | null | undefined) {
 }
 
 const isPending = (obs: LocalObservation) => obs.syncStatus === 'pending'
+const newestFirst = (a: LocalObservation, b: LocalObservation) => (b.updatedAt ?? '').localeCompare(a.updatedAt ?? '')
 const isDraft = (obs: LocalObservation) => obs.status === 'draft'
 
 // Same styles as the observation form (ObservationForm.tsx and ObservationEnter.tsx)
@@ -82,24 +83,25 @@ export default function RecordList() {
     if (!user) return
 
     // Get observations and set cancelled to false
+    const userId = user.id
     let cancelled = false
     async function fetchObservations() {
     if (!refresh) setIsLoading(true)
     setError(null)
 
       try {
-        // Load observations locally
-        const localRecords = await offlineDb.observations.toArray()
+        // Load this user's observations from the device first, so they show offline too
+        const localRecords = (await offlineDb.observations.toArray()).filter((obs) => obs.createdBy === userId)
 
         // Do not get observations if the page is exited
         if (cancelled) return
 
-        // Set local observations
-        setObservations(localRecords.filter((obs) => !obs.deleted))
+        setObservations(localRecords.filter((obs) => !obs.deleted).sort(newestFirst))
 
         // Try to load database records
         try {
           const dbObservations = await getObservations()
+          void storeServerCopies(userId, dbObservations).catch(() => {})
           // Merge both sources by ID
           const merged = new Map(
             dbObservations.map((obs): [string, LocalObservation] => [obs.id, obs])
@@ -110,7 +112,7 @@ export default function RecordList() {
             if (local.deleted) merged.delete(local.id)
             else merged.set(local.id, local)
           }
-          if (!cancelled) setObservations(Array.from(merged.values()))
+          if (!cancelled) setObservations(Array.from(merged.values()).sort(newestFirst))
         } catch {
           console.log('Only showing offline records.')
         }
@@ -140,15 +142,29 @@ export default function RecordList() {
     setNotice(null)
     setError(null)
     try {
-      // Records saved offline only exist on this device
+      let message = 'Observation deleted.'
+      // Records that were never uploaded only exist on this device
       if (obs.syncStatus && obs.syncStatus !== 'synced' && obs.baseVersion === undefined) {
         await offlineDb.observations.delete(obs.id)
       } else {
-        await deleteObservation(obs.id)
-        await offlineDb.observations.delete(obs.id)
+        try {
+          if (!navigator.onLine) throw new TypeError('Offline')
+          await deleteObservation(obs.id)
+          await offlineDb.observations.delete(obs.id)
+        } catch (err) {
+          if (!isNetworkError(err)) throw err
+          // Removed from the server by the next sync
+          await offlineDb.observations.put({
+            ...obs,
+            syncStatus: 'pending',
+            baseVersion: obs.baseVersion ?? obs.version,
+            deleted: true,
+          })
+          message = 'Observation deleted on this device. It will be removed from the server when you are back online.'
+        }
       }
       setObservations((current) => current.filter((o) => o.id !== obs.id))
-      setNotice('Observation deleted.')
+      setNotice(message)
       setNoticeIsWarning(false)
     } catch (err) {
       setError(errorMessage(err))
