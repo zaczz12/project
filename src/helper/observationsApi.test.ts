@@ -8,6 +8,10 @@ const stored = new Map<ReferenceKey, CachedList>()
 vi.mock('./offlineDb', () => ({
   deviceStorageAvailable: true,
   offlineDb: {
+    categories: {
+      toArray: vi.fn(async () => []),
+      bulkPut: vi.fn(async () => {}),
+    },
     reference: {
       put: vi.fn(async (row: CachedList) => {
         stored.set(row.key, row)

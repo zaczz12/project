@@ -47,10 +47,10 @@ test('shows each category as a link to its form', async () => {
   ])
   renderPage()
 
-  const bird = await screen.findByRole('link', { name: /Bird Survey/ })
+  const bird = await screen.findByRole('link', { name: /^Bird Survey/ })
   expect(bird.getAttribute('href')).toBe('/observations/new/bird')
   expect(screen.getByText('Record bird sightings at a survey site')).toBeDefined()
-  expect(screen.getByRole('link', { name: /Turtle Nest Protection/ }).getAttribute('href')).toBe(
+  expect(screen.getByRole('link', { name: /^Turtle Nest Protection/ }).getAttribute('href')).toBe(
     '/observations/new/nest',
   )
 })
@@ -76,7 +76,7 @@ test('shows an error with a working Try again button', async () => {
 
   fireEvent.click(screen.getByRole('button', { name: /Try again/ }))
 
-  expect(await screen.findByRole('link', { name: /Bird Survey/ })).toBeDefined()
+  expect(await screen.findByRole('link', { name: /^Bird Survey/ })).toBeDefined()
   expect(screen.queryByRole('alert')).toBeNull()
   expect(mockGetCategories).toHaveBeenCalledTimes(2)
 })
