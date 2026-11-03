@@ -8,8 +8,6 @@ import type { ActivityCategory, CompletionStatus, MonitoringSite, Observation, O
 import ObservationHistory from '../components/ObservationHistory'
 import { errorMessage, isNetworkError } from '../helper/api'
 import { offlineDb, type offlineObservation } from '../helper/offlineDb'
-import { categoryVersion } from '../helper/categories'
-import { validateActivityFields } from '../helper/ObservationCheck'
 export const NOT_ON_DEVICE_MESSAGE =
   'This observation is not saved on this device, so it can only be opened when you are online.'
 export const OFFLINE_EDIT_MESSAGE =
@@ -73,18 +71,7 @@ export default function ObservationEnter() {
 
       if (!active) return
 
-      const existingRecord = local ?? previous
-      if (existingRecord?.categoryVersionId && !availableCategories.some((item) => item.categoryVersionId === existingRecord.categoryVersionId)) {
-        try {
-          const historical = await categoryVersion(existingRecord.categoryVersionId)
-          if (!active) return
-          setCategories([...availableCategories.filter((item) => item.id !== historical.id), historical])
-        } catch {
-          failed = 'The original form version could not be loaded. Connect to the internet and try again.'
-        }
-      } else {
-        setCategories(availableCategories)
-      }
+      setCategories(availableCategories)
       setStaff(availableStaff)
       setSites(availableSites)
       setSpecies(availableSpecies)
@@ -146,8 +133,6 @@ export default function ObservationEnter() {
         setError(validationError)
         return
       }
-      const fieldError = validateActivityFields(selectedCategory?.fields ?? [], form.data ?? {})
-      if (fieldError) { setError(fieldError); return }
     }
 
     if (navigator.onLine) {
@@ -168,7 +153,7 @@ export default function ObservationEnter() {
       }
 
       // Known to be offline: no point trying the server for a new observation
-      if (!id && (!navigator.onLine || (selectedCategory as { pending?: boolean } | undefined)?.pending)) {
+      if (!id && !navigator.onLine) {
         await saveOnDevice(status, newId.current, createdAt.current)
         return
       }

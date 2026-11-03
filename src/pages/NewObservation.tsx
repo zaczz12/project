@@ -1,13 +1,12 @@
 import { useEffect, useState } from 'react'
 import { ArrowLeft, ClipboardList, FilePlus2, RefreshCw, TriangleAlert } from 'lucide-react'
-import { Link, useLocation } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 import type { ActivityCategory } from '../types/observation'
 import CategoryCard from '../components/CategoryCard'
 import { errorMessage } from '../helper/api'
 import { getCategories, getSites, getStaff } from '../helper/observationsApi'
 
 export default function NewObservation() {
-  const location = useLocation()
   const [categories, setCategories] = useState<ActivityCategory[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -58,9 +57,7 @@ export default function NewObservation() {
       <div>
         <h1 className="text-3xl font-semibold text-[#304e34] sm:text-4xl">New Observation</h1>
         <p className="mt-2 text-lg text-[#52634f]">Choose the activity you are recording.</p>
-        <Link to="/categories/new" className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#304e34] px-5 py-3 font-semibold text-white hover:bg-[#243e28]">+ Create category</Link>
       </div>
-      {location.state?.notice && <p role="status" className="rounded-xl bg-[#e5ebe1] p-4 text-[#304e34]">{location.state.notice}</p>}
 
       {loading && (
         <div className="grid gap-4 lg:grid-cols-2" aria-busy="true" aria-label="Loading activities">
