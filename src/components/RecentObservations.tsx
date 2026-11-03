@@ -5,7 +5,7 @@ import { getCategories, getObservations, getSites } from '../helper/observations
 import { deviceStorageAvailable, offlineDb } from '../helper/offlineDb'
 import type { Observation } from '../types/observation'
 
-type Recent = Observation & { syncStatus?: string }
+type Recent = Observation & { syncStatus?: string; deleted?: boolean }
 
 const LIMIT = 3
 
@@ -19,7 +19,10 @@ async function loadRecent(): Promise<Recent[]> {
   const byId = new Map<string, Recent>()
   for (const obs of Array.isArray(server) ? server : []) byId.set(obs.id, obs)
   // Records saved on this device win, since they have not been uploaded yet
-  for (const obs of Array.isArray(local) ? local : []) byId.set(obs.id, obs)
+  for (const obs of Array.isArray(local) ? local : []) {
+    if (obs.deleted) byId.delete(obs.id)
+    else if (obs.syncStatus !== 'synced' || !byId.has(obs.id)) byId.set(obs.id, obs)
+  }
   return [...byId.values()]
     .sort((a, b) => (b.updatedAt ?? '').localeCompare(a.updatedAt ?? ''))
     .slice(0, LIMIT)

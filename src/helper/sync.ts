@@ -1,0 +1,176 @@
+import { apiRequest, ApiError, errorMessage, isNetworkError, loginCheck } from './api'
+import { createObservation, deleteObservation, updateObservation } from './observationsApi'
+import { storeUploadedCategory, type DeviceCategory } from './categories'
+import { deviceStorageAvailable, offlineDb, type offlineObservation } from './offlineDb'
+import type { CreateObservationInput, Observation } from '../types/observation'
+
+export type SyncResult = {
+  synced: number
+  failed: number
+  conflicts: string[]
+  needsLogin: boolean
+  offline: boolean
+}
+
+// Fires 'change' after every sync so pages can reload what they show
+export const syncEvents = new EventTarget()
+
+let running: Promise<SyncResult> | null = null
+
+function changes(obs: offlineObservation): Omit<CreateObservationInput, 'id' | 'createdAt'> {
+  return {
+    status: obs.status,
+    categoryId: obs.categoryId,
+    categoryVersionId: obs.categoryVersionId,
+    observedAt: obs.observedAt,
+    staffIds: obs.staffIds,
+    siteId: obs.siteId,
+    locationName: obs.locationName,
+    latitude: obs.latitude,
+    longitude: obs.longitude,
+    notes: obs.notes,
+    data: obs.data,
+    updatedAt: obs.updatedAt,
+  }
+}
+
+const isLater = (a: string, b: string) => new Date(a).getTime() > new Date(b).getTime()
+
+// Keeps the server's copy on the device, unless the record was edited again while uploading
+async function storeSynced(saved: Observation, sent: offlineObservation) {
+  await offlineDb.transaction('rw', offlineDb.observations, async () => {
+    const current = await offlineDb.observations.get(saved.id)
+    if (current && current.updatedAt !== sent.updatedAt) {
+      await offlineDb.observations.update(saved.id, { baseVersion: saved.version })
+      return
+    }
+    const copy: offlineObservation = { ...saved, syncStatus: 'synced', baseVersion: saved.version }
+    delete copy.conflict
+    await offlineDb.observations.put(copy)
+  })
+}
+
+// Returns the conflict message if the server had to choose between two edits
+async function pushObservation(obs: offlineObservation): Promise<string | undefined> {
+  if (obs.deleted) {
+    if (obs.baseVersion !== undefined) {
+      await deleteObservation(obs.id).catch((err) => {
+        if (!(err instanceof ApiError && err.status === 404)) throw err
+      })
+    }
+    await offlineDb.observations.delete(obs.id)
+    return
+  }
+
+  let baseVersion = obs.baseVersion
+  if (baseVersion === undefined) {
+    const saved = await createObservation({ ...changes(obs), id: obs.id, createdAt: obs.createdAt })
+    // Already uploaded once but the reply was lost, and edited on the device since
+    if (!isLater(obs.updatedAt, saved.updatedAt)) {
+      await storeSynced(saved, obs)
+      return
+    }
+    baseVersion = saved.version
+  }
+
+  const saved = await updateObservation(obs.id, { ...changes(obs), baseVersion })
+  await storeSynced(saved, obs)
+  return saved.conflict?.message
+}
+
+// Categories go first, since observations made with a new category need it on the server
+async function pushCategories(): Promise<Map<string, string>> {
+  const failed = new Map<string, string>()
+  const pending = (await offlineDb.categories.toArray())
+    .filter((item) => item.pending)
+    .sort((a, b) => a.version - b.version)
+
+  for (const category of pending) {
+    if (category.lastError) {
+      failed.set(category.categoryVersionId, category.lastError)
+      continue
+    }
+    try {
+      const saved = await apiRequest<DeviceCategory>('/category-definitions', {
+        method: 'POST',
+        body: JSON.stringify({ ...category, pending: undefined, lastError: undefined }),
+      })
+      await storeUploadedCategory(saved)
+    } catch (err) {
+      if (loginCheck(err) || isNetworkError(err)) throw err
+      const message = errorMessage(err)
+      await offlineDb.categories.put({ ...category, lastError: message })
+      failed.set(category.categoryVersionId, message)
+    }
+  }
+  return failed
+}
+
+async function run(userId: string): Promise<SyncResult> {
+  const result: SyncResult = { synced: 0, failed: 0, conflicts: [], needsLogin: false, offline: false }
+
+  try {
+    const failedCategories = await pushCategories()
+
+    const queue = (await offlineDb.observations.where('syncStatus').equals('pending').toArray())
+      .filter((obs) => obs.createdBy === userId)
+      .sort((a, b) => a.updatedAt.localeCompare(b.updatedAt))
+
+    for (const obs of queue) {
+      const categoryError = obs.categoryVersionId && failedCategories.get(obs.categoryVersionId)
+      if (categoryError) {
+        await offlineDb.observations.update(obs.id, {
+          syncStatus: 'failed',
+          lastError: `The activity category could not be uploaded. ${categoryError}`,
+        })
+        result.failed++
+        continue
+      }
+
+      try {
+        const conflict = await pushObservation(obs)
+        result.synced++
+        if (conflict) result.conflicts.push(conflict)
+      } catch (err) {
+        if (loginCheck(err) || isNetworkError(err)) throw err
+        // Saved somewhere else at the same moment, so it is tried again next sync
+        if (err instanceof ApiError && err.code === 'version_changed') continue
+        await offlineDb.observations.update(obs.id, { syncStatus: 'failed', lastError: errorMessage(err) })
+        result.failed++
+      }
+    }
+  } catch (err) {
+    if (loginCheck(err)) result.needsLogin = true
+    else if (isNetworkError(err)) result.offline = true
+    else throw err
+  }
+
+  return result
+}
+
+// Uploads everything waiting on this device. Calls made while a sync is running share it.
+export function syncNow(userId: string): Promise<SyncResult> {
+  if (!deviceStorageAvailable) {
+    return Promise.resolve({ synced: 0, failed: 0, conflicts: [], needsLogin: false, offline: false })
+  }
+  if (running) return running
+
+  // Web Locks stop two open tabs uploading the same records at once
+  const locked = navigator.locks
+    ? navigator.locks.request('observation-sync', () => run(userId))
+    : run(userId)
+
+  running = locked.finally(() => {
+    running = null
+    syncEvents.dispatchEvent(new Event('change'))
+  })
+  return running
+}
+
+export async function pendingCount(userId: string): Promise<number> {
+  if (!deviceStorageAvailable) return 0
+  return offlineDb.observations
+    .where('syncStatus').equals('pending')
+    .filter((obs) => obs.createdBy === userId)
+    .count()
+}

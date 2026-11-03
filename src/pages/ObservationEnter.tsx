@@ -61,7 +61,8 @@ export default function ObservationEnter() {
       let previous: Observation | null = null
       let failed = ''
       if (id) {
-        local = (await offlineDb.observations.get(id).catch(() => undefined)) ?? null
+        const onDevice = await offlineDb.observations.get(id).catch(() => undefined)
+        local = onDevice && onDevice.syncStatus !== 'synced' ? onDevice : null
         if (!local) {
           try {
             previous = await getObservation(id)
@@ -117,7 +118,8 @@ export default function ObservationEnter() {
       createdAt: created,
       createdBy: localRecord?.createdBy || user?.id || '',
       updatedBy: user?.id ?? '',
-      version: 1,
+      version: localRecord?.version ?? 1,
+      baseVersion: localRecord?.baseVersion,
       syncStatus: 'pending',
     })
 

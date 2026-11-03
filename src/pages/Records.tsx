@@ -7,7 +7,7 @@ import type { Observation } from '../types/observation'
 import { useAuth } from '../auth/AuthContext'
 import { offlineDb } from '../helper/offlineDb'
 
-type LocalObservation = Observation & { syncStatus?: string }
+type LocalObservation = Observation & { syncStatus?: string; baseVersion?: number; deleted?: boolean }
 
 // ID to name lookups for showing activity, site and staff names instead of IDs
 type Names = {
@@ -87,8 +87,7 @@ export default function RecordList() {
         if (cancelled) return
 
         // Set local observations
-        const localObservations = localRecords
-        setObservations(localObservations)
+        setObservations(localRecords.filter((obs) => !obs.deleted))
 
         // Try to load database records
         try {
@@ -99,7 +98,9 @@ export default function RecordList() {
           )
 
           for (const local of localRecords) {
-            if (local.syncStatus !== 'synced' || !merged.has(local.id)) merged.set(local.id, local)
+            if (local.syncStatus === 'synced') continue
+            if (local.deleted) merged.delete(local.id)
+            else merged.set(local.id, local)
           }
           if (!cancelled) setObservations(Array.from(merged.values()))
         } catch {
@@ -132,10 +133,11 @@ export default function RecordList() {
     setError(null)
     try {
       // Records saved offline only exist on this device
-      if (isPending(obs)) {
+      if (obs.syncStatus && obs.syncStatus !== 'synced' && obs.baseVersion === undefined) {
         await offlineDb.observations.delete(obs.id)
       } else {
         await deleteObservation(obs.id)
+        await offlineDb.observations.delete(obs.id)
       }
       setObservations((current) => current.filter((o) => o.id !== obs.id))
       setNotice('Observation deleted.')
