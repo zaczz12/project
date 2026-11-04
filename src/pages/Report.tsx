@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { ChevronRight, CircleCheck, FilePen, NotepadText, TriangleAlert } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { errorMessage, isNetworkError } from '../helper/api'
-import { getDashboard, type DashboardPeriod, type DashboardSummary } from '../helper/dashboardApi'
+import { getDashboard, type DashboardPeriod, type DashboardRecord, type DashboardSummary } from '../helper/dashboardApi'
 
 const periods: { days: DashboardPeriod; label: string }[] = [
   { days: 7, label: '7 days' },
@@ -66,21 +66,55 @@ function OverTimeChart({ summary }: { summary: DashboardSummary }) {
   )
 }
 
-function LocationChart({ summary }: { summary: DashboardSummary }) {
-  const max = Math.max(1, ...summary.byLocation.map((item) => item.count))
+const reasons = {
+  draft: { label: 'Draft', style: 'bg-[#f6e7c1] text-[#6b4e00]' },
+  sync_conflict: { label: 'Sync conflict', style: 'bg-[#fde2d6] text-[#8a3413]' },
+  possible_duplicate: { label: 'Possible duplicate', style: 'bg-[#fde2d6] text-[#8a3413]' },
+}
+
+function BarList({ items }: { items: { name: string; count: number; detail?: string }[] }) {
+  const max = Math.max(1, ...items.map((item) => item.count))
   return (
     <ul className="space-y-2">
-      {summary.byLocation.map((item) => (
+      {items.map((item) => (
         <li key={item.name} className="text-sm">
           <div className="mb-1 flex justify-between gap-2 text-[#333a32]">
             <span className="truncate">{item.name}</span>
-            <span className="font-semibold">{item.count}</span>
+            <span className="shrink-0">
+              <span className="font-semibold">{item.count}</span>
+              {item.detail && <span className="text-[#52634f]"> · {item.detail}</span>}
+            </span>
           </div>
           <div className="h-2.5 rounded-full bg-[#e4e8e3]">
             <div className="h-full rounded-full bg-[#55735a]" style={{ width: `${(item.count / max) * 100}%` }} />
           </div>
         </li>
       ))}
+    </ul>
+  )
+}
+
+function RecordList({ records, showRecordedBy }: { records: (DashboardRecord & { reason?: keyof typeof reasons })[]; showRecordedBy: boolean }) {
+  return (
+    <ul className="divide-y divide-[#e4e8e3]">
+      {records.map((obs) => {
+        const badge = obs.reason ?? (obs.status === 'draft' ? 'draft' : undefined)
+        return (
+          <li key={`${obs.reason ?? 'recent'}-${obs.id}`}>
+            <Link to={`/observations/${obs.id}/edit`} className="flex items-center gap-3 py-3 text-[#304e34] hover:bg-[#f0f2ef]">
+              <span className="min-w-0 flex-1">
+                <span className="font-semibold">{obs.categoryName ?? 'No activity selected'}</span>
+                {badge && <span className={`ml-2 rounded-full px-2 py-0.5 text-xs font-semibold ${reasons[badge].style}`}>{reasons[badge].label}</span>}
+                <span className="block text-sm text-[#52634f]">
+                  {formatDate(obs.observedAt)} · {obs.place ?? 'No location'}
+                  {showRecordedBy && ` · ${obs.recordedBy}`}
+                </span>
+              </span>
+              <ChevronRight className="size-5 shrink-0" aria-hidden="true" />
+            </Link>
+          </li>
+        )
+      })}
     </ul>
   )
 }
@@ -159,7 +193,24 @@ export default function Report() {
               </div>
               <div className={panelStyle}>
                 <h2 className={headingStyle}>By location</h2>
-                <LocationChart summary={summary} />
+                <BarList items={summary.byLocation} />
+              </div>
+              <div className={`${panelStyle} self-start`}>
+                <h2 className={headingStyle}>Species seen</h2>
+                {summary.species.length === 0 ? (
+                  <p className="text-sm text-[#52634f]">No species recorded in this period.</p>
+                ) : (
+                  <BarList items={summary.species.map((item) => ({ name: item.name, count: item.observations, detail: `${item.individuals} seen` }))} />
+                )}
+                <p className="mt-3 text-xs text-[#52634f]">Records the species appears in · individuals counted</p>
+              </div>
+              <div className={`${panelStyle} self-start`}>
+                <h2 className={headingStyle}>Needs attention</h2>
+                <p className="text-sm text-[#333a32]">
+                  {summary.attention.drafts} {summary.attention.drafts === 1 ? 'draft' : 'drafts'} to finish
+                  {summary.scope === 'all' && ` · ${summary.attention.flagged} flagged for review`}
+                </p>
+                {summary.attention.items.length > 0 && <RecordList records={summary.attention.items} showRecordedBy={summary.scope === 'all'} />}
               </div>
             </div>
           )}
@@ -169,23 +220,7 @@ export default function Report() {
             {summary.recent.length === 0 ? (
               <p className="text-sm text-[#52634f]">Nothing recorded in this period.</p>
             ) : (
-              <ul className="divide-y divide-[#e4e8e3]">
-                {summary.recent.map((obs) => (
-                  <li key={obs.id}>
-                    <Link to={`/observations/${obs.id}/edit`} className="flex items-center gap-3 py-3 text-[#304e34] hover:bg-[#f0f2ef]">
-                      <span className="min-w-0 flex-1">
-                        <span className="font-semibold">{obs.categoryName ?? 'No activity selected'}</span>
-                        {obs.status === 'draft' && <span className="ml-2 text-xs font-semibold text-[#6b4e00]">Draft</span>}
-                        <span className="block text-sm text-[#52634f]">
-                          {formatDate(obs.observedAt)} · {obs.place ?? 'No location'}
-                          {summary.scope === 'all' && ` · ${obs.recordedBy}`}
-                        </span>
-                      </span>
-                      <ChevronRight className="size-5 shrink-0" aria-hidden="true" />
-                    </Link>
-                  </li>
-                ))}
-              </ul>
+              <RecordList records={summary.recent} showRecordedBy={summary.scope === 'all'} />
             )}
           </div>
         </>

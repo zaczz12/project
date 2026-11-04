@@ -1,10 +1,11 @@
 import { Hono } from 'hono'
-import { and, eq, gte, isNull, sql } from 'drizzle-orm'
+import { and, desc, eq, gte, inArray, isNull, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import { getDb } from '../db/client.js'
-import { categories, observations, sites, users } from '../db/schema.js'
+import { categories, categoryVersions, observations, reviewFlags, sites, species, users } from '../db/schema.js'
 import { badRequest } from '../errors.js'
 import type { AppEnv } from '../middleware/auth.js'
+import { tallySpecies, type Field } from './species.js'
 
 // Buckets are counted in the field team's time zone, not the server's
 const TIME_ZONE = 'Australia/Sydney'
@@ -21,7 +22,18 @@ type Row = {
   siteName: string | null
   categoryName: string | null
   recordedBy: string
+  categoryVersionId: string | null
+  data: Record<string, unknown>
 }
+
+const listItem = (row: Pick<Row, 'id' | 'status' | 'observedAt' | 'categoryName' | 'siteName' | 'locationName' | 'recordedBy'>) => ({
+  id: row.id,
+  status: row.status,
+  observedAt: row.observedAt,
+  categoryName: row.categoryName,
+  place: row.siteName ?? row.locationName,
+  recordedBy: row.recordedBy,
+})
 
 const localDate = (date: Date) => date.toLocaleDateString('en-CA', { timeZone: TIME_ZONE })
 
@@ -87,6 +99,8 @@ export function dashboardRoutes() {
         siteName: sites.name,
         categoryName: categories.name,
         recordedBy: users.displayName,
+        categoryVersionId: observations.categoryVersionId,
+        data: observations.data,
       })
       .from(observations)
       .innerJoin(users, eq(users.id, observations.createdBy))
@@ -104,24 +118,61 @@ export function dashboardRoutes() {
     // coalesce comes back from the driver as a string
     for (const row of rows) row.when = new Date(row.when)
 
+    const db = getDb()
+    const versionIds = [...new Set(rows.flatMap((row) => row.categoryVersionId ?? []))]
+    const [versions, speciesNames, flagged] = await Promise.all([
+      versionIds.length
+        ? db.select({ id: categoryVersions.id, fields: categoryVersions.fields }).from(categoryVersions).where(inArray(categoryVersions.id, versionIds))
+        : [],
+      db.select({ id: species.id, name: species.commonName }).from(species),
+      // Sync conflicts and possible duplicates waiting for a supervisor. Not limited to the period.
+      everyone
+        ? db
+            .select({
+              id: observations.id,
+              status: observations.status,
+              observedAt: observations.observedAt,
+              categoryName: categories.name,
+              siteName: sites.name,
+              locationName: observations.locationName,
+              recordedBy: users.displayName,
+              reason: reviewFlags.reason,
+            })
+            .from(reviewFlags)
+            .innerJoin(observations, eq(observations.id, reviewFlags.observationId))
+            .innerJoin(users, eq(users.id, observations.createdBy))
+            .leftJoin(sites, eq(sites.id, observations.siteId))
+            .leftJoin(categories, eq(categories.id, observations.categoryId))
+            .where(and(isNull(reviewFlags.resolvedAt), isNull(observations.deletedAt)))
+            .orderBy(desc(reviewFlags.createdAt))
+        : [],
+    ])
+    const fieldsByVersion = new Map(versions.map((version) => [version.id, version.fields as Field[]]))
+    const drafts = rows.filter((row) => row.status === 'draft')
+
     return c.json({
       days,
       scope: everyone ? 'all' : 'own',
       totals: {
         total: rows.length,
         complete: rows.filter((row) => row.status === 'complete').length,
-        draft: rows.filter((row) => row.status === 'draft').length,
+        draft: drafts.length,
       },
       overTime: overTime(rows, days, from, to),
       byLocation: byLocation(rows),
-      recent: rows.slice(0, 5).map((row) => ({
-        id: row.id,
-        status: row.status,
-        observedAt: row.observedAt,
-        categoryName: row.categoryName,
-        place: row.siteName ?? row.locationName,
-        recordedBy: row.recordedBy,
-      })),
+      species: tallySpecies(
+        rows.map((row) => ({ fields: row.categoryVersionId ? fieldsByVersion.get(row.categoryVersionId) : undefined, data: row.data })),
+        new Map(speciesNames.map((item) => [item.id, item.name])),
+      ),
+      recent: rows.slice(0, 5).map(listItem),
+      attention: {
+        drafts: drafts.length,
+        flagged: flagged.length,
+        items: [
+          ...flagged.map((row) => ({ ...listItem(row), reason: row.reason })),
+          ...drafts.map((row) => ({ ...listItem(row), reason: 'draft' as const })),
+        ].slice(0, 5),
+      },
     })
   })
 
