@@ -22,7 +22,7 @@ test('renders the app heading', async () => {
 
   render(<App />)
 
-  expect(await screen.findByRole('heading', { name: 'Good morning, Test Ranger' })).toBeDefined()
+  expect(await screen.findByRole('heading', { name: /^Good (morning|afternoon|evening), Test Ranger$/ })).toBeDefined()
 })
 
 
