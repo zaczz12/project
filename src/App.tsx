@@ -5,13 +5,14 @@ import ChangePassword from './pages/ChangePassword'
 import HeaderAndFooter from './layouts/HeaderAndFooter'
 import Home from './pages/Home'
 import Login from './pages/Login'
-import Signup from './pages/Signup'
 import Maps from './pages/Maps'
 import Records from './pages/Records'
 import Report from './pages/Report'
 import NewObservation from './pages/NewObservation'
 import ObservationEnter from './pages/ObservationEnter'
 import CategoryEditor from './pages/CategoryEditor'
+import ManageUsers from './pages/ManageUsers'
+import RequireRole from './auth/RequireRole'
 
 export default function App() {
   return (
@@ -19,7 +20,6 @@ export default function App() {
       <BrowserRouter>
         <Routes>
           <Route path="/login" element={<Login />} />
-          <Route path="/signup" element={<Signup />} />
           <Route element={<RequireAuth />}>
             <Route path="/change-password" element={<ChangePassword />} />
             <Route element={<HeaderAndFooter />}>
@@ -33,6 +33,10 @@ export default function App() {
               <Route path="/categories/:id/edit" element={<CategoryEditor />} />
               <Route path="/observations/new/:category" element={<ObservationEnter />} />
               <Route path="/observations/:id/edit" element={<ObservationEnter />} />
+              <Route
+                path="/users"
+                element={<RequireRole roles={['administrator']}><ManageUsers /></RequireRole>}
+              />
             </Route>
           </Route>
         </Routes>

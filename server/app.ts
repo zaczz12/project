@@ -1,7 +1,6 @@
 import { sql } from 'drizzle-orm'
 import { Hono } from 'hono'
 import { createAuthController } from './controllers/auth.controller.js'
-import { createSignupController } from './controllers/signup.controller.js'
 import { getDb } from './db/client.js'
 import { handleError } from './errors.js'
 import { type AppEnv, requireAuth } from './middleware/auth.js'
@@ -16,6 +15,9 @@ import { DrizzleReviewRepository } from './reviews/repository.js'
 import { reviewRoutes } from './reviews/routes.js'
 import { ReviewService } from './reviews/service.js'
 import { createAuthService } from './services/auth.service.js'
+import { DrizzleUserRepository } from './users/repository.js'
+import { userRoutes } from './users/routes.js'
+import { UserService } from './users/service.js'
 
 export type AppDependencies = {
   authRepository: AuthRepository
@@ -41,12 +43,12 @@ export function createApp({ authRepository }: AppDependencies = { authRepository
   })
 
   app.route('/auth', createAuthController(authService))
-  app.route('/auth', createSignupController())
 
   // All routes registered below require a logged in user
   app.use('*', requireAuth(authService))
 
   app.route('/observations', observationRoutes(new ObservationService(new DrizzleObservationRepository())))
+  app.route('/users', userRoutes(new UserService(new DrizzleUserRepository())))
   app.route('/reviews', reviewRoutes(new ReviewService(new DrizzleReviewRepository())))
   app.route('/', referenceRoutes(new DrizzleReferenceRepository()))
   app.route('/category-definitions', categoryDefinitionRoutes())
