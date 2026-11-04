@@ -51,7 +51,7 @@ export const getStaff = () =>
   cachedList<StaffMember>('staff', '/staff')
 
 export const getSpecies = () =>
-  apiRequest<SpeciesOption[]>('/species')
+  cachedList<SpeciesOption>('species', '/species')
 
 // The current user's observations, most recently edited first. ?status=draft or ?status=complete filters them
 export const getObservations = (status?: CompletionStatus) =>

@@ -5,6 +5,7 @@ import RecordList from './Records'
 import { offlineDb } from '../helper/offlineDb'
 import { deleteObservation, getCategories, getObservations, getSites, getStaff } from '../helper/observationsApi'
 import { useAuth, type AuthContextValue } from '../auth/AuthContext'
+import { ApiError } from '../helper/api'
 // import type { AuthUser } from '../auth/api'
 import type { ActivityCategory, MonitoringSite, Observation, StaffMember } from '../types/observation'
 
@@ -62,6 +63,7 @@ describe('Records Offline observations and recording', () => {
         id: 'local-1',
         status: 'complete',
         locationName: 'Site 1',
+        createdBy: '1',
         syncStatus: 'pending',
       } as Observation & { syncStatus: 'pending' },
     ])
@@ -86,7 +88,7 @@ describe('Records Offline observations and recording', () => {
 
   it('Show local records when offline', async () => {
     vi.mocked(offlineDb.observations.toArray).mockResolvedValue([
-      { id: 'local-1', status: 'complete', locationName: 'Site 1', syncStatus: 'pending' } as Observation & { syncStatus: 'pending' },
+      { id: 'local-1', status: 'complete', locationName: 'Site 1', createdBy: '1', syncStatus: 'pending' } as Observation & { syncStatus: 'pending' },
     ])
     vi.mocked(getObservations).mockRejectedValue(new Error('Network error'))
     vi.mocked(getCategories).mockRejectedValue(new Error('Network error'))
@@ -182,7 +184,7 @@ describe('Records view, edit and delete (W18DAPPLE-7)', () => {
     vi.spyOn(window, 'confirm').mockReturnValue(true)
     vi.mocked(getObservations).mockResolvedValue([])
     vi.mocked(offlineDb.observations.toArray).mockResolvedValue([
-      { ...draft, id: 'local-1', syncStatus: 'pending' } as Observation & { syncStatus: 'pending' },
+      { ...draft, id: 'local-1', createdBy: '1', syncStatus: 'pending' } as Observation & { syncStatus: 'pending' },
     ])
     renderRecords()
 
@@ -197,7 +199,7 @@ describe('Records view, edit and delete (W18DAPPLE-7)', () => {
 
   it('shows the error from the API if delete fails', async () => {
     vi.spyOn(window, 'confirm').mockReturnValue(true)
-    vi.mocked(deleteObservation).mockRejectedValue(new Error('You can only view or change observations you created.'))
+    vi.mocked(deleteObservation).mockRejectedValue(new ApiError('You can only view or change observations you created.', 403))
     renderRecords()
 
     fireEvent.click((await screen.findAllByRole('button', { name: 'Delete' }))[1])

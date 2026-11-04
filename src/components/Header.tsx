@@ -1,12 +1,16 @@
 ﻿import { useEffect, useRef, useState } from 'react'
-import { CircleUserRound, LogOut } from 'lucide-react'
-import { useLocation, useNavigate } from 'react-router-dom'
+import { CircleUserRound, LogOut, Users } from 'lucide-react'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
+import { useSync } from '../sync/SyncContext'
+import SyncStatus from './SyncStatus'
 
 const ROLE_LABELS = { ranger: 'Ranger', supervisor: 'Supervisor', administrator: 'Administrator' }
 
 export default function Header() {
   const { user, logout } = useAuth()
+  const { pending, failed } = useSync()
+  const unsent = pending + failed
   const navigate = useNavigate()
   const { pathname } = useLocation()
   const [open, setOpen] = useState(false)
@@ -34,6 +38,7 @@ export default function Header() {
   }, [open])
 
   async function handleLogout() {
+    if (unsent && !window.confirm(`${unsent} ${unsent === 1 ? 'observation has' : 'observations have'} not been uploaded yet. They stay on this device and upload when you log in again. Log out anyway?`)) return
     setLoggingOut(true)
     await logout()
     navigate('/login', { replace: true })
@@ -44,16 +49,22 @@ export default function Header() {
       <div className="absolute inset-0 bg-black/40" />
       <div className="relative flex items-start justify-between gap-4 px-6 py-7 sm:px-10">
         <img src="/assets/logo.png" alt="Dharriwaa Elders Group" className="w-40 object-contain brightness-0 invert sm:w-56" />
-        {user && <div ref={menu} className="relative">
+        {user && <div className="flex flex-wrap-reverse items-center justify-end gap-3">
+        <SyncStatus />
+        <div ref={menu} className="relative">
           <button ref={trigger} type="button" aria-label="Open profile menu" aria-expanded={open} aria-controls="profile-menu" onClick={() => setOpen(!open)} className="cursor-pointer rounded-full bg-black/20 p-1 hover:bg-black/40 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white">
             <CircleUserRound className="size-12 sm:size-14" strokeWidth={1.8} aria-hidden="true" />
           </button>
           {open && <div id="profile-menu" className="absolute right-0 z-20 mt-3 w-64 rounded-2xl bg-white p-4 text-[#304e34] shadow-xl" onBlur={(event) => { if (!event.currentTarget.parentElement?.contains(event.relatedTarget)) setOpen(false) }}>
             <p className="break-words font-semibold">{user.displayName} ({ROLE_LABELS[user.role]})</p>
+            {user.role === 'administrator' && <Link to="/users" onClick={() => setOpen(false)} className="mt-3 flex w-full items-center gap-3 rounded-lg px-3 py-3 hover:bg-[#304e34]/10 focus-visible:outline-2 focus-visible:outline-[#304e34]">
+              <Users size={20} aria-hidden="true" />Manage users
+            </Link>}
             <button type="button" disabled={loggingOut} onClick={handleLogout} className="mt-3 flex w-full cursor-pointer items-center gap-3 rounded-lg px-3 py-3 text-left hover:bg-[#304e34]/10 focus-visible:outline-2 focus-visible:outline-[#304e34] disabled:opacity-60">
               <LogOut size={20} aria-hidden="true" />{loggingOut ? 'Logging out…' : 'Log out'}
             </button>
           </div>}
+        </div>
         </div>}
       </div>
       {pathname === '/' && <h1 className="relative px-6 pt-5 pb-12 text-2xl sm:px-10 sm:pt-8">
