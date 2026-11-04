@@ -17,6 +17,12 @@ export const syncEvents = new EventTarget()
 
 let running: Promise<SyncResult> | null = null
 
+export type SyncUser = { id: string; role?: string }
+
+// Supervisors and administrators can see and change everyone's observations (W18DAPPLE-3)
+export const seesEveryone = (user?: SyncUser | null) =>
+  user?.role === 'supervisor' || user?.role === 'administrator'
+
 function changes(obs: offlineObservation): Omit<CreateObservationInput, 'id' | 'createdAt'> {
   return {
     status: obs.status,
@@ -53,10 +59,12 @@ async function storeSynced(saved: Observation, sent: offlineObservation) {
     await offlineDb.observations.put(deviceCopy(saved))
   })
 }
-export async function storeServerCopies(userId: string, list: Observation[]) {
+export async function storeServerCopies(user: SyncUser, list: Observation[]) {
   if (!deviceStorageAvailable) return
   await offlineDb.transaction('rw', offlineDb.observations, async () => {
-    const onDevice = await offlineDb.observations.where('createdBy').equals(userId).toArray()
+    const onDevice = seesEveryone(user)
+      ? await offlineDb.observations.toArray()
+      : await offlineDb.observations.where('createdBy').equals(user.id).toArray()
     const unsent = new Set(onDevice.filter((obs) => obs.syncStatus !== 'synced').map((obs) => obs.id))
     const onServer = new Set(list.map((obs) => obs.id))
     // Deleted on another device
@@ -151,14 +159,15 @@ async function pushCategories(): Promise<Map<string, string>> {
   return failed
 }
 
-async function run(userId: string): Promise<SyncResult> {
+async function run(user: SyncUser): Promise<SyncResult> {
   const result: SyncResult = { synced: 0, failed: 0, conflicts: [], needsLogin: false, offline: false }
 
   try {
     const failedCategories = await pushCategories()
 
     const queue = (await offlineDb.observations.where('syncStatus').equals('pending').toArray())
-      .filter((obs) => obs.createdBy === userId)
+      // Whoever made the change uploads it, which can be a supervisor editing someone else's record
+      .filter((obs) => obs.updatedBy === user.id)
       .sort((a, b) => a.updatedAt.localeCompare(b.updatedAt))
 
     let known: SpeciesOption[] | null = null
@@ -193,7 +202,7 @@ async function run(userId: string): Promise<SyncResult> {
       }
     }
 
-    await storeServerCopies(userId, await getObservations())
+    await storeServerCopies(user, await getObservations())
   } catch (err) {
     if (loginCheck(err)) result.needsLogin = true
     else if (isNetworkError(err)) result.offline = true
@@ -204,7 +213,7 @@ async function run(userId: string): Promise<SyncResult> {
 }
 
 // Uploads everything waiting on this device. Calls made while a sync is running share it.
-export function syncNow(userId: string): Promise<SyncResult> {
+export function syncNow(user: SyncUser): Promise<SyncResult> {
   if (!deviceStorageAvailable) {
     return Promise.resolve({ synced: 0, failed: 0, conflicts: [], needsLogin: false, offline: false })
   }
@@ -212,8 +221,8 @@ export function syncNow(userId: string): Promise<SyncResult> {
 
   // Web Locks stop two open tabs uploading the same records at once
   const locked = navigator.locks
-    ? navigator.locks.request('observation-sync', () => run(userId))
-    : run(userId)
+    ? navigator.locks.request('observation-sync', () => run(user))
+    : run(user)
 
   running = locked
     .then((result) => {

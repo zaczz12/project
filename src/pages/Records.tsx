@@ -6,7 +6,7 @@ import { errorMessage, isNetworkError } from '../helper/api'
 import type { Observation } from '../types/observation'
 import { useAuth } from '../auth/AuthContext'
 import { offlineDb } from '../helper/offlineDb'
-import { storeServerCopies, syncEvents, syncNow } from '../helper/sync'
+import { seesEveryone, storeServerCopies, syncEvents, syncNow } from '../helper/sync'
 
 type LocalObservation = Observation & { syncStatus?: string; baseVersion?: number; deleted?: boolean; lastError?: string }
 
@@ -85,7 +85,7 @@ export default function RecordList() {
     if (!user) return
 
     // Get observations and set cancelled to false
-    const userId = user.id
+    const viewer = user
     let cancelled = false
     async function fetchObservations() {
     if (!refresh) setIsLoading(true)
@@ -93,7 +93,8 @@ export default function RecordList() {
 
       try {
         // Load this user's observations from the device first, so they show offline too
-        const localRecords = (await offlineDb.observations.toArray()).filter((obs) => obs.createdBy === userId)
+        const localRecords = (await offlineDb.observations.toArray())
+          .filter((obs) => seesEveryone(viewer) || obs.createdBy === viewer.id)
 
         // Do not get observations if the page is exited
         if (cancelled) return
@@ -103,7 +104,7 @@ export default function RecordList() {
         // Try to load database records
         try {
           const dbObservations = await getObservations()
-          void storeServerCopies(userId, dbObservations).catch(() => {})
+          void storeServerCopies(viewer, dbObservations).catch(() => {})
           // Merge both sources by ID
           const merged = new Map(
             dbObservations.map((obs): [string, LocalObservation] => [obs.id, obs])
@@ -145,7 +146,7 @@ export default function RecordList() {
     setError(null)
     try {
       await offlineDb.observations.update(obs.id, { syncStatus: 'pending', lastError: undefined })
-      const result = await syncNow(user.id)
+      const result = await syncNow(user)
       if (result.needsLogin) setError('Your login has expired. Log in again to upload.')
       else if (result.offline) {
         setNotice('No connection. It will upload when you are back online.')
@@ -180,6 +181,7 @@ export default function RecordList() {
           // Removed from the server by the next sync
           await offlineDb.observations.put({
             ...obs,
+            updatedBy: user?.id ?? obs.updatedBy,
             syncStatus: 'pending',
             baseVersion: obs.baseVersion ?? obs.version,
             deleted: true,

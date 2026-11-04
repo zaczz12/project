@@ -2,6 +2,7 @@
 import { Link } from 'react-router-dom'
 import RecentObservations from '../components/RecentObservations'
 import { useAuth } from '../auth/AuthContext'
+import { seesEveryone } from '../helper/sync'
 
 const actions = [
   { to: '/records', label: 'View Records', icon: NotepadText },
@@ -37,7 +38,7 @@ export default function Home() {
           <h2 id="recent-observations-heading" className="text-2xl font-semibold">Recent observations</h2>
           <Link to="/records" className="flex shrink-0 items-center gap-1 font-semibold text-[#304e34] hover:underline">See all <ArrowRight size={18} aria-hidden="true" /></Link>
         </div>
-        <RecentObservations userId={user?.id} />
+        <RecentObservations userId={user?.id} everyone={seesEveryone(user)} />
       </section>
     </section>
   )

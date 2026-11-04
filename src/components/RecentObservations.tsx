@@ -12,7 +12,7 @@ const LIMIT = 3
 
 // Observations from the server and from this device, most recently edited first.
 // Either source may fail (e.g. offline), in which case it is left out.
-async function loadRecent(userId?: string): Promise<Recent[]> {
+async function loadRecent(userId?: string, everyone = false): Promise<Recent[]> {
   const [local, server] = await Promise.all([
     deviceStorageAvailable ? offlineDb.observations.toArray().catch(() => []) : [],
     getObservations().catch(() => null),
@@ -22,7 +22,7 @@ async function loadRecent(userId?: string): Promise<Recent[]> {
   // Changes saved on this device win, since they have not been uploaded yet. Copies of
   // uploaded records are only used when the server can't be reached.
   for (const obs of Array.isArray(local) ? local : []) {
-    if (userId && obs.createdBy !== userId) continue
+    if (userId && !everyone && obs.createdBy !== userId) continue
     if (obs.deleted) byId.delete(obs.id)
     else if (obs.syncStatus !== 'synced' || !server) byId.set(obs.id, obs)
   }
@@ -49,7 +49,7 @@ function formatDate(value: string | null) {
 
 const badgeStyle = 'inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold'
 
-export default function RecentObservations({ userId }: { userId?: string }) {
+export default function RecentObservations({ userId, everyone = false }: { userId?: string; everyone?: boolean }) {
   const [items, setItems] = useState<Recent[] | null>(null)
   const [categoryNames, setCategoryNames] = useState(new Map<string, string>())
   const [siteNames, setSiteNames] = useState(new Map<string, string>())
@@ -63,7 +63,7 @@ export default function RecentObservations({ userId }: { userId?: string }) {
 
   useEffect(() => {
     let active = true
-    void Promise.all([loadRecent(userId), loadNames(getCategories), loadNames(getSites)]).then(
+    void Promise.all([loadRecent(userId, everyone), loadNames(getCategories), loadNames(getSites)]).then(
       ([recent, categories, sites]) => {
         if (!active) return
         setItems(recent)
@@ -74,7 +74,7 @@ export default function RecentObservations({ userId }: { userId?: string }) {
     return () => {
       active = false
     }
-  }, [refresh, userId])
+  }, [refresh, userId, everyone])
 
   if (items === null) {
     return (

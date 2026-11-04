@@ -14,6 +14,7 @@ const hasNews = (result: SyncResult) =>
 export default function SyncProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth()
   const userId = user?.id
+  const role = user?.role
   const [online, setOnline] = useState(() => navigator.onLine)
   const [syncing, setSyncing] = useState(false)
   const [counts, setCounts] = useState({ pending: 0, failed: 0 })
@@ -23,14 +24,14 @@ export default function SyncProvider({ children }: { children: ReactNode }) {
     if (!userId) return
     setSyncing(true)
     try {
-      const result = await syncNow(userId)
+      const result = await syncNow({ id: userId, role })
       if (hasNews(result)) setLastResult(result)
     } catch (err) {
       console.error('Sync failed', err)
     } finally {
       setSyncing(false)
     }
-  }, [userId])
+  }, [userId, role])
 
   useEffect(() => {
     const goOnline = () => setOnline(true)
@@ -67,7 +68,9 @@ export default function SyncProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!userId || !deviceStorageAvailable) return
     const subscription = liveQuery(async () => {
-      const mine = await offlineDb.observations.where('createdBy').equals(userId).toArray()
+      const mine = await offlineDb.observations.where('syncStatus').anyOf('pending', 'failed')
+        .filter((obs) => obs.updatedBy === userId)
+        .toArray()
       return {
         pending: mine.filter((obs) => obs.syncStatus === 'pending').length,
         failed: mine.filter((obs) => obs.syncStatus === 'failed').length,
