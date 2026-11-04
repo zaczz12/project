@@ -1,6 +1,8 @@
 ﻿import { ArrowRight, ChartColumnIncreasing, CirclePlus, Eye, MapPin, NotepadText } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import RecentObservations from '../components/RecentObservations'
+import { useAuth } from '../auth/AuthContext'
+import { seesEveryone } from '../helper/sync'
 
 const actions = [
   { to: '/records', label: 'View Records', icon: NotepadText },
@@ -10,6 +12,7 @@ const actions = [
 ]
 
 export default function Home() {
+  const { user } = useAuth()
   return (
     <section className="space-y-9 px-5 py-7 sm:space-y-12 sm:px-14 sm:py-8">
       <Link to="/new-observation" className="flex items-center gap-4 rounded-3xl bg-[#304e34] px-5 py-7 text-white transition hover:bg-[#243e28] focus-visible:outline-3 focus-visible:outline-offset-4 focus-visible:outline-[#55735a] sm:gap-6 sm:px-8">
@@ -35,7 +38,7 @@ export default function Home() {
           <h2 id="recent-observations-heading" className="text-2xl font-semibold">Recent observations</h2>
           <Link to="/records" className="flex shrink-0 items-center gap-1 font-semibold text-[#304e34] hover:underline">See all <ArrowRight size={18} aria-hidden="true" /></Link>
         </div>
-        <RecentObservations />
+        <RecentObservations userId={user?.id} everyone={seesEveryone(user)} />
       </section>
     </section>
   )

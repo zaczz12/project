@@ -1,25 +1,31 @@
 import { useEffect, useState } from 'react'
-import { ChevronRight, CloudOff, FilePen, NotepadText } from 'lucide-react'
+import { ChevronRight, CloudAlert, CloudOff, FilePen, NotepadText } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { getCategories, getObservations, getSites } from '../helper/observationsApi'
 import { deviceStorageAvailable, offlineDb } from '../helper/offlineDb'
+import { syncEvents } from '../helper/sync'
 import type { Observation } from '../types/observation'
 
-type Recent = Observation & { syncStatus?: string }
+type Recent = Observation & { syncStatus?: string; deleted?: boolean }
 
 const LIMIT = 3
 
 // Observations from the server and from this device, most recently edited first.
 // Either source may fail (e.g. offline), in which case it is left out.
-async function loadRecent(): Promise<Recent[]> {
+async function loadRecent(userId?: string, everyone = false): Promise<Recent[]> {
   const [local, server] = await Promise.all([
     deviceStorageAvailable ? offlineDb.observations.toArray().catch(() => []) : [],
-    getObservations().catch(() => []),
+    getObservations().catch(() => null),
   ])
   const byId = new Map<string, Recent>()
   for (const obs of Array.isArray(server) ? server : []) byId.set(obs.id, obs)
-  // Records saved on this device win, since they have not been uploaded yet
-  for (const obs of Array.isArray(local) ? local : []) byId.set(obs.id, obs)
+  // Changes saved on this device win, since they have not been uploaded yet. Copies of
+  // uploaded records are only used when the server can't be reached.
+  for (const obs of Array.isArray(local) ? local : []) {
+    if (userId && !everyone && obs.createdBy !== userId) continue
+    if (obs.deleted) byId.delete(obs.id)
+    else if (obs.syncStatus !== 'synced' || !server) byId.set(obs.id, obs)
+  }
   return [...byId.values()]
     .sort((a, b) => (b.updatedAt ?? '').localeCompare(a.updatedAt ?? ''))
     .slice(0, LIMIT)
@@ -43,14 +49,21 @@ function formatDate(value: string | null) {
 
 const badgeStyle = 'inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold'
 
-export default function RecentObservations() {
+export default function RecentObservations({ userId, everyone = false }: { userId?: string; everyone?: boolean }) {
   const [items, setItems] = useState<Recent[] | null>(null)
   const [categoryNames, setCategoryNames] = useState(new Map<string, string>())
   const [siteNames, setSiteNames] = useState(new Map<string, string>())
+  const [refresh, setRefresh] = useState(0)
+
+  useEffect(() => {
+    const reload = () => setRefresh((count) => count + 1)
+    syncEvents.addEventListener('change', reload)
+    return () => syncEvents.removeEventListener('change', reload)
+  }, [])
 
   useEffect(() => {
     let active = true
-    void Promise.all([loadRecent(), loadNames(getCategories), loadNames(getSites)]).then(
+    void Promise.all([loadRecent(userId, everyone), loadNames(getCategories), loadNames(getSites)]).then(
       ([recent, categories, sites]) => {
         if (!active) return
         setItems(recent)
@@ -61,7 +74,7 @@ export default function RecentObservations() {
     return () => {
       active = false
     }
-  }, [])
+  }, [refresh, userId, everyone])
 
   if (items === null) {
     return (
@@ -87,8 +100,9 @@ export default function RecentObservations() {
       {items.map((obs) => {
         const activity = (obs.categoryId && categoryNames.get(obs.categoryId)) || 'No activity selected'
         const place = (obs.siteId && siteNames.get(obs.siteId)) || obs.locationName || 'No location'
-        const draft = obs.status === 'draft' || obs.status === 'unsynced draft'
+        const draft = obs.status === 'draft'
         const pending = obs.syncStatus === 'pending'
+        const failed = obs.syncStatus === 'failed'
 
         return (
           <li key={obs.id}>
@@ -107,6 +121,11 @@ export default function RecentObservations() {
                   {pending && (
                     <span className={`${badgeStyle} border border-[#e8b49c] bg-[#fde2d6] text-[#8a3413]`}>
                       <CloudOff size={14} aria-hidden="true" />Not uploaded
+                    </span>
+                  )}
+                  {failed && (
+                    <span className={`${badgeStyle} border border-[#d8a99b] bg-[#fbeceb] text-[#a3261c]`}>
+                      <CloudAlert size={14} aria-hidden="true" />Upload failed
                     </span>
                   )}
                 </span>

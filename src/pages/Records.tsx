@@ -1,13 +1,14 @@
 import { useState, useEffect } from 'react'
-import { CalendarDays, ChevronDown, ChevronUp, CircleCheck, CirclePlus, CloudCheck, CloudOff, FilePen, MapPin, NotepadText, Pencil, Trash2, TriangleAlert, Users } from 'lucide-react'
+import { CalendarDays, ChevronDown, ChevronUp, CircleCheck, CirclePlus, CloudAlert, CloudCheck, CloudOff, FilePen, MapPin, NotepadText, Pencil, Trash2, TriangleAlert, Users } from 'lucide-react'
 import { Link, useLocation } from 'react-router-dom'
 import { deleteObservation, getCategories, getObservations, getSites, getStaff } from '../helper/observationsApi'
-import { errorMessage } from '../helper/api'
+import { errorMessage, isNetworkError } from '../helper/api'
 import type { Observation } from '../types/observation'
 import { useAuth } from '../auth/AuthContext'
 import { offlineDb } from '../helper/offlineDb'
+import { seesEveryone, storeServerCopies, syncEvents, syncNow } from '../helper/sync'
 
-type LocalObservation = Observation & { syncStatus?: string }
+type LocalObservation = Observation & { syncStatus?: string; baseVersion?: number; deleted?: boolean; lastError?: string }
 
 // ID to name lookups for showing activity, site and staff names instead of IDs
 type Names = {
@@ -37,7 +38,9 @@ function formatDateTime(value: string | null | undefined) {
 }
 
 const isPending = (obs: LocalObservation) => obs.syncStatus === 'pending'
-const isDraft = (obs: LocalObservation) => obs.status === 'draft' || obs.status === 'unsynced draft'
+const isFailed = (obs: LocalObservation) => obs.syncStatus === 'failed'
+const newestFirst = (a: LocalObservation, b: LocalObservation) => (b.updatedAt ?? '').localeCompare(a.updatedAt ?? '')
+const isDraft = (obs: LocalObservation) => obs.status === 'draft'
 
 // Same styles as the observation form (ObservationForm.tsx and ObservationEnter.tsx)
 const panelStyle = 'overflow-hidden rounded-xl border border-[#dfe4dc] bg-[#d7d7d7]'
@@ -65,6 +68,14 @@ export default function RecordList() {
   )
   const [openId, setOpenId] = useState<string | null>(null)
   const [deletingId, setDeletingId] = useState<string | null>(null)
+  const [retryingId, setRetryingId] = useState<string | null>(null)
+  const [refresh, setRefresh] = useState(0)
+
+  useEffect(() => {
+    const reload = () => setRefresh((count) => count + 1)
+    syncEvents.addEventListener('change', reload)
+    return () => syncEvents.removeEventListener('change', reload)
+  }, [])
 
   useEffect(() => {
     // Check authorisation status
@@ -74,43 +85,37 @@ export default function RecordList() {
     if (!user) return
 
     // Get observations and set cancelled to false
+    const viewer = user
     let cancelled = false
     async function fetchObservations() {
-    setIsLoading(true)
+    if (!refresh) setIsLoading(true)
     setError(null)
 
       try {
-        // Load observations locally
-        const localRecords = await offlineDb.observations.toArray()
+        // Load this user's observations from the device first, so they show offline too
+        const localRecords = (await offlineDb.observations.toArray())
+          .filter((obs) => seesEveryone(viewer) || obs.createdBy === viewer.id)
 
         // Do not get observations if the page is exited
         if (cancelled) return
 
-        // Set local observations
-        const localObservations = localRecords
-        setObservations(localObservations)
+        setObservations(localRecords.filter((obs) => !obs.deleted).sort(newestFirst))
 
         // Try to load database records
         try {
           const dbObservations = await getObservations()
+          void storeServerCopies(viewer, dbObservations).catch(() => {})
           // Merge both sources by ID
           const merged = new Map(
             dbObservations.map((obs): [string, LocalObservation] => [obs.id, obs])
           )
 
-          // To this (keep syncStatus):
           for (const local of localRecords) {
-            if (local.syncStatus === 'pending' || !merged.has(local.id)) {
-              merged.set(local.id, local)
-            } else {
-              // Check if still pending. WILL NEED TO UPDATE IN SPRINT 2
-              const existing = merged.get(local.id)
-              if (existing && local.syncStatus === 'pending') {
-                merged.set(local.id, { ...existing, syncStatus: 'pending' })
-              }
-            }
+            if (local.syncStatus === 'synced') continue
+            if (local.deleted) merged.delete(local.id)
+            else merged.set(local.id, local)
           }
-          if (!cancelled) setObservations(Array.from(merged.values()))
+          if (!cancelled) setObservations(Array.from(merged.values()).sort(newestFirst))
         } catch {
           console.log('Only showing offline records.')
         }
@@ -131,7 +136,29 @@ export default function RecordList() {
     fetchObservations()
 
     return () => { cancelled = true }
-  }, [user, authLoading])
+  }, [user, authLoading, refresh])
+
+  // For when the problem was fixed elsewhere, e.g. an archived site was restored
+  async function handleRetry(obs: LocalObservation) {
+    if (!user) return
+    setRetryingId(obs.id)
+    setNotice(null)
+    setError(null)
+    try {
+      await offlineDb.observations.update(obs.id, { syncStatus: 'pending', lastError: undefined })
+      const result = await syncNow(user)
+      if (result.needsLogin) setError('Your login has expired. Log in again to upload.')
+      else if (result.offline) {
+        setNotice('No connection. It will upload when you are back online.')
+        setNoticeIsWarning(true)
+      }
+      setRefresh((count) => count + 1)
+    } catch (err) {
+      setError(errorMessage(err))
+    } finally {
+      setRetryingId(null)
+    }
+  }
 
   async function handleDelete(obs: LocalObservation) {
     if (!window.confirm('Delete this observation? This cannot be undone.')) return
@@ -140,14 +167,30 @@ export default function RecordList() {
     setNotice(null)
     setError(null)
     try {
-      // Records saved offline only exist on this device
-      if (isPending(obs)) {
+      let message = 'Observation deleted.'
+      // Records that were never uploaded only exist on this device
+      if (obs.syncStatus && obs.syncStatus !== 'synced' && obs.baseVersion === undefined) {
         await offlineDb.observations.delete(obs.id)
       } else {
-        await deleteObservation(obs.id)
+        try {
+          if (!navigator.onLine) throw new TypeError('Offline')
+          await deleteObservation(obs.id)
+          await offlineDb.observations.delete(obs.id)
+        } catch (err) {
+          if (!isNetworkError(err)) throw err
+          // Removed from the server by the next sync
+          await offlineDb.observations.put({
+            ...obs,
+            updatedBy: user?.id ?? obs.updatedBy,
+            syncStatus: 'pending',
+            baseVersion: obs.baseVersion ?? obs.version,
+            deleted: true,
+          })
+          message = 'Observation deleted on this device. It will be removed from the server when you are back online.'
+        }
       }
       setObservations((current) => current.filter((o) => o.id !== obs.id))
-      setNotice('Observation deleted.')
+      setNotice(message)
       setNoticeIsWarning(false)
     } catch (err) {
       setError(errorMessage(err))
@@ -221,10 +264,16 @@ export default function RecordList() {
                       <FilePen size={14} aria-hidden="true" />Draft
                     </span>
                   )}
-                  <span className={`${badgeStyle} ${isPending(obs) ? 'border border-[#e8b49c] bg-[#fde2d6] text-[#8a3413]' : 'border border-[#9cae9b] bg-white text-[#36553a]'}`}>
-                    {isPending(obs) ? <CloudOff size={14} aria-hidden="true" /> : <CloudCheck size={14} aria-hidden="true" />}
-                    Sync status: {isPending(obs) ? 'Pending' : 'Synced'}
-                  </span>
+                  {isFailed(obs) ? (
+                    <span className={`${badgeStyle} border border-[#d8a99b] bg-[#fbeceb] text-[#a3261c]`}>
+                      <CloudAlert size={14} aria-hidden="true" />Sync status: Failed
+                    </span>
+                  ) : (
+                    <span className={`${badgeStyle} ${isPending(obs) ? 'border border-[#e8b49c] bg-[#fde2d6] text-[#8a3413]' : 'border border-[#9cae9b] bg-white text-[#36553a]'}`}>
+                      {isPending(obs) ? <CloudOff size={14} aria-hidden="true" /> : <CloudCheck size={14} aria-hidden="true" />}
+                      Sync status: {isPending(obs) ? 'Pending' : 'Synced'}
+                    </span>
+                  )}
                 </div>
 
                 <div className="space-y-3 px-3 py-4 sm:px-5">
@@ -233,6 +282,16 @@ export default function RecordList() {
                     <p className="flex items-center gap-2"><MapPin size={16} className="shrink-0 text-[#36553a]" aria-hidden="true" />Site: {place}</p>
                   </div>
                   {obs.notes && <p className="line-clamp-2 text-sm text-[#202820]">{obs.notes}</p>}
+
+                  {isFailed(obs) && (
+                    <div className="flex flex-wrap items-center gap-2 rounded-lg border border-[#d8a99b] bg-[#fff2eb] px-3 py-2.5 text-sm text-[#a3261c]">
+                      <TriangleAlert size={16} className="shrink-0" aria-hidden="true" />
+                      <span className="mr-auto">Could not upload: {obs.lastError || 'the server rejected it.'}</span>
+                      <button type="button" disabled={retryingId === obs.id} onClick={() => void handleRetry(obs)} className={secondaryButton}>
+                        {retryingId === obs.id ? 'Retrying…' : 'Retry upload'}
+                      </button>
+                    </div>
+                  )}
 
                   {open && (
                     <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 rounded-lg border border-[#c7cbc5] bg-[#e8e9e7] p-3 text-sm">

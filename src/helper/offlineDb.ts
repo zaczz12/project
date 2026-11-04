@@ -2,12 +2,18 @@ import Dexie, { type EntityTable } from 'dexie'
 import type { Observation } from '../types/observation'
 import type { DeviceCategory } from './categories'
 
+export type SyncStatus = 'pending' | 'synced' | 'failed'
+
 export type offlineObservation = Observation & {
-  syncStatus: "pending"
+  syncStatus: SyncStatus
+  // Server version the device copy was edited from. Missing until the record has been uploaded
+  baseVersion?: number
+  deleted?: boolean
+  lastError?: string
 }
 
 // The lists the observation form needs, copied to the device for offline use
-export type ReferenceKey = 'categories' | 'sites' | 'staff'
+export type ReferenceKey = 'categories' | 'sites' | 'staff' | 'species'
 
 export type CachedList = {
   key: ReferenceKey
@@ -34,6 +40,19 @@ class ObservationDatabase extends Dexie {
     })
     this.version(3).stores({
       observations: 'id, syncStatus, observedAt',
+      reference: 'key',
+      categories: 'categoryVersionId, id',
+    })
+    this.version(4).stores({
+      observations: 'id, syncStatus, observedAt, createdBy',
+      reference: 'key',
+      categories: 'categoryVersionId, id',
+    }).upgrade((tx) => tx.table('observations').toCollection().modify((obs) => {
+      if (typeof obs.status === 'string') obs.status = obs.status.replace('unsynced ', '')
+    }))
+    // Brings back the categories table on devices that ran an earlier version 4 without it
+    this.version(5).stores({
+      observations: 'id, syncStatus, observedAt, createdBy',
       reference: 'key',
       categories: 'categoryVersionId, id',
     })

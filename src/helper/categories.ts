@@ -2,7 +2,7 @@ import type { ActivityCategory } from '../types/observation'
 import { apiRequest, isNetworkError } from './api'
 import { offlineDb, deviceStorageAvailable } from './offlineDb'
 
-export type DeviceCategory = ActivityCategory & { isArchived?: boolean; pending?: boolean; baseVersion?: number }
+export type DeviceCategory = ActivityCategory & { isArchived?: boolean; pending?: boolean; baseVersion?: number; lastError?: string }
 
 export async function deviceCategories(): Promise<DeviceCategory[]> {
   return deviceStorageAvailable ? offlineDb.categories.toArray() : []
@@ -18,19 +18,21 @@ export async function saveCategory(category: DeviceCategory): Promise<DeviceCate
   }
   try {
     const saved = await apiRequest<DeviceCategory>('/category-definitions', { method: 'POST', body: JSON.stringify(category) })
-    if (deviceStorageAvailable) {
-      await offlineDb.categories.put({ ...saved, pending: false })
-      const cached = await offlineDb.reference.get('categories')
-      const items = (cached?.items as DeviceCategory[] ?? []).filter((item) => item.id !== saved.id)
-      if (!saved.isArchived) items.push(saved)
-      await offlineDb.reference.put({ key: 'categories', items, savedAt: new Date().toISOString() })
-    }
+    if (deviceStorageAvailable) await storeUploadedCategory(saved)
     return saved
   } catch (error) {
     if (isNetworkError(error) && deviceStorageAvailable) return pending
     if (deviceStorageAvailable) await offlineDb.categories.delete(category.categoryVersionId)
     throw error
   }
+}
+
+export async function storeUploadedCategory(saved: DeviceCategory) {
+  await offlineDb.categories.put({ ...saved, pending: false, lastError: undefined })
+  const cached = await offlineDb.reference.get('categories')
+  const items = (cached?.items as DeviceCategory[] ?? []).filter((item) => item.id !== saved.id)
+  if (!saved.isArchived) items.push(saved)
+  await offlineDb.reference.put({ key: 'categories', items, savedAt: new Date().toISOString() })
 }
 
 export async function categoryVersion(versionId: string): Promise<ActivityCategory> {

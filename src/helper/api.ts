@@ -1,10 +1,14 @@
 export class ApiError extends Error {
   status: number
-  constructor(message: string, status: number) {
+  code?: string
+  constructor(message: string, status: number, code?: string) {
     super(message)
     this.status = status
+    this.code = code
   }
 }
+
+const REQUEST_TIMEOUT = 20_000
 
 export async function apiRequest<T>(
   path: string,
@@ -12,6 +16,7 @@ export async function apiRequest<T>(
 ): Promise<T> {
   const response = await fetch(`/api${path}`, {
     ...options,
+    signal: options.signal ?? AbortSignal.timeout(REQUEST_TIMEOUT),
     credentials: 'include',
     headers: {
       ...(options.body ? { 'Content-Type': 'application/json' } : {}),
@@ -23,12 +28,17 @@ export async function apiRequest<T>(
     return undefined as T
   }
 
-  const data = await response.json()
+  // A page that is not JSON (e.g. a wifi login page) is treated like no connection
+  const data = await response.json().catch(() => null)
+  if (data === null) {
+    throw new ApiError('Request failed', response.ok ? 502 : response.status)
+  }
 
   if (!response.ok) {
     throw new ApiError(
       data.message || 'Request failed',
-      response.status
+      response.status,
+      data.error
     )
   }
 

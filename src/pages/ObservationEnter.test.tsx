@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { useAuth, type AuthContextValue } from '../auth/AuthContext'
@@ -16,7 +16,7 @@ import {
 } from '../helper/observationsApi'
 import { offlineDb, type offlineObservation } from '../helper/offlineDb'
 import type { ActivityCategory, MonitoringSite, Observation, StaffMember } from '../types/observation'
-import ObservationEnter, { NOT_ON_DEVICE_MESSAGE, OFFLINE_EDIT_MESSAGE } from './ObservationEnter'
+import ObservationEnter, { NOT_ON_DEVICE_MESSAGE } from './ObservationEnter'
 
 vi.mock('../helper/observationsApi', () => ({
   createObservation: vi.fn(),
@@ -265,7 +265,7 @@ describe('editing an uploaded observation without a connection', () => {
     expect(screen.queryByRole('button', { name: 'Submit' })).toBeNull()
   })
 
-  test('changes are not saved as a new record if the connection drops while editing', async () => {
+  test('changes are kept on the device as an edit if the connection drops while editing', async () => {
     vi.mocked(getObservation).mockResolvedValue({
       ...{ id: 'server-1', status: 'draft', categoryId: 'cat-bird', categoryVersionId: 'cat-bird-v1' },
       observedAt: '2026-10-14T09:30:00.000Z',
@@ -285,8 +285,10 @@ describe('editing an uploaded observation without a connection', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: 'Submit' }))
 
-    await waitFor(() => expect(screen.getByRole('alert').textContent).toBe(OFFLINE_EDIT_MESSAGE))
-    expect(offlineDb.observations.put).not.toHaveBeenCalled()
+    expect(await screen.findByText(/Changes saved on this device/)).toBeTruthy()
+    expect(offlineDb.observations.put).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'server-1', createdAt: '2026-10-14T09:31:00.000Z', baseVersion: 1, syncStatus: 'pending' }),
+    )
   })
 })
 
