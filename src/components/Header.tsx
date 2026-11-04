@@ -7,6 +7,12 @@ import SyncStatus from './SyncStatus'
 
 const ROLE_LABELS = { ranger: 'Ranger', supervisor: 'Supervisor', administrator: 'Administrator' }
 
+function greeting(hour = new Date().getHours()) {
+  if (hour < 12) return 'Good morning'
+  if (hour < 17) return 'Good afternoon'
+  return 'Good evening'
+}
+
 export default function Header() {
   const { user, logout } = useAuth()
   const { pending, failed } = useSync()
@@ -47,8 +53,10 @@ export default function Header() {
   return (
     <header className={`relative bg-[url('/assets/loginBackground.png')] bg-cover bg-center text-white ${pathname === '/' ? 'min-h-72 sm:min-h-88' : 'min-h-32'}`}>
       <div className="absolute inset-0 bg-black/40" />
-      <div className="relative flex items-start justify-between gap-4 px-6 py-7 sm:px-10">
-        <img src="/assets/logo.png" alt="Dharriwaa Elders Group" className="w-40 object-contain brightness-0 invert sm:w-56" />
+      <div className="relative mx-auto flex max-w-[1200px] items-start justify-between gap-4 px-6 py-7 sm:px-10">
+        <Link to="/" className="rounded-md focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white">
+          <img src="/assets/logo.png" alt="Dharriwaa Elders Group, home" className="w-40 object-contain brightness-0 invert sm:w-56" />
+        </Link>
         {user && <div className="flex flex-wrap-reverse items-center justify-end gap-3">
         <SyncStatus />
         <div ref={menu} className="relative">
@@ -67,8 +75,8 @@ export default function Header() {
         </div>
         </div>}
       </div>
-      {pathname === '/' && <h1 className="relative px-6 pt-5 pb-12 text-2xl sm:px-10 sm:pt-8">
-        Good morning,{' '}<span className="mt-1 block break-words text-4xl font-bold sm:text-5xl">{user?.displayName || user?.username || 'Ranger'}</span>
+      {pathname === '/' && <h1 className="relative mx-auto max-w-[1200px] px-6 pt-5 pb-12 text-2xl sm:px-10 sm:pt-8">
+        {greeting()},{' '}<span className="mt-1 block break-words text-4xl font-bold sm:text-5xl">{user?.displayName || user?.username || 'Ranger'}</span>
       </h1>}
     </header>
   )

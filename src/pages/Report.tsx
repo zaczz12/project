@@ -11,7 +11,7 @@ const periods: { days: DashboardPeriod; label: string }[] = [
   { days: 365, label: '12 months' },
 ]
 
-const panelStyle = 'rounded-xl border border-[#dfe4dc] bg-white p-4 sm:p-5'
+const panelStyle = 'min-w-0 rounded-xl border border-[#dfe4dc] bg-white p-4 sm:p-5'
 const headingStyle = 'mb-3 text-base font-bold text-[#243c29]'
 
 function bucketLabel(start: string, days: DashboardPeriod) {
@@ -30,7 +30,7 @@ function formatDate(value: string | null) {
 function Tile({ label, value, icon }: { label: string; value: number; icon: ReactNode }) {
   return (
     <div className="flex items-center gap-3 rounded-xl bg-[#f0f2ef] px-4 py-4 text-[#304e34]">
-      {icon}
+      <span className="hidden sm:block">{icon}</span>
       <div>
         <p className="text-2xl font-bold">{value}</p>
         <p className="text-sm text-[#52634f]">{label}</p>
@@ -53,10 +53,12 @@ function OverTimeChart({ summary }: { summary: DashboardSummary }) {
           </div>
         ))}
       </div>
-      <div className="mt-1 flex gap-1 border-t border-[#c7cbc5] pt-1 text-[11px] text-[#52634f]">
+      <div className="mt-1 flex gap-1 overflow-hidden border-t border-[#c7cbc5] pt-1.5 text-xs text-[#52634f]">
         {summary.overTime.map((bucket, index) => (
-          <span key={bucket.start} className="flex-1 truncate text-center">
-            {index % every === 0 ? bucketLabel(bucket.start, summary.days) : ''}
+          <span key={bucket.start} className="min-w-0 flex-1 whitespace-nowrap">
+            {index % every === 0 && (
+              <span className={index % (every * 2) === 0 ? '' : 'invisible sm:visible'}>{bucketLabel(bucket.start, summary.days)}</span>
+            )}
           </span>
         ))}
       </div>
@@ -141,7 +143,7 @@ export default function Report() {
 
       {summary && (
         <>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <div className="grid grid-cols-3 gap-3">
             <Tile label="Observations" value={summary.totals.total} icon={<NotepadText size={28} aria-hidden="true" />} />
             <Tile label="Complete" value={summary.totals.complete} icon={<CircleCheck size={28} aria-hidden="true" />} />
             <Tile label="Drafts" value={summary.totals.draft} icon={<FilePen size={28} aria-hidden="true" />} />
