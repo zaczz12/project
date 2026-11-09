@@ -183,7 +183,10 @@ If the observation is still at `baseVersion`, the edit is saved normally. If it 
 | Method | Path | What it does |
 | --- | --- | --- |
 | `GET` | `/reviews` | Open flags, newest first. Each has `reason` (`sync_conflict` or `possible_duplicate`), the `observation` it is about, `historyId` (the version that was not kept) or `duplicateOfId` (the observation it looks like) |
-| `POST` | `/reviews/:id/resolve` | Marks a flag as looked at. Any fix is made by editing or deleting the observation as usual |
+| `GET` | `/reviews/:id` | One flag with both sides in full: `observation` (as it is now, the kept version for a conflict), plus `otherVersion` (the history entry that was not kept) or `duplicateOf` (the other observation). Deleted observations are still returned, with `deletedAt` set |
+| `POST` | `/reviews/:id/resolve` | Marks a flag as looked at and records `resolvedBy` and `resolvedAt`. Resolving again keeps the first resolution. Any fix is made by editing or deleting the observation as usual |
+
+Supervisors and administrators work through these on the **Review flagged observations** page (`/reviews`, in the profile menu, W18DAPPLE-53). It lists the open flags, and each one opens a side by side comparison with the differences highlighted and links to open the observations.
 
 ### Users
 
