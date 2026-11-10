@@ -95,6 +95,8 @@ export const sites = pgTable(
 )
 
 // Species list used by species fields. Archived (isActive = false) rather than deleted.
+// Administrators manage the list (W18DAPPLE-22). Species other staff add from the observation
+// form or offline sync can be used straight away, but are marked needsReview for an administrator.
 export const species = pgTable(
   'species',
   {
@@ -104,6 +106,9 @@ export const species = pgTable(
     scientificName: text(),
     gamilaraayYuwaalaraayName: text(),
     isActive: boolean().notNull().default(true),
+    needsReview: boolean().notNull().default(false),
+    // Who added it. Empty for species from the seed data.
+    createdBy: uuid().references(() => users.id),
     ...timestamps,
   },
   (t) => [uniqueIndex('species_group_common_name_unique').on(t.group, sql`lower(${t.commonName})`)],
