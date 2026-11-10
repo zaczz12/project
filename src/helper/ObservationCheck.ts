@@ -50,9 +50,10 @@ export function validateObservation(form: ObservationForm): string | null {
   return null
 }
 
-export function validateActivityFields(fields: FieldDefinition[], data: Record<string, unknown>): string | null {
+export function validateActivityFields(fields: FieldDefinition[], data: Record<string, unknown>, photoKeys: Set<string> = new Set(), prefix = ''): string | null {
   for (const field of fields) {
-    const value = data[field.key]
+    const photoPath = prefix ? `${prefix}.${field.key}` : field.key
+    const value = field.type === 'photo' ? (photoKeys.has(photoPath) ? true : undefined) : data[field.key]
     const required = field.required || (field.requiredWhen && data[field.requiredWhen.field] === field.requiredWhen.equals)
     const empty = value === undefined || value === null || (typeof value === 'string' && !value.trim()) || (Array.isArray(value) && !value.length)
     if (required && empty) return `Enter ${field.label}.`
@@ -60,9 +61,9 @@ export function validateActivityFields(fields: FieldDefinition[], data: Record<s
     if (field.type === 'number' && (typeof value !== 'number' || !Number.isFinite(value) || (field.min !== undefined && value < field.min) || (field.max !== undefined && value > field.max))) return `Enter a valid number for ${field.label}.`
     if (field.type === 'select' && !field.options?.some((option) => option.value === value)) return `Choose an option for ${field.label}.`
     if (field.type === 'group' && field.fields) {
-      for (const item of Array.isArray(value) ? value : [value]) {
+      for (const [index, item] of (Array.isArray(value) ? value : [value]).entries()) {
         if (item && typeof item === 'object') {
-          const error = validateActivityFields(field.fields, item as Record<string, unknown>)
+          const error = validateActivityFields(field.fields, item as Record<string, unknown>, photoKeys, `${photoPath}.${String((item as Record<string, unknown>)._id ?? `${field.key}-${index}`)}`)
           if (error) return error
         }
       }

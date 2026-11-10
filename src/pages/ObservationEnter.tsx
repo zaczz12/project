@@ -1,3 +1,6 @@
+import ObservationPhotos from '../components/ObservationPhotos'
+import { PhotoObservationContext } from '../helper/photoContext'
+import { uploadPhotos, waitForPhotoAttachments, observationPhotoKeys } from '../helper/photos'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useLocation, useParams } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
@@ -36,7 +39,7 @@ export default function ObservationEnter() {
   // if someone else saved it while this edit was being made (W18DAPPLE-24)
   const [uploaded, setUploaded] = useState<Observation | null>(null)
 
-  const newId = useRef(crypto.randomUUID())
+  const [newId] = useState(() => crypto.randomUUID())
   const createdAt = useRef(new Date().toISOString())
 
   // Prevent duplicate save requests
@@ -121,7 +124,7 @@ export default function ObservationEnter() {
     const base = localRecord ? localRecord.baseVersion : uploaded?.version
     await offlineDb.observations.put({
       ...newObservationPayload(form, status, new Date().toISOString()),
-      id: id ?? newId.current,
+      id: id ?? newId,
       createdAt: existing?.createdAt ?? createdAt.current,
       createdBy: existing?.createdBy ?? user.id,
       updatedBy: user.id,
@@ -152,7 +155,15 @@ export default function ObservationEnter() {
         setError(validationError)
         return
       }
-      const fieldError = validateActivityFields(selectedCategory?.fields ?? [], form.data ?? {})
+      let photoKeys = new Set<string>()
+      const hasPhotoField = (fields: ActivityCategory['fields']): boolean => fields.some((field) => field.type === 'photo' || (field.fields && hasPhotoField(field.fields)))
+      if (user && hasPhotoField(selectedCategory?.fields ?? [])) {
+        try {
+          await waitForPhotoAttachments(id ?? newId)
+          photoKeys = await observationPhotoKeys(id ?? newId, user.id, !!id && (!localRecord || localRecord.baseVersion !== undefined))
+        } catch (err) { setError(errorMessage(err)); return }
+      }
+      const fieldError = validateActivityFields(selectedCategory?.fields ?? [], form.data ?? {}, photoKeys)
       if (fieldError) { setError(fieldError); return }
     }
 
@@ -164,9 +175,11 @@ export default function ObservationEnter() {
       }
     }
 
+    if (savingRef.current) return
     savingRef.current = true
 
     try {
+      await waitForPhotoAttachments(id ?? newId)
       // Changes already waiting on this device stay there until sync uploads them, so they upload in order.
       // Offline, or with a category the server doesn't have yet, there is no point trying the server.
       if (localRecord || !navigator.onLine || (selectedCategory as { pending?: boolean } | undefined)?.pending) {
@@ -188,7 +201,7 @@ export default function ObservationEnter() {
           }
         } else {
           // Create a new observation
-          await createObservation(newObservationPayload(form, status, createdAt.current, newId.current))
+          await createObservation(newObservationPayload(form, status, createdAt.current, newId))
         }
       } catch (err) {
         if (!isNetworkError(err)) throw err
@@ -197,12 +210,17 @@ export default function ObservationEnter() {
         return
       }
 
+      let photoNotice = ''
+      if (user) {
+        try { await uploadPhotos(id ?? newId, user.id) }
+        catch { photoNotice = ' Photos remain saved on this device awaiting upload. Sync again to retry.' }
+      }
       navigate('/records', {
         replace: true,
         state: {
           notice: status === 'draft'
-            ? 'Draft saved successfully.'
-            : 'Observation saved successfully.',
+            ? `Draft saved successfully.${photoNotice}`
+            : `Observation saved successfully.${photoNotice}`,
         },
       })
     } catch (err) {
@@ -305,7 +323,10 @@ export default function ObservationEnter() {
             void handleSave('complete')
           }}
         >
+          <PhotoObservationContext.Provider value={{ id: id ?? newId, persisted: !!id && (!localRecord || localRecord.baseVersion !== undefined) }}>
+          <ObservationPhotos />
           <ObservationForm form={form} onChange={setForm} categories={categories} sites={sites} staff={staff} species={species} onCreateSpecies={handleCreateSpecies} />
+          </PhotoObservationContext.Provider>
 
           <div className="sticky bottom-[68px] z-20 mt-4 grid grid-cols-2 gap-3 rounded-xl border border-[#dce2d8] bg-white/95 p-3 shadow-[0_-4px_16px_rgba(0,0,0,0.08)] backdrop-blur-sm">
             <button

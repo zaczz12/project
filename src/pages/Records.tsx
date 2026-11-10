@@ -1,3 +1,5 @@
+import ObservationPhotos from '../components/ObservationPhotos'
+import { PhotoObservationContext } from '../helper/photoContext'
 import { useState, useEffect } from 'react'
 import { CalendarDays, ChevronDown, ChevronUp, CircleCheck, CirclePlus, CloudAlert, CloudCheck, CloudOff, FilePen, MapPin, NotepadText, Pencil, Trash2, TriangleAlert, Users } from 'lucide-react'
 import { Link, useLocation } from 'react-router-dom'
@@ -294,6 +296,7 @@ export default function RecordList() {
                   )}
 
                   {open && (
+                    <><PhotoObservationContext.Provider value={{ id: obs.id, persisted: !isPending(obs) && !isFailed(obs) }}><ObservationPhotos readOnly /></PhotoObservationContext.Provider>
                     <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 rounded-lg border border-[#c7cbc5] bg-[#e8e9e7] p-3 text-sm">
                       <dt className="text-xs font-semibold text-[#333a32]">Activity</dt><dd>{activity}</dd>
                       <dt className="text-xs font-semibold text-[#333a32]">Date and time</dt><dd>{when}</dd>
@@ -305,7 +308,7 @@ export default function RecordList() {
                       <dt className="text-xs font-semibold text-[#333a32]">Status</dt><dd>{isDraft(obs) ? 'Draft' : 'Complete'}</dd>
                       <dt className="text-xs font-semibold text-[#333a32]">Created</dt><dd>{formatDateTime(obs.createdAt) ?? '—'}</dd>
                       <dt className="text-xs font-semibold text-[#333a32]">Last modified</dt><dd>{formatDateTime(obs.updatedAt) ?? '—'}</dd>
-                    </dl>
+                    </dl></>
                   )}
 
                   <div className="grid grid-cols-3 gap-2 border-t border-[#c7cbc5] pt-3">

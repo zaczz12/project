@@ -1,3 +1,4 @@
+import { photoRoutes } from './photos/routes.js'
 import { sql } from 'drizzle-orm'
 import { Hono } from 'hono'
 import { createAuthController } from './controllers/auth.controller.js'
@@ -47,7 +48,9 @@ export function createApp({ authRepository }: AppDependencies = { authRepository
   // All routes registered below require a logged in user
   app.use('*', requireAuth(authService))
 
-  app.route('/observations', observationRoutes(new ObservationService(new DrizzleObservationRepository())))
+  const observations = new ObservationService(new DrizzleObservationRepository())
+  app.route('/observations', photoRoutes(observations))
+  app.route('/observations', observationRoutes(observations))
   app.route('/users', userRoutes(new UserService(new DrizzleUserRepository())))
   app.route('/reviews', reviewRoutes(new ReviewService(new DrizzleReviewRepository())))
   app.route('/', referenceRoutes(new DrizzleReferenceRepository()))

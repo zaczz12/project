@@ -13,6 +13,13 @@ const optionalText = (max: number) =>
 // Times come from the device, so they must include a timezone offset
 const deviceTime = z.iso.datetime({ offset: true }).transform((value) => new Date(value))
 
+function containsImageData(value: unknown): boolean {
+  if (typeof value === 'string') return /^data:image\//i.test(value)
+  if (Array.isArray(value)) return value.some(containsImageData)
+  if (value && typeof value === 'object') return Object.values(value).some(containsImageData)
+  return false
+}
+
 const observationFields = {
   status: z.enum(['draft', 'complete']),
   categoryId: z.uuid().nullish(),
@@ -24,7 +31,7 @@ const observationFields = {
   longitude: z.number().min(-180).max(180).nullish(),
   notes: optionalText(10_000),
   staffIds: z.array(z.uuid()).max(50),
-  data: z.record(z.string(), z.unknown()),
+  data: z.record(z.string(), z.unknown()).refine((value) => !containsImageData(value), 'Attach photographs separately from observation data.'),
 }
 
 // The ID and the created/updated times are generated on the device
