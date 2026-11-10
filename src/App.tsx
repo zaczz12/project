@@ -12,6 +12,8 @@ import Report from './pages/Report'
 import NewObservation from './pages/NewObservation'
 import ObservationEnter from './pages/ObservationEnter'
 import CategoryEditor from './pages/CategoryEditor'
+import ManageSpecies from './pages/ManageSpecies'
+import ManageSites from './pages/ManageSites'
 import ManageUsers from './pages/ManageUsers'
 import RequireRole from './auth/RequireRole'
 
@@ -35,6 +37,14 @@ export default function App() {
                 <Route path="/categories/:id/edit" element={<CategoryEditor />} />
                 <Route path="/observations/new/:category" element={<ObservationEnter />} />
                 <Route path="/observations/:id/edit" element={<ObservationEnter />} />
+                <Route
+                  path="/species"
+                  element={<RequireRole roles={['administrator']}><ManageSpecies /></RequireRole>}
+                />
+                <Route
+                  path="/sites"
+                  element={<RequireRole roles={['administrator']}><ManageSites /></RequireRole>}
+                />
                 <Route
                   path="/users"
                   element={<RequireRole roles={['administrator']}><ManageUsers /></RequireRole>}
