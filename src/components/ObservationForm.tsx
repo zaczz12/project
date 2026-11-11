@@ -75,6 +75,8 @@ export default function ObservationForm({ categories, staff, sites, form, onChan
           ...form,
           latitude: coords.latitude,
           longitude: coords.longitude,
+          accuracy: coords.accuracy,
+          source: 'gps',
         })
       },
       () => alert('Unable to retrieve GPS location.'),
@@ -250,6 +252,8 @@ export default function ObservationForm({ categories, staff, sites, form, onChan
                     max={90}
                     onChange={(value) =>
                       updateField('latitude', value)
+                      
+                      
                     }
                   />
                 </div>
@@ -269,14 +273,18 @@ export default function ObservationForm({ categories, staff, sites, form, onChan
                 </div>
               </div>
             </div>
-            
-            <button
-              type="button"
-              onClick={gpsLocation}
-              className={`${activityButtonStyle} w-fit`}
-            >
-              Get Current Coordinates
-            </button>
+            <div className='flex flex-col sm:flex-row gap-4 items-center justify-between'>
+              <button
+                type="button"
+                onClick={gpsLocation}
+                className={`${activityButtonStyle} w-fit`}
+              >
+                Get Current Coordinates
+              </button>
+              {form.accuracy !== undefined && (
+                <span className="text-xs text-right font-semibold text-[#333a32]">GPS Accuracy Radius: {form.accuracy.toFixed(2)}m</span>
+              )}
+            </div>
           </div>
         </div>
       </section>
