@@ -211,6 +211,16 @@ Deactivating someone or resetting their password logs them out on every device. 
 | `not_found` | 404 | The user does not exist |
 | `username_taken` | 409 | The username or email is already in use |
 
+### Map (W18DAPPLE-51)
+
+| Method | Path | What it does |
+| --- | --- | --- |
+| `GET` | `/map` | Active monitoring sites with coordinates, and observations with coordinates. `?days=7`, `30` (default), `90`, `365` or `all` sets the period, the same way as the dashboard. `?categoryId=` limits it to one activity |
+
+The response is `{ days, scope, sites, observations, withoutCoordinates }`. Each observation has `id`, `status`, `observedAt`, `categoryName`, `place` (site name, or the typed location), `recordedBy`, `latitude` and `longitude`. Observations without coordinates are left off, and `withoutCoordinates` says how many there were. Rangers get their own observations (`scope: "own"`), supervisors and administrators get everyone's (`scope: "all"`).
+
+The **Maps & Locations** page (`/maps`) and the map panel on the Reports dashboard use it. The map is drawn with [Leaflet](https://leafletjs.com) on OpenStreetMap tiles, which works with touch on the iPad (drag to pan, pinch to zoom, tap a marker for a summary). The tiles need an internet connection, so offline the page says the map background can't load, and the markers and lists still show the observations saved on the device.
+
 ## Testing
 
 Tests use Vitest and sit next to the code they test, named `*.test.ts` or `*.test.tsx`. Backend tests call the Hono app directly with `app.request()`, so no server needs to be running. Frontend tests use React Testing Library and need `// @vitest-environment jsdom` as the first line of the file so they run in a simulated browser.
