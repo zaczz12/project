@@ -6,19 +6,54 @@ import CategoryEditor from './CategoryEditor'
 import { getCategories } from '../helper/observationsApi'
 import { deviceCategories, saveCategory } from '../helper/categories'
 import type { ActivityCategory } from '../types/observation'
+import AuthProvider from '../auth/AuthProvider'
 
 vi.mock('../helper/observationsApi', () => ({ getCategories: vi.fn() }))
 vi.mock('../helper/categories', () => ({ deviceCategories: vi.fn(), saveCategory: vi.fn() }))
 const bird: ActivityCategory = { id: 'bird', name: 'Bird Survey', description: null, isBuiltIn: true, version: 1, categoryVersionId: 'v1', fields: [{ key: 'count', label: 'Bird count', type: 'number', required: true }] }
+const admin = { id: 'test_administrator', username: 'sup', displayName: 'Super', role: 'administrator', mustChangePassword: false }
+
 beforeEach(() => {
   vi.mocked(getCategories).mockResolvedValue([bird])
   vi.mocked(deviceCategories).mockResolvedValue([])
   vi.mocked(saveCategory).mockImplementation(async (input) => input)
 })
-afterEach(() => { cleanup(); vi.resetAllMocks() })
-function page(path = '/categories/new') {
-  render(<MemoryRouter initialEntries={[path]}><Routes><Route path="/categories/new" element={<CategoryEditor />} /><Route path="/categories/:id/edit" element={<CategoryEditor />} /><Route path="/new-observation" element={<p>Activity list</p>} /></Routes></MemoryRouter>)
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+  localStorage.clear()
+  vi.resetAllMocks()
+})
+
+function page(path = '/categories/new', role = 'administrator', ) {
+  const me = { ...admin, role }
+  const fetchMock = vi.fn(async (url: string, init: RequestInit = {}) => {
+    const route = `${init.method ?? 'GET'} ${url}`
+    if (route === 'GET /api/auth/me') return Response.json({ user: me, expiresAt: '2026-12-01T00:00:00.000Z' })
+    return Response.json([], { status: 200 })
+  })
+  vi.stubGlobal('fetch', fetchMock)
+  render(
+    <AuthProvider>
+      <MemoryRouter initialEntries={[path]}>
+        <Routes>
+          <Route path="/categories/new" element={<CategoryEditor />} />
+          <Route path="/categories/:id/edit" element={<CategoryEditor />} />
+          <Route path="/new-observation" element={<p>Activity list</p>} />
+        </Routes>
+      </MemoryRouter>
+    </AuthProvider>,
+  )
+  return fetchMock
 }
+
+test('Try to open category editor as a ranger', async () => {
+  page('/categories/bird/edit','ranger')
+
+  expect(await screen.findByText('Only administrators and supervisors can create or edit activity categories.')).toBeDefined()
+  expect(screen.queryByLabelText(/Category name/)).toBeNull()
+})
+
 test('copies template fields, permits removal and saves a separate schema with fixed core fields', async () => {
   page()
   await screen.findByLabelText('Starting template')
@@ -46,7 +81,7 @@ test('duplicate names ignore casing and whitespace', async () => {
   expect(saveCategory).not.toHaveBeenCalled()
 })
 test('archiving writes a new version without modifying the previous definition', async () => {
-  page('/categories/bird/edit')
+  page('/categories/bird/edit', 'administrator')
   fireEvent.click(await screen.findByRole('button', { name: 'Archive category' }))
   await waitFor(() => expect(saveCategory).toHaveBeenCalled())
   expect(vi.mocked(saveCategory).mock.calls[0][0]).toMatchObject({ id: bird.id, baseVersion: 1, version: 2, isArchived: true })

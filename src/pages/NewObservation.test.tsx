@@ -5,6 +5,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import type { ActivityCategory } from '../types/observation'
 import { getCategories, getSites, getStaff } from '../helper/observationsApi'
 import NewObservation from './NewObservation'
+import AuthProvider from '../auth/AuthProvider'
 
 vi.mock('../helper/observationsApi', () => ({ getCategories: vi.fn(), getSites: vi.fn(), getStaff: vi.fn() }))
 const mockGetCategories = vi.mocked(getCategories)
@@ -34,9 +35,11 @@ function category(id: string, name: string, description: string | null): Activit
 
 function renderPage() {
   render(
-    <MemoryRouter>
-      <NewObservation />
-    </MemoryRouter>,
+    <AuthProvider>
+      <MemoryRouter>
+        <NewObservation/>
+      </MemoryRouter>
+    </AuthProvider>
   )
 }
 
