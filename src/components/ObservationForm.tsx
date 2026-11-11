@@ -250,11 +250,13 @@ export default function ObservationForm({ categories, staff, sites, form, onChan
                     value={form.latitude}
                     min={-90}
                     max={90}
-                    onChange={(value) =>
-                      updateField('latitude', value)
-                      
-                      
-                    }
+                    onChange={(value) => {
+                      onChange({
+                        ...form,
+                        source: 'manual',
+                        latitude: value,
+                      })
+                    }}
                   />
                 </div>
               </div>
@@ -266,9 +268,13 @@ export default function ObservationForm({ categories, staff, sites, form, onChan
                     value={form.longitude}
                     min={-180}
                     max={180}
-                    onChange={(value) =>
-                      updateField('longitude', value)
-                    }
+                    onChange={(value) => {
+                      onChange({
+                        ...form,
+                        source: 'manual',
+                        longitude: value,
+                      })
+                    }}
                   />
                 </div>
               </div>
@@ -282,7 +288,10 @@ export default function ObservationForm({ categories, staff, sites, form, onChan
                 Get Current Coordinates
               </button>
               {form.accuracy !== undefined && (
-                <span className="text-xs text-right font-semibold text-[#333a32]">GPS Accuracy Radius: {form.accuracy.toFixed(2)}m</span>
+                <span className="text-xs text-right font-semibold text-[#333a32]">
+                  {form.source === 'gps' ? `GPS Accuracy Radius: ${form.accuracy.toFixed(2)}m`
+                    : form.source === 'manual' ? 'Manual Coordinate Entry' : null}
+                </span>
               )}
             </div>
           </div>

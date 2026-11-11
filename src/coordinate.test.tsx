@@ -132,6 +132,7 @@ describe('ObservationForm GPS', () => {
 
     expect(onChange).toHaveBeenCalledWith({
       ...mockForm,
+      source: 'gps',
       latitude: -30.0000,
       longitude: 140.0000,
     })
