@@ -69,6 +69,8 @@ const mockForm: ObservationFormType = {
   locationName: '',
   latitude: undefined,
   longitude: undefined,
+  accuracy: undefined,
+  source: null,
   notes: '',
   data: {},
 }

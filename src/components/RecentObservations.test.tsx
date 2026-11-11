@@ -27,6 +27,7 @@ function observation(id: string, updatedAt: string, extra: Partial<Observation> 
     observedAt: '2026-10-14T09:30:00.000Z',
     siteId: 'site-1',
     locationName: null,
+    source: null,
     notes: null,
     staffIds: [],
     data: {},
