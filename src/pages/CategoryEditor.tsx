@@ -6,6 +6,8 @@ import { getCategories } from '../helper/observationsApi'
 import { deviceCategories, saveCategory } from '../helper/categories'
 import { errorMessage } from '../helper/api'
 import { inputStyle, labelStyle } from '../components/ObservationForm'
+import { useAuth } from '../auth/AuthContext'
+import { seesEveryone } from '../helper/sync'
 
 const button = 'inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xl border border-[#9fb09c] px-4 py-2 font-semibold text-[#304e34] transition hover:bg-[#e5ebe1] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#36553a] disabled:cursor-wait disabled:opacity-50'
 const types: { value: FieldDefinition['type']; label: string }[] = [
@@ -27,6 +29,9 @@ export default function CategoryEditor() {
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const lock = useRef(false)
+  const { user } = useAuth();
+
+  
 
   useEffect(() => {
     let active = true
@@ -67,7 +72,14 @@ export default function CategoryEditor() {
     } catch (err) { setError(errorMessage(err)) }
     finally { lock.current = false; setSaving(false) }
   }
+  if (!seesEveryone(user)) {
+    return <section className="mx-auto max-w-4xl space-y-6 px-5 py-7 pb-12 sm:px-10">
+      <Link to="/new-observation" className="inline-flex items-center gap-2 font-semibold text-[#304e34] hover:underline"><ArrowLeft size={20} /> Back to activities</Link>
+        <p className="text-xl font-semibold text-[#304e34] sm:text-xl">Only administrators and supervisors can create or edit activity categories.</p>
+    </section>
+  }
 
+    
   return <section className="mx-auto max-w-4xl space-y-6 px-5 py-7 pb-12 sm:px-10">
     <Link to="/new-observation" className="inline-flex items-center gap-2 font-semibold text-[#304e34] hover:underline"><ArrowLeft size={20} /> Back to activities</Link>
     <div><h1 className="text-3xl font-semibold text-[#304e34] sm:text-4xl">{id ? 'Edit category' : 'Create category'}</h1>
