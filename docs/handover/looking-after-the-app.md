@@ -1,0 +1,66 @@
+# Looking after the app
+
+## Looking after the iPads
+
+- Put the app on the home screen of every iPad.
+- Open the app with signal at least every 2 weeks.
+- Before you reset or give away an iPad, check every record says **Synced**.
+
+## Adding a new person
+
+1. Log in as an Administrator.
+2. Tap your name, then **Manage users**.
+3. Add the person.
+4. Give them a password. They can choose their own next time.
+
+## Someone forgot their password
+
+1. Go to **Manage users**.
+2. Tap the person.
+3. Give them a new password.
+
+## Someone leaves
+
+1. Go to **Manage users**.
+2. Turn their account off.
+
+Their old records stay.
+
+## Adding a new kind of record
+
+1. Tap **New Observation**.
+2. Tap **Create category**.
+3. Add your questions.
+
+## Checking records (Supervisors)
+
+1. Open the list of records to check.
+2. Look at each one.
+3. Fix or delete the record if needed.
+4. Mark it as checked.
+
+## If something goes wrong
+
+Call your IT helper. Do not delete the app from the iPad. Records that say **Pending** would be lost.
+
+---
+
+### For your IT helper
+
+**Services used**
+
+| Service | Used for |
+| --- | --- |
+| UNSW GitLab | Code, tests, nightly backup |
+| Vercel | Hosting the app and API. Needs the `DATABASE_URL` variable (transaction pooler, port 6543) |
+| Supabase `ranger-field-data` | Database |
+
+**Run it locally** (Node 24): `npm install`, `cp .env.example .env`, `npm run dev:api`, `npm run dev`. To run the tests: `npm test`.
+
+**Check it is up:** `/api/health` should return `{"status":"ok"}`, and `/api/health/db` should return `{"database":"ok"}`.
+
+**First administrator:** run `npm run user:create`. Do not add users in the Supabase table editor.
+
+**Schema changes:** edit `server/db/schema.ts`, then run `npm run db:generate` and then `npm run db:migrate`. Never edit an applied migration. For changes on the device, add a new version in `src/helper/offlineDb.ts`.
+
+**Backups:** these are built but need switching on. Add `MIGRATION_DATABASE_URL` as a masked, protected CI variable. Then add a pipeline schedule (`0 2 * * *`, Sydney, `main`). Do one test restore. Backups hold password hashes, so keep them private. Full steps: [README, Backups and restore](../../README.md#backups-and-restore).
