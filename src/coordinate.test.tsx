@@ -107,6 +107,8 @@ describe('ObservationForm GPS', () => {
             coords: {
               latitude: -30.0000,
               longitude: 140.0000,
+              accuracy: 50,
+              source: 'gps'
             },
           })
         }),
@@ -132,9 +134,10 @@ describe('ObservationForm GPS', () => {
 
     expect(onChange).toHaveBeenCalledWith({
       ...mockForm,
-      source: 'gps',
       latitude: -30.0000,
       longitude: 140.0000,
+      accuracy: 50,
+      source: 'gps'
     })
   })
 
@@ -212,5 +215,46 @@ describe('ObservationForm GPS', () => {
     )
 
     expect(onChange).not.toHaveBeenCalled()
+  })
+
+  it('Manual coordinate entry', () => {
+    const form = { ...mockForm }
+    const { rerender } = render(
+      <ObservationForm
+        form={form}
+        onChange={onChange}
+        categories={[]}
+        staff={[]}
+        sites={[]}
+        species={[]}
+      />
+    )
+
+    fireEvent.change(screen.getAllByLabelText("Latitude")[1], {target: { value: "-30.0000" }})
+    expect(onChange).toHaveBeenLastCalledWith({
+      ...form,
+      latitude: -30.0000,
+      accuracy: undefined,
+      source: 'manual',
+    })
+
+    rerender(
+      <ObservationForm
+        form={{ ...form, latitude: -30.0000, source: 'manual' }}
+        onChange={onChange}
+        categories={[]}
+        staff={[]}
+        sites={[]}
+        species={[]}
+      />
+    )
+
+    fireEvent.change(screen.getAllByLabelText("Longitude")[1], {target: { value: "140.0000" }})
+    expect(onChange).toHaveBeenLastCalledWith({
+      ...form,
+      longitude: 140.0000,
+      accuracy: undefined,
+      source: 'manual',
+    })
   })
 })

@@ -250,11 +250,13 @@ export default function ObservationForm({ categories, staff, sites, form, onChan
                     value={form.latitude}
                     min={-90}
                     max={90}
+                    // Update to manual entry and undefined accuracy
                     onChange={(value) => {
                       onChange({
                         ...form,
                         source: 'manual',
                         latitude: value,
+                        accuracy: undefined,
                       })
                     }}
                   />
@@ -269,10 +271,12 @@ export default function ObservationForm({ categories, staff, sites, form, onChan
                     min={-180}
                     max={180}
                     onChange={(value) => {
+                      // Update to manual entry and undefined accuracy
                       onChange({
                         ...form,
                         source: 'manual',
                         longitude: value,
+                        accuracy: undefined,
                       })
                     }}
                   />
