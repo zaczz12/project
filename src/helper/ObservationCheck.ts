@@ -23,6 +23,8 @@ export function emptyObservation(
     locationName: '',
     latitude: undefined,
     longitude: undefined,
+    accuracy: undefined,
+    source: null,
     notes: '',
     data: {},
   }
@@ -123,6 +125,8 @@ export function observationToForm(observation: Observation): ObservationForm {
     locationName: observation.locationName ?? '',
     latitude: observation.latitude ?? undefined,
     longitude: observation.longitude ?? undefined,
+    accuracy: observation.locationAccuracyM ?? undefined,
+    source: observation.locationSource ?? null,
     notes: observation.notes ?? '',
     data: observation.data ?? {},
   }
@@ -144,6 +148,8 @@ export function observationPayload(form: ObservationForm, status: CompletionStat
     locationName: form.locationName.trim() || null,
     longitude: form.longitude === undefined ? undefined : form.longitude,
     latitude: form.latitude === undefined ? undefined : form.latitude,
+    locationAccuracyM: form.accuracy === undefined ? undefined : form.accuracy,
+    locationSource: form.source ?? null,
     notes: form.notes.trim() || null,
     data: form.data ?? {},
     updatedAt,

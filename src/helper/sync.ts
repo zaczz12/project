@@ -34,6 +34,8 @@ function changes(obs: offlineObservation): Omit<CreateObservationInput, 'id' | '
     locationName: obs.locationName,
     latitude: obs.latitude,
     longitude: obs.longitude,
+    locationAccuracyM: obs.locationAccuracyM,
+    locationSource: obs.locationSource,
     notes: obs.notes,
     data: obs.data,
     updatedAt: obs.updatedAt,
