@@ -64,8 +64,8 @@ export type Observation = {
   locationName: string | null
   latitude?: number
   longitude?: number
-  accuracy?: number
-  source: LocationSource | null
+  locationAccuracyM?: number
+  locationSource: LocationSource | null
   notes: string | null
   staffIds: string[]
   data: Record<string, unknown>
@@ -126,8 +126,8 @@ export type CreateObservationInput = {
   locationName: string | null
   latitude?: number
   longitude?: number
-  accuracy?: number
-  source: LocationSource | null
+  locationAccuracyM?: number
+  locationSource: LocationSource | null
   notes: string | null
   data: Record<string, unknown>
   createdAt: string

@@ -291,9 +291,9 @@ export default function ObservationForm({ categories, staff, sites, form, onChan
               >
                 Get Current Coordinates
               </button>
-              {form.accuracy !== undefined && (
-                <span className="text-xs text-right font-semibold text-[#333a32]">
-                  {form.source === 'gps' ? `GPS Accuracy Radius: ${form.accuracy.toFixed(2)}m`
+              {(<span className="text-xs text-right font-semibold text-[#333a32]">
+                  {form.source === 'gps' && form.accuracy !== undefined ? `GPS Accuracy Radius: ${form.accuracy.toFixed(2)}m`
+                    : form.source === 'gps' && form.accuracy === undefined ? 'Unknown GPS Accuracy'
                     : form.source === 'manual' ? 'Manual Coordinate Entry' : null}
                 </span>
               )}

@@ -299,7 +299,10 @@ export default function RecordList() {
                       <dt className="text-xs font-semibold text-[#333a32]">Date and time</dt><dd>{when}</dd>
                       <dt className="text-xs font-semibold text-[#333a32]">Site</dt><dd>{place}</dd>
                       <dt className="text-xs font-semibold text-[#333a32]">Coordinates</dt>
-                      <dd>{obs.latitude != null && obs.longitude != null ? `${obs.latitude}, ${obs.longitude}` : 'Not recorded'}</dd>
+                      <dd>{obs.latitude != null && obs.longitude != null 
+                        ? `${obs.latitude}, ${obs.longitude} | ${obs.locationAccuracyM !== null 
+                        ? `GPS radius accuracy: ${obs.locationAccuracyM?.toFixed(2)}m` 
+                        : 'Manual Entry'}` : 'Not recorded'}</dd>
                       <dt className="flex items-center gap-1 text-xs font-semibold text-[#333a32]"><Users size={14} aria-hidden="true" />Staff present</dt><dd>{staffNames}</dd>
                       <dt className="text-xs font-semibold text-[#333a32]">Notes</dt><dd className="whitespace-pre-wrap">{obs.notes || 'None'}</dd>
                       <dt className="text-xs font-semibold text-[#333a32]">Status</dt><dd>{isDraft(obs) ? 'Draft' : 'Complete'}</dd>
