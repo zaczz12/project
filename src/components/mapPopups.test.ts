@@ -3,7 +3,7 @@ import { expect, test, vi } from 'vitest'
 import { observationPopup, sitePopup } from './mapPopups'
 
 const obs = {
-  id: 'obs-1', status: 'complete' as const, observedAt: '2026-10-09T09:00:00+11:00', categoryId: 'cat-1',
+  id: 'obs-1', status: 'complete' as const, observedAt: '2026-10-09T12:00:00Z', categoryId: 'cat-1',
   categoryName: 'Bird Survey', place: 'Bird Survey Site 1', recordedBy: 'Kevin B', latitude: -30, longitude: 148,
 }
 
