@@ -4,7 +4,7 @@ import { z } from 'zod'
 import { getDb } from '../db/client.js'
 import { categories, categoryVersions } from '../db/schema.js'
 import { badRequest, conflict, notFound } from '../errors.js'
-import type { AppEnv } from '../middleware/auth.js'
+import { requireRole, type AppEnv } from '../middleware/auth.js'
 
 type Field = { key: string; label: string; type: string; fields?: Field[]; options?: { value: string; label: string }[]; required?: boolean }
 const field: z.ZodType<Field> = z.lazy(() => z.object({
@@ -35,7 +35,7 @@ export function categoryDefinitionRoutes() {
     if (!row) throw notFound('Category version not found.')
     return c.json({ ...row.categories, categoryVersionId: row.category_versions.id, version: row.category_versions.version, fields: row.category_versions.fields })
   })
-  routes.post('/', async (c) => {
+  routes.post('/', requireRole('supervisor', 'administrator'), async (c) => {
     const parsed = bodySchema.safeParse(await c.req.json().catch(() => null))
     if (!parsed.success) throw badRequest('invalid_request', 'Enter a category name, labelled fields and dropdown options.', parsed.error.issues)
     const input = parsed.data
