@@ -1,7 +1,7 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useMemo } from 'react'
 import { CalendarDays, ChevronDown, ChevronUp, CircleCheck, CirclePlus, CloudAlert, CloudCheck, CloudOff, FilePen, MapPin, NotepadText, Pencil, Trash2, TriangleAlert, Users } from 'lucide-react'
 import { Link, useLocation } from 'react-router-dom'
-import { deleteObservation, getCategories, getObservations, getSites, getStaff } from '../helper/observationsApi'
+import { deleteObservation, getCategories, getObservations, getSites, getStaff, getSpecies } from '../helper/observationsApi'
 import { errorMessage, isNetworkError } from '../helper/api'
 import type { Observation } from '../types/observation'
 import { useAuth } from '../auth/AuthContext'
@@ -15,9 +15,10 @@ type Names = {
   categories: Map<string, string>
   sites: Map<string, string>
   staff: Map<string, string>
+  species: Map<string, string>
 }
 
-const emptyNames: Names = { categories: new Map(), sites: new Map(), staff: new Map() }
+const emptyNames: Names = { categories: new Map(), sites: new Map(), staff: new Map(), species: new Map() }
 
 // Loads one reference list, or an empty list if it fails (e.g. offline)
 async function loadList<T extends { id: string }>(load: () => Promise<T[]>, label: (item: T) => string) {
@@ -41,6 +42,23 @@ const isPending = (obs: LocalObservation) => obs.syncStatus === 'pending'
 const isFailed = (obs: LocalObservation) => obs.syncStatus === 'failed'
 const newestFirst = (a: LocalObservation, b: LocalObservation) => (b.updatedAt ?? '').localeCompare(a.updatedAt ?? '')
 const isDraft = (obs: LocalObservation) => obs.status === 'draft'
+
+//For activity specific observations
+function activitySpecificData(value: unknown, species: Map<string, string>):string {
+  if (typeof value === 'string') {
+    if (value.startsWith('data:image/')) return ''
+    return `${value} ${species.get(value) ?? ''}`
+  }
+
+  if (Array.isArray(value)) {
+    return value.map((item) => activitySpecificData(item, species)).join(' ')
+  }
+
+  if (value && typeof value === 'object') {
+    return Object.values(value).map((item) => activitySpecificData(item, species)).join(' ')
+  }
+  return ''
+}
 
 // Same styles as the observation form (ObservationForm.tsx and ObservationEnter.tsx)
 const panelStyle = 'overflow-hidden rounded-xl border border-[#dfe4dc] bg-[#d7d7d7]'
@@ -70,6 +88,8 @@ export default function RecordList() {
   const [deletingId, setDeletingId] = useState<string | null>(null)
   const [retryingId, setRetryingId] = useState<string | null>(null)
   const [refresh, setRefresh] = useState(0)
+  const [search, setSearch] = useState('')
+  const [categorySelected, setCategorySelected] = useState('')
 
   useEffect(() => {
     const reload = () => setRefresh((count) => count + 1)
@@ -120,13 +140,14 @@ export default function RecordList() {
           console.log('Only showing offline records.')
         }
 
-        // Names for activities, sites and staff. Left empty if offline.
-        const [categories, sites, staff] = await Promise.all([
+        // Names for activities, sites, staff and species. Left empty if offline.
+        const [categories, sites, staff, species] = await Promise.all([
           loadList(getCategories, (c) => c.name),
           loadList(getSites, (s) => s.name),
           loadList(getStaff, (s) => s.displayName),
+          loadList(getSpecies, (s) => [s.commonName, s.scientificName].filter(Boolean).join(' ')),
         ])
-        if (!cancelled) setNames({ categories, sites, staff })
+        if (!cancelled) setNames({ categories, sites, staff, species })
       } catch (err) {
         setError(err instanceof Error ? err.message : 'Unable to load records')
       } finally {
@@ -137,6 +158,27 @@ export default function RecordList() {
 
     return () => { cancelled = true }
   }, [user, authLoading, refresh])
+
+  const categoryDropdown = useMemo(() => {
+    const ids = [...new Set(observations.map((obs) => obs.categoryId).filter((id): id is string => Boolean(id))),]
+
+    return ids.sort((a,b) => (names.categories.get(a) ?? a).localeCompare(names.categories.get(b) ?? b))
+  }, [observations, names])
+
+  const observationText = useMemo(() => {
+    const term = search.trim().toLowerCase()
+    return observations.filter((obs) => {
+      if (categorySelected && obs.categoryId !== categorySelected) {
+        return false
+      }
+
+      if (!term) return true
+
+      const searchableText = [obs.notes ?? '', obs.locationName ?? '', obs.siteId ? names.sites.get(obs.siteId) ?? obs.siteId : '', activitySpecificData(obs.data ?? {}, names.species),].join(' ').toLowerCase()
+
+      return searchableText.includes(term)
+    })
+  }, [observations, names, search, categorySelected])
 
   // For when the problem was fixed elsewhere, e.g. an archived site was restored
   async function handleRetry(obs: LocalObservation) {
@@ -239,6 +281,26 @@ export default function RecordList() {
         </p>
       )}
 
+      {observations.length > 0 && (
+        <div>
+          <div>
+            <label>Search</label>
+            <input type='search' value={search} onChange={(e) => setSearch(e.target.value)}/>
+          </div>
+          <div>
+            <label>Activity Category</label>
+            <select value={categorySelected} onChange={(e) => setCategorySelected(e.target.value)}>
+              <option>All categories</option>
+              {categoryDropdown.map((id) => (
+                <option key={id} value={id}>
+                  {names.categories.get(id) ?? id}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+      )}
+
       {observations.length === 0 ? (
         <div className="rounded-xl bg-[#f0f2ef] px-6 py-10 text-center text-[#52634f]">
           <NotepadText className="mx-auto mb-3" size={36} aria-hidden="true" />
@@ -246,7 +308,7 @@ export default function RecordList() {
         </div>
       ) : (
         <ul className="space-y-4">
-          {observations.map((obs) => {
+          {observationText.map((obs) => {
             const activity = (obs.categoryId && names.categories.get(obs.categoryId)) || 'No activity selected'
             const place = (obs.siteId && names.sites.get(obs.siteId)) || obs.locationName || 'No location'
             const when = formatDateTime(obs.observedAt) ?? 'No date'
