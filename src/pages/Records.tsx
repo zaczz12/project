@@ -60,6 +60,25 @@ function activitySpecificData(value: unknown, species: Map<string, string>):stri
   return ''
 }
 
+function siteDetails(obs: LocalObservation): string {
+  if (obs.siteId) {
+    return `site:${obs.siteId}`
+  }
+
+  return obs.locationName?.trim() ? `custom:${obs.locationName.trim().toLowerCase()}` : ''
+}
+
+// Gets the date of the observation
+function observationDay(obs: LocalObservation): string {
+  if (!obs.observedAt) return ''
+  const date = new Date(obs.observedAt)
+  if (!Number.isFinite(date.getTime())) return ''
+  const year = date.getFullYear()
+  const month = String(date.getMonth() + 1).padStart(2, '0')
+  const day = String(date.getDate()).padStart(2, '0')
+  return `${year}-${month}-${day}`
+}
+
 // Same styles as the observation form (ObservationForm.tsx and ObservationEnter.tsx)
 const panelStyle = 'overflow-hidden rounded-xl border border-[#dfe4dc] bg-[#d7d7d7]'
 const panelHeadingStyle = 'flex flex-wrap items-center gap-2 bg-[#e5ebe1] px-4 py-3'
@@ -90,6 +109,11 @@ export default function RecordList() {
   const [refresh, setRefresh] = useState(0)
   const [search, setSearch] = useState('')
   const [categorySelected, setCategorySelected] = useState('')
+  const [siteSelected, setSiteSelected] = useState('')
+  const [staffSelected, setStaffSelected] = useState('')
+  const [syncSelected, setSyncSelected] = useState('')
+  const [startDate, setStartDate] = useState('')
+  const [endDate, setEndDate] = useState('')
 
   useEffect(() => {
     const reload = () => setRefresh((count) => count + 1)
@@ -160,17 +184,51 @@ export default function RecordList() {
   }, [user, authLoading, refresh])
 
   const categoryDropdown = useMemo(() => {
-    const ids = [...new Set(observations.map((obs) => obs.categoryId).filter((id): id is string => Boolean(id))),]
+    return [...names.categories.entries()].sort((a, b) => a[1].localeCompare(b[1]))
+  }, [names.categories])
 
-    return ids.sort((a,b) => (names.categories.get(a) ?? a).localeCompare(names.categories.get(b) ?? b))
+  const siteDropdown = useMemo(() => {
+    const options = new Map<string, string>()
+
+    for (const obs of observations) {
+      const key = siteDetails(obs)
+
+      if (key && !options.has(key)) {
+        options.set(key, (obs.siteId && names.sites.get(obs.siteId)) || obs.locationName?.trim() || obs.siteId)
+      }
+    }
+
+    return [...options].sort((a, b) => a[1].localeCompare(b[1]))
   }, [observations, names])
 
-  const observationText = useMemo(() => {
+  const staffDropdown = useMemo(() => {
+    return [...names.staff.entries()].sort((a, b) => a[1].localeCompare(b[1]))
+  }, [names.staff])
+
+  const observationsDisplayed = useMemo(() => {
     const term = search.trim().toLowerCase()
+    
     return observations.filter((obs) => {
       if (categorySelected && obs.categoryId !== categorySelected) {
         return false
       }
+
+      if (siteSelected && siteDetails(obs) !== siteSelected) {
+        return false
+      }
+
+      if (staffSelected && !(obs.staffIds ?? []).includes(staffSelected)) {
+        return false
+      }
+
+      if (syncSelected && (obs.syncStatus ?? 'synced') !== syncSelected) {
+        return false
+      }
+
+      const day = observationDay(obs)
+      if ((startDate || endDate) && !day) return false
+      if (startDate && day < startDate) return false
+      if (endDate && day > endDate) return false
 
       if (!term) return true
 
@@ -178,7 +236,7 @@ export default function RecordList() {
 
       return searchableText.includes(term)
     })
-  }, [observations, names, search, categorySelected])
+  }, [observations, names, search, categorySelected, siteSelected, staffSelected, syncSelected, startDate, endDate,])
 
   // For when the problem was fixed elsewhere, e.g. an archived site was restored
   async function handleRetry(obs: LocalObservation) {
@@ -290,13 +348,59 @@ export default function RecordList() {
           <div>
             <label>Activity Category</label>
             <select value={categorySelected} onChange={(e) => setCategorySelected(e.target.value)}>
-              <option>All categories</option>
-              {categoryDropdown.map((id) => (
+              <option value = ''>All categories</option>
+              {categoryDropdown.map(([id, name]) => (
                 <option key={id} value={id}>
-                  {names.categories.get(id) ?? id}
+                  {name}
                 </option>
               ))}
             </select>
+          </div>
+
+          <div>
+            <div>
+              <label>Site</label>
+              <select value={siteSelected} onChange={(e) => setSiteSelected(e.target.value)}>
+                <option value=""> All sites</option>
+                {siteDropdown.map(([key, site]) => (
+                  <option key={key} value={key}>
+                    {site}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label>Staff member</label>
+              <select value={staffSelected} onChange={(e) => setStaffSelected(e.target.value)}>
+                <option value="">All staff</option>
+                {staffDropdown.map(([id, name]) => (
+                  <option key={id} value={id}>
+                    {name}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label>Synchronisation status</label>
+              <select value={syncSelected} onChange={(e) => setSyncSelected(e.target.value)}>
+                <option value="">All statuses</option>
+                <option value="pending">Pending</option>
+                <option value="synced">Synced</option>
+                <option value="failed">Failed</option>
+              </select>
+            </div>
+
+            <div>
+              <label>From date</label>
+              <input type="date" value={startDate} max={endDate || undefined} onChange={(e) => setStartDate(e.target.value)}/>
+            </div>
+
+            <div>
+              <label>To date</label>
+              <input type="date" value={endDate} min={startDate || undefined} onChange={(e) => setEndDate(e.target.value)}/>
+            </div>
           </div>
         </div>
       )}
@@ -308,7 +412,7 @@ export default function RecordList() {
         </div>
       ) : (
         <ul className="space-y-4">
-          {observationText.map((obs) => {
+          {observationsDisplayed.map((obs) => {
             const activity = (obs.categoryId && names.categories.get(obs.categoryId)) || 'No activity selected'
             const place = (obs.siteId && names.sites.get(obs.siteId)) || obs.locationName || 'No location'
             const when = formatDateTime(obs.observedAt) ?? 'No date'
