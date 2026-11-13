@@ -79,6 +79,17 @@ function observationDay(obs: LocalObservation): string {
   return `${year}-${month}-${day}`
 }
 
+function observationTimestamp(obs: LocalObservation): number {
+  const timestamp = Date.parse(obs.observedAt ?? '')
+  return Number.isFinite(timestamp) ? timestamp : 0
+}
+
+function categoryName(obs: LocalObservation, names: Names): string {
+  return obs.categoryId ? names.categories.get(obs.categoryId) ?? obs.categoryId : 'No activity selected'
+}
+
+type SortBy = 'newest' | 'oldest' |'category-asc' | 'category-desc'
+
 // Same styles as the observation form (ObservationForm.tsx and ObservationEnter.tsx)
 const panelStyle = 'overflow-hidden rounded-xl border border-[#dfe4dc] bg-[#d7d7d7]'
 const panelHeadingStyle = 'flex flex-wrap items-center gap-2 bg-[#e5ebe1] px-4 py-3'
@@ -114,6 +125,7 @@ export default function RecordList() {
   const [syncSelected, setSyncSelected] = useState('')
   const [startDate, setStartDate] = useState('')
   const [endDate, setEndDate] = useState('')
+  const [sortBy, setSortBy] = useState<SortBy>('newest')
 
   useEffect(() => {
     const reload = () => setRefresh((count) => count + 1)
@@ -235,8 +247,45 @@ export default function RecordList() {
       const searchableText = [obs.notes ?? '', obs.locationName ?? '', obs.siteId ? names.sites.get(obs.siteId) ?? obs.siteId : '', activitySpecificData(obs.data ?? {}, names.species),].join(' ').toLowerCase()
 
       return searchableText.includes(term)
+    }).sort((a, b) => {
+      if (sortBy === 'category-asc') {
+        const sorted = categoryName(a, names).localeCompare(categoryName(b, names))
+        if (sorted !== 0) {
+          return sorted
+        }
+      }
+
+      if (sortBy === 'category-desc') {
+        const sorted = categoryName(b, names).localeCompare(categoryName(a, names))
+        if (sorted !== 0) {
+          return sorted
+        }
+      }
+
+      const time1 = observationTimestamp(a)
+      const time2 = observationTimestamp(b)
+
+      if(!time1 && time2) return 1
+      if(time1 && !time2) return -1
+      
+      if (sortBy === 'oldest') {
+        return time1 - time2
+      } else {
+        return time2 - time1
+      }
     })
-  }, [observations, names, search, categorySelected, siteSelected, staffSelected, syncSelected, startDate, endDate,])
+  }, [observations, names, search, categorySelected, siteSelected, staffSelected, syncSelected, startDate, endDate, sortBy])
+
+  function clearFilters() {
+    setSearch('')
+    setCategorySelected('')
+    setSiteSelected('')
+    setStaffSelected('')
+    setSyncSelected('')
+    setStartDate('')
+    setEndDate('')
+    setSortBy('newest')
+  }
 
   // For when the problem was fixed elsewhere, e.g. an archived site was restored
   async function handleRetry(obs: LocalObservation) {
@@ -343,7 +392,7 @@ export default function RecordList() {
         <div>
           <div>
             <label>Search</label>
-            <input type='search' value={search} onChange={(e) => setSearch(e.target.value)}/>
+            <input type='search' placeholder='Search for keywords' value={search} onChange={(e) => setSearch(e.target.value)}/>
           </div>
           <div>
             <label>Activity Category</label>
@@ -401,6 +450,20 @@ export default function RecordList() {
               <label>To date</label>
               <input type="date" value={endDate} min={startDate || undefined} onChange={(e) => setEndDate(e.target.value)}/>
             </div>
+
+            <div>
+              <label>Sort By</label>
+              <select value={sortBy} onChange={(e) => setSortBy(e.target.value as SortBy)}>
+                <option value="newest">Observation Date: newest to oldest</option>
+                <option value="oldest">Observation Date: oldest to newest</option>
+                <option value="category-asc">Activity Category: ascending</option>
+                <option value="category-desc">Activity Category: descending</option>
+              </select>
+            </div>
+
+            <div> 
+              <button type="button" onClick={clearFilters}>Clear Filters</button>
+            </div>
           </div>
         </div>
       )}
@@ -409,6 +472,10 @@ export default function RecordList() {
         <div className="rounded-xl bg-[#f0f2ef] px-6 py-10 text-center text-[#52634f]">
           <NotepadText className="mx-auto mb-3" size={36} aria-hidden="true" />
           <p>No records yet. Observations you save will appear here.</p>
+        </div>
+      ) : observationsDisplayed.length === 0 ? (
+        <div className="rounded-xl bg-[#f0f2ef] px-6 py-10 text-center text-[#52634f]">
+          <p>No observations match with your filters</p>
         </div>
       ) : (
         <ul className="space-y-4">
