@@ -21,7 +21,7 @@ export default function SyncStatus() {
   }
 
   return (
-    <div className="flex items-center overflow-hidden rounded-full bg-black/30 text-sm font-semibold text-white" role="status">
+    <div className="flex items-center overflow-hidden whitespace-nowrap rounded-full bg-black/30 text-sm font-semibold text-white" role="status">
       <span className="flex items-center gap-2 px-3 py-2">{icon}{label}</span>
       {online && (
         <button

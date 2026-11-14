@@ -41,6 +41,12 @@ export default function ObservationEnter() {
 
   // Prevent duplicate save requests
   const savingRef = useRef(false)
+  const errorRef = useRef<HTMLParagraphElement>(null)
+
+  // Errors show above the form, so bring them into view from the save buttons at the bottom
+  useEffect(() => {
+    if (error) errorRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'center' })
+  }, [error])
 
   useEffect(() => {
     let active = true
@@ -268,7 +274,7 @@ export default function ObservationEnter() {
       </h1>
 
       {error && (
-        <p role="alert" className="validation-error">{error}</p>
+        <p ref={errorRef} role="alert" className="rounded-xl bg-[#fbeceb] px-4 py-3 text-sm font-semibold text-[#7a2620]">{error}</p>
       )}
 
       {speciesNote && (
