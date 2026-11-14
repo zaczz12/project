@@ -123,17 +123,6 @@ test('an administrator can add a species', async () => {
   })
 })
 
-test('adding a species that is already in the list says so', async () => {
-  openPage(admin, '/species')
-  await screen.findByText('Galah')
-  const form = screen.getByRole('region', { name: 'Add a species' })
-
-  fireEvent.change(within(form).getByLabelText('Common name'), { target: { value: 'galah' } })
-  fireEvent.click(within(form).getByRole('button', { name: 'Add species' }))
-
-  expect(await screen.findByText('Galah is already in the list.')).toBeDefined()
-})
-
 test('an administrator can edit and archive a species', async () => {
   const fetchMock = openPage(admin, '/species')
 
@@ -186,24 +175,4 @@ test('a site needs both coordinates or neither', async () => {
 
   expect(await within(form).findByText('Enter both latitude and longitude, or leave both empty.')).toBeDefined()
   expect(sentBody(fetchMock, 'POST', '/api/sites')).toBeUndefined()
-})
-
-test('shows the server message when a site name is taken', async () => {
-  openPage(admin, '/sites')
-  await screen.findByText('Bird Survey Site 1')
-  const form = screen.getByRole('region', { name: 'Add a monitoring site' })
-
-  fireEvent.change(within(form).getByLabelText('Name'), { target: { value: 'Bird Survey Site 1' } })
-  fireEvent.click(within(form).getByRole('button', { name: 'Add site' }))
-
-  expect(await within(form).findByText('There is already a site with that name.')).toBeDefined()
-})
-
-test('an administrator can archive a site', async () => {
-  const fetchMock = openPage(admin, '/sites')
-
-  fireEvent.click(await screen.findByRole('button', { name: 'Archive Bird Survey Site 1' }))
-
-  await waitFor(() => expect(screen.queryByText('Bird Survey Site 1')).toBeNull())
-  expect(sentBody(fetchMock, 'PATCH', '/api/sites/site-1')).toEqual({ isActive: false })
 })

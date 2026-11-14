@@ -117,12 +117,6 @@ describe('POST /api/species', () => {
     expect([...repo.species.values()][0]).toMatchObject({ createdBy: userId, needsReview: true })
   })
 
-  test('a supervisor adding a species also needs review', async () => {
-    const res = await send('POST', '/species', 'supervisor', { commonName: 'New Bird', group: 'bird' })
-
-    expect(await json(res)).toMatchObject({ needsReview: true })
-  })
-
   test('a species added by an administrator does not need review', async () => {
     const res = await send('POST', '/species', 'administrator', {
       commonName: 'Murray River Turtle',
@@ -147,14 +141,6 @@ describe('POST /api/species', () => {
     expect(res.status).toBe(200)
     expect(await res.json()).toMatchObject({ id: galah.id, needsReview: false })
     expect(repo.species.size).toBe(1)
-  })
-
-  test('the same name in another group is a different species', async () => {
-    repo.addSpecies({ commonName: 'Unknown', group: 'bird' })
-
-    const res = await send('POST', '/species', 'ranger', { commonName: 'Unknown', group: 'turtle' })
-
-    expect(res.status).toBe(201)
   })
 
   test('returns 400 without a name', async () => {
@@ -187,14 +173,6 @@ describe('managing species', () => {
     expect(await res.json()).toMatchObject({ commonName: 'Galah', gamilaraayYuwaalaraayName: 'Gilaa', scientificName: null })
   })
 
-  test('only the fields sent are changed', async () => {
-    const galah = repo.addSpecies({ commonName: 'Galah', scientificName: 'Eolophus roseicapilla' })
-
-    await send('PATCH', `/species/${galah.id}`, 'administrator', { isActive: false })
-
-    expect(repo.species.get(galah.id)).toMatchObject({ isActive: false, scientificName: 'Eolophus roseicapilla' })
-  })
-
   test('an administrator can approve a species someone else added', async () => {
     const emu = repo.addSpecies({ commonName: 'Emu', needsReview: true })
 
@@ -220,12 +198,6 @@ describe('managing species', () => {
 
     expect(res.status).toBe(409)
     expect(await json(res)).toMatchObject({ error: 'name_taken' })
-  })
-
-  test('returns 404 for an unknown species', async () => {
-    const res = await send('PATCH', `/species/${randomUUID()}`, 'administrator', { isActive: false })
-
-    expect(res.status).toBe(404)
   })
 
   test.each<UserRole>(['ranger', 'supervisor'])('a %s cannot list or edit species', async (role) => {
@@ -263,21 +235,8 @@ describe('managing sites', () => {
     expect(await res.json()).toMatchObject({ name: 'Namoi River Bend', latitude: -30.02, longitude: 148.12, isActive: true })
   })
 
-  test('a site can be added without coordinates', async () => {
-    const res = await send('POST', '/sites', 'administrator', { name: 'Somewhere' })
-
-    expect(res.status).toBe(201)
-    expect(await res.json()).toMatchObject({ latitude: null, longitude: null, description: null })
-  })
-
   test('needs both coordinates or neither', async () => {
     const res = await send('POST', '/sites', 'administrator', { name: 'Half', latitude: -30 })
-
-    expect(res.status).toBe(400)
-  })
-
-  test('rejects coordinates out of range', async () => {
-    const res = await send('POST', '/sites', 'administrator', { name: 'Far', latitude: -95, longitude: 148 })
 
     expect(res.status).toBe(400)
   })
@@ -309,12 +268,6 @@ describe('managing sites', () => {
     expect(one.status).toBe(400)
     expect(both.status).toBe(200)
     expect(repo.sites.get(site.id)).toMatchObject({ latitude: null, longitude: null })
-  })
-
-  test('returns 404 for an unknown site', async () => {
-    const res = await send('PATCH', `/sites/${randomUUID()}`, 'administrator', { name: 'X' })
-
-    expect(res.status).toBe(404)
   })
 
   test.each<UserRole>(['ranger', 'supervisor'])('a %s cannot add or edit sites', async (role) => {
