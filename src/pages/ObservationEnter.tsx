@@ -239,6 +239,8 @@ export default function ObservationEnter() {
     if (!navigator.onLine) return addLater()
     try {
       const newSpecies = await createSpecies({ commonName: name, group: group })
+      // Species added by anyone but an administrator are checked later (W18DAPPLE-22)
+      setSpeciesNote(newSpecies.needsReview ? `'${newSpecies.commonName}' was added to the species list. An administrator will check it.` : '')
       setSpecies((curr) => {
         // If species exists, don't add it again
         const exists = curr.some((item) => item.id === newSpecies.id)

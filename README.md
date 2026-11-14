@@ -114,8 +114,31 @@ All routes are under `/api`. Request and response bodies are JSON. The routes be
 | `GET` | `/categories` | Activity categories that are not archived, each with its latest `categoryVersionId` and field definitions. Save new observations with that version |
 | `GET` | `/sites` | Active named monitoring sites |
 | `GET` | `/staff` | Active staff accounts for choosing staff present (ID, display name and role only) |
+| `GET` | `/species` | Active species for species fields, including ones that still need review |
+| `POST` | `/species` | Adds a species `{ commonName, group, scientificName?, gamilaraayYuwaalaraayName? }`. Anyone can do this, from the observation form or offline sync. Returns 201, or 200 with the existing species if the name is already in that group |
 
 These will be cached on the device for offline use in W18DAPPLE-28.
+
+### Managing species and sites (W18DAPPLE-22)
+
+Administrators only (403 `not_permitted` for other roles). Administrators use the **Manage species** and **Manage sites** pages (`/species` and `/sites`, in the profile menu).
+
+| Method | Path | What it does |
+| --- | --- | --- |
+| `GET` | `/species/all` | Every species, including archived ones, with `isActive`, `needsReview` and who added it (`createdByName`) |
+| `PATCH` | `/species/:id` | Changes `commonName`, `group`, `scientificName`, `gamilaraayYuwaalaraayName` or `isActive`. Send `needsReview: false` to approve a species. Only the fields sent are changed |
+| `GET` | `/sites/all` | Every monitoring site, including archived ones |
+| `POST` | `/sites` | Adds a site `{ name, description?, latitude?, longitude? }`. Returns 201 |
+| `PATCH` | `/sites/:id` | Changes `name`, `description`, `latitude`, `longitude` or `isActive`. Coordinates are sent together: both or neither |
+
+**Species added by Rangers.** Rangers can still add a species they cannot find, from the observation form or when an observation typed in offline syncs, so field work is never blocked. It can be used straight away, but unless an administrator added it, it is saved with `needsReview: true`. It is listed under **Needs review** on the Manage species page, where an administrator can fix the name or group, approve it, or archive it. Only administrators can edit species.
+
+Species and sites are archived (`isActive: false`) rather than deleted, since old observations still refer to them. Archived ones are left out of `/species` and `/sites`, so they are no longer offered on the form.
+
+| Code | Status | When |
+| --- | --- | --- |
+| `name_taken` | 409 | Another species in the same group, or another site, already has that name (ignoring case) |
+| `not_found` | 404 | The species or site does not exist |
 
 ### Observations
 
@@ -254,7 +277,7 @@ The schema is defined in `server/db/schema.ts`. Column names are camelCase in Ty
 | --- | --- |
 | `users` | Staff accounts with a role (ranger, supervisor or administrator), password hash, lockout fields and an active flag |
 | `sites` | Named monitoring sites, e.g. the bird survey locations |
-| `species` | Species list (bird, turtle or other) with common, scientific and Gamilaraay/Yuwaalaraay names |
+| `species` | Species list (bird, turtle or other) with common, scientific and Gamilaraay/Yuwaalaraay names, who added each one and whether it needs an administrator to review it |
 | `categories` | Activity types such as Bird Survey, including ones created by Rangers |
 | `category_versions` | The field definitions for each category, as JSON. A new version is added on every change |
 | `observations` | Field observations: date and time, location, notes, and category specific values in `data` |
@@ -391,7 +414,7 @@ There is no public sign up. Every account has one of three roles:
 | --- | --- |
 | `ranger` | Record observations, and view, edit and delete their own |
 | `supervisor` | Everything a Ranger can, for everyone's observations |
-| `administrator` | Everything a supervisor can, and manage staff accounts |
+| `administrator` | Everything a supervisor can, and manage staff accounts, species and monitoring sites |
 
 **Creating users.** Administrators add staff on the Manage users page (`/users`, in the profile menu). From there they can also change roles, reset passwords and deactivate accounts. A new account or reset password can be temporary, so the user chooses their own at next login, or one they keep.
 

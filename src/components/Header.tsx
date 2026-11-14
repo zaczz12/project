@@ -1,5 +1,5 @@
 ﻿import { useEffect, useRef, useState } from 'react'
-import { CircleUserRound, ClipboardCheck, LogOut, Users } from 'lucide-react'
+import { Bird, CircleUserRound, ClipboardCheck, LogOut, MapPinned, Users } from 'lucide-react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { useSync } from '../sync/SyncContext'
@@ -70,6 +70,12 @@ export default function Header() {
             </Link>}
             {user.role === 'administrator' && <Link to="/users" onClick={() => setOpen(false)} className="mt-3 flex w-full items-center gap-3 rounded-lg px-3 py-3 hover:bg-[#304e34]/10 focus-visible:outline-2 focus-visible:outline-[#304e34]">
               <Users size={20} aria-hidden="true" />Manage users
+            </Link>}
+            {user.role === 'administrator' && <Link to="/species" onClick={() => setOpen(false)} className="mt-3 flex w-full items-center gap-3 rounded-lg px-3 py-3 hover:bg-[#304e34]/10 focus-visible:outline-2 focus-visible:outline-[#304e34]">
+              <Bird size={20} aria-hidden="true" />Manage species
+            </Link>}
+            {user.role === 'administrator' && <Link to="/sites" onClick={() => setOpen(false)} className="mt-3 flex w-full items-center gap-3 rounded-lg px-3 py-3 hover:bg-[#304e34]/10 focus-visible:outline-2 focus-visible:outline-[#304e34]">
+              <MapPinned size={20} aria-hidden="true" />Manage sites
             </Link>}
             <button type="button" disabled={loggingOut} onClick={handleLogout} className="mt-3 flex w-full cursor-pointer items-center gap-3 rounded-lg px-3 py-3 text-left hover:bg-[#304e34]/10 focus-visible:outline-2 focus-visible:outline-[#304e34] disabled:opacity-60">
               <LogOut size={20} aria-hidden="true" />{loggingOut ? 'Logging out…' : 'Log out'}

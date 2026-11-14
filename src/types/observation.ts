@@ -11,6 +11,9 @@ export type SpeciesOption = {
   group: 'bird' | 'turtle' | 'other'
   commonName: string
   scientificName: string | null
+  gamilaraayYuwaalaraayName?: string | null
+  // Added by someone other than an administrator and not checked yet (W18DAPPLE-22)
+  needsReview?: boolean
 }
 
 export type FieldDefinition = {

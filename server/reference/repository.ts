@@ -1,8 +1,12 @@
-// Read only lists used to fill in the observation form: activity categories,
-// monitoring sites and staff. Archived and deactivated records are left out.
-import { asc, eq, inArray } from 'drizzle-orm'
+// Lists used to fill in the observation form: activity categories, monitoring sites,
+// species and staff. Archived and deactivated records are left out of the form lists.
+// Administrators also manage species and sites here (W18DAPPLE-22).
+import { and, asc, eq, inArray, sql } from 'drizzle-orm'
 import { getDb } from '../db/client.js'
 import { categories, categoryVersions, sites, species, users } from '../db/schema.js'
+import type { CreateSiteInput, CreateSpeciesInput, UpdateSiteInput, UpdateSpeciesInput } from './validation.js'
+
+export type { CreateSpeciesInput } from './validation.js'
 
 // A category with its latest field definitions. New observations are saved with this version.
 export type CategoryOption = {
@@ -31,11 +35,25 @@ export type SpeciesOption = {
   group: 'bird' | 'turtle' | 'other'
   commonName: string
   scientificName: string | null
+  gamilaraayYuwaalaraayName: string | null
+  // Added by someone other than an administrator and not checked yet
+  needsReview: boolean
 }
 
-export type CreateSpeciesInput = {
-  commonName: string
-  group: 'bird' | 'turtle' | 'other'
+// A species as administrators see it, including archived ones
+export type ManagedSpecies = SpeciesOption & {
+  isActive: boolean
+  createdBy: string | null
+  createdByName: string | null
+  createdAt: Date
+  updatedAt: Date
+}
+
+// A site as administrators see it, including archived ones
+export type ManagedSite = SiteOption & {
+  isActive: boolean
+  createdAt: Date
+  updatedAt: Date
 }
 
 // Only what is needed to pick staff present. Never includes password or login fields.
@@ -50,7 +68,40 @@ export interface ReferenceRepository {
   listSites(): Promise<SiteOption[]>
   listStaff(): Promise<StaffOption[]>
   listSpecies(): Promise<SpeciesOption[]>
-  createSpecies(input: CreateSpeciesInput): Promise<SpeciesOption>
+
+  // Species with the same group and common name (ignoring case), archived or not
+  findSpeciesByName(group: SpeciesOption['group'], commonName: string): Promise<SpeciesOption | undefined>
+  createSpecies(input: CreateSpeciesInput & { needsReview: boolean; createdBy: string }): Promise<SpeciesOption>
+  // Every species, including archived ones, for administrators
+  listAllSpecies(): Promise<ManagedSpecies[]>
+  // Undefined if the species does not exist
+  updateSpecies(id: string, changes: UpdateSpeciesInput): Promise<ManagedSpecies | undefined>
+
+  // Every site, including archived ones, for administrators
+  listAllSites(): Promise<ManagedSite[]>
+  createSite(input: CreateSiteInput): Promise<ManagedSite>
+  // Undefined if the site does not exist
+  updateSite(id: string, changes: UpdateSiteInput): Promise<ManagedSite | undefined>
+}
+
+const speciesOption = {
+  id: species.id,
+  group: species.group,
+  commonName: species.commonName,
+  scientificName: species.scientificName,
+  gamilaraayYuwaalaraayName: species.gamilaraayYuwaalaraayName,
+  needsReview: species.needsReview,
+}
+
+const managedSite = {
+  id: sites.id,
+  name: sites.name,
+  description: sites.description,
+  latitude: sites.latitude,
+  longitude: sites.longitude,
+  isActive: sites.isActive,
+  createdAt: sites.createdAt,
+  updatedAt: sites.updatedAt,
 }
 
 export class DrizzleReferenceRepository implements ReferenceRepository {
@@ -107,38 +158,75 @@ export class DrizzleReferenceRepository implements ReferenceRepository {
       .orderBy(asc(sites.name))
   }
 
-async listSpecies() {
+  async listSpecies() {
     return getDb()
-      .select({
-        id: species.id,
-        group: species.group,
-        commonName: species.commonName,
-        scientificName: species.scientificName,
-      })
+      .select(speciesOption)
       .from(species)
       .where(eq(species.isActive, true))
       .orderBy(asc(species.commonName))
   }
 
-async createSpecies(input: CreateSpeciesInput) {
-  const commonName = input.commonName.trim()
-  const [created] = await getDb()
-    .insert(species)
-    .values({
-      group: input.group,
-      commonName,
-    })
-    .returning({
-      id: species.id,
-      group: species.group,
-      commonName: species.commonName,
-      scientificName: species.scientificName,
-    })
+  async findSpeciesByName(group: SpeciesOption['group'], commonName: string) {
+    const [row] = await getDb()
+      .select(speciesOption)
+      .from(species)
+      .where(and(eq(species.group, group), sql`lower(${species.commonName}) = lower(${commonName.trim()})`))
+      .limit(1)
+    return row
+  }
 
-  return created
-}
+  async createSpecies(input: CreateSpeciesInput & { needsReview: boolean; createdBy: string }) {
+    const [created] = await getDb()
+      .insert(species)
+      .values({ ...input, commonName: input.commonName.trim() })
+      .returning(speciesOption)
+    return created
+  }
 
-async listStaff() {
+  async listAllSpecies() {
+    return this.managedSpecies().orderBy(asc(sql`lower(${species.commonName})`))
+  }
+
+  async updateSpecies(id: string, changes: UpdateSpeciesInput) {
+    const [row] = await getDb().update(species).set(changes).where(eq(species.id, id)).returning({ id: species.id })
+    if (!row) return undefined
+    const [updated] = await this.managedSpecies().where(eq(species.id, id))
+    return updated
+  }
+
+  private managedSpecies() {
+    return getDb()
+      .select({
+        ...speciesOption,
+        isActive: species.isActive,
+        createdBy: species.createdBy,
+        createdByName: users.displayName,
+        createdAt: species.createdAt,
+        updatedAt: species.updatedAt,
+      })
+      .from(species)
+      .leftJoin(users, eq(users.id, species.createdBy))
+      .$dynamic()
+  }
+
+  async listAllSites() {
+    return getDb()
+      .select(managedSite)
+      .from(sites)
+      .orderBy(asc(sql`lower(${sites.name})`))
+  }
+
+  async createSite(input: CreateSiteInput) {
+    const [created] = await getDb().insert(sites).values(input).returning(managedSite)
+    return created
+  }
+
+  async updateSite(id: string, changes: UpdateSiteInput) {
+    const [row] = await getDb().update(sites).set(changes).where(eq(sites.id, id)).returning(managedSite)
+    return row
+  }
+
+  async listStaff() {
     return getDb()
       .select({ id: users.id, displayName: users.displayName, role: users.role })
       .from(users)
