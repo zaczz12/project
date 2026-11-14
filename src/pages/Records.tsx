@@ -207,7 +207,7 @@ export default function RecordList() {
       const key = siteDetails(obs)
 
       if (key && !options.has(key)) {
-        options.set(key, (obs.siteId && names.sites.get(obs.siteId)) || obs.locationName?.trim() || obs.siteId)
+        options.set(key, (obs.siteId && names.sites.get(obs.siteId)) || obs.locationName?.trim() || obs.siteId || key)
       }
     }
 
