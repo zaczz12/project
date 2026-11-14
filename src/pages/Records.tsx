@@ -99,6 +99,7 @@ const primaryButton = `${buttonStyle} bg-[#304e34] text-white hover:bg-[#243e28]
 const secondaryButton = `${buttonStyle} border border-[#91a390] bg-[#e0e5dc] text-[#36553a] hover:bg-[#d1dbcc]`
 const dangerButton = `${buttonStyle} border border-[#d8a99b] bg-white text-[#a3261c] hover:bg-[#fff2eb]`
 const badgeStyle = 'inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold'
+const filterStyle = 'rounded-lg px-3 py-2 text-sm text-[#2d3b2f] border border-[#8aa381] w-full min-h-8 bg-white'
 
 export default function RecordList() {
   const { user, loading: authLoading } = useAuth()
@@ -389,27 +390,29 @@ export default function RecordList() {
       )}
 
       {observations.length > 0 && (
-        <div>
+        <div className="space-y-4 rounded-xl border border-[#e7e7e7] bg-[#f0f0f0] p-4">
           <div>
-            <label>Search</label>
-            <input type='search' placeholder='Search for keywords' value={search} onChange={(e) => setSearch(e.target.value)}/>
+            <label className="pl-1 mb-1 block text-lg font-semibold text-[#345438]">Search</label>
+            <input type='search' className={filterStyle} placeholder='Search for keywords' value={search} onChange={(e) => setSearch(e.target.value)}/>
           </div>
-          <div>
-            <label>Activity Category</label>
-            <select value={categorySelected} onChange={(e) => setCategorySelected(e.target.value)}>
-              <option value = ''>All categories</option>
-              {categoryDropdown.map(([id, name]) => (
-                <option key={id} value={id}>
-                  {name}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div>
+          
+          <div className="grid gap-3 sm:grid-cols-3">
             <div>
-              <label>Site</label>
-              <select value={siteSelected} onChange={(e) => setSiteSelected(e.target.value)}>
+              <label className="block mb-1 text-sm font-semibold text-[#345438]">Activity Category</label>
+              <select className={filterStyle} value={categorySelected} onChange={(e) => setCategorySelected(e.target.value)}>
+                <option value = ''>All categories</option>
+                {categoryDropdown.map(([id, name]) => (
+                  <option key={id} value={id}>
+                    {name}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+          
+            <div>
+              <label className="block mb-1 text-sm font-semibold text-[#345438]">Site</label>
+              <select className={filterStyle} value={siteSelected} onChange={(e) => setSiteSelected(e.target.value)}>
                 <option value=""> All sites</option>
                 {siteDropdown.map(([key, site]) => (
                   <option key={key} value={key}>
@@ -420,8 +423,8 @@ export default function RecordList() {
             </div>
 
             <div>
-              <label>Staff member</label>
-              <select value={staffSelected} onChange={(e) => setStaffSelected(e.target.value)}>
+              <label className="block mb-1 text-sm font-semibold text-[#345438]">Staff member</label>
+              <select className={filterStyle} value={staffSelected} onChange={(e) => setStaffSelected(e.target.value)}>
                 <option value="">All staff</option>
                 {staffDropdown.map(([id, name]) => (
                   <option key={id} value={id}>
@@ -432,8 +435,8 @@ export default function RecordList() {
             </div>
 
             <div>
-              <label>Synchronisation status</label>
-              <select value={syncSelected} onChange={(e) => setSyncSelected(e.target.value)}>
+              <label className="block mb-1 text-sm font-semibold text-[#345438]">Synchronisation status</label>
+              <select className={filterStyle} value={syncSelected} onChange={(e) => setSyncSelected(e.target.value)}>
                 <option value="">All statuses</option>
                 <option value="pending">Pending</option>
                 <option value="synced">Synced</option>
@@ -442,28 +445,27 @@ export default function RecordList() {
             </div>
 
             <div>
-              <label>From date</label>
-              <input type="date" value={startDate} max={endDate || undefined} onChange={(e) => setStartDate(e.target.value)}/>
+              <label className="block mb-1 text-sm font-semibold text-[#345438]">From date</label>
+              <input className={filterStyle} type="date" value={startDate} max={endDate || undefined} onChange={(e) => setStartDate(e.target.value)}/>
             </div>
 
             <div>
-              <label>To date</label>
-              <input type="date" value={endDate} min={startDate || undefined} onChange={(e) => setEndDate(e.target.value)}/>
+              <label className="block mb-1 text-sm font-semibold text-[#345438]">To date</label>
+              <input className={filterStyle} type="date" value={endDate} min={startDate || undefined} onChange={(e) => setEndDate(e.target.value)}/>
             </div>
-
-            <div>
-              <label>Sort By</label>
-              <select value={sortBy} onChange={(e) => setSortBy(e.target.value as SortBy)}>
-                <option value="newest">Observation Date: newest to oldest</option>
-                <option value="oldest">Observation Date: oldest to newest</option>
-                <option value="category-asc">Activity Category: ascending</option>
-                <option value="category-desc">Activity Category: descending</option>
-              </select>
-            </div>
-
-            <div> 
-              <button type="button" onClick={clearFilters}>Clear Filters</button>
-            </div>
+          </div>
+          <div>
+            <label className="block mb-1 text-sm font-semibold text-[#345438]">Sort By</label>
+            <select className={filterStyle} value={sortBy} onChange={(e) => setSortBy(e.target.value as SortBy)}>
+              <option value="newest">Observation Date: newest to oldest</option>
+              <option value="oldest">Observation Date: oldest to newest</option>
+              <option value="category-asc">Activity Category: ascending</option>
+              <option value="category-desc">Activity Category: descending</option>
+            </select>
+          </div>
+     
+          <div> 
+            <button className={secondaryButton} type="button" onClick={clearFilters}>Clear Filters</button>
           </div>
         </div>
       )}
