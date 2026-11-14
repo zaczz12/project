@@ -1,9 +1,9 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import RecordList from './Records'
 import { offlineDb } from '../helper/offlineDb'
-import { deleteObservation, getCategories, getObservations, getSites, getStaff } from '../helper/observationsApi'
+import { deleteObservation, getCategories, getObservations, getSites, getStaff, getSpecies } from '../helper/observationsApi'
 import { useAuth, type AuthContextValue } from '../auth/AuthContext'
 import { ApiError } from '../helper/api'
 // import type { AuthUser } from '../auth/api'
@@ -24,6 +24,7 @@ vi.mock('../helper/observationsApi', () => ({
   getCategories: vi.fn(),
   getSites: vi.fn(),
   getStaff: vi.fn(),
+  getSpecies: vi.fn().mockResolvedValue([]),
   deleteObservation: vi.fn(),
 }))
 
@@ -55,6 +56,7 @@ describe('Records Offline observations and recording', () => {
     vi.mocked(getCategories).mockResolvedValue([])
     vi.mocked(getSites).mockResolvedValue([])
     vi.mocked(getStaff).mockResolvedValue([])
+    vi.mocked(getSpecies).mockResolvedValue([])
   })
 
   it('Synced and pending records displaued', async () => {
@@ -78,8 +80,9 @@ describe('Records Offline observations and recording', () => {
 
     renderRecords()
     await waitFor(() => {
-      expect(screen.getByText(/Site 1/i)).toBeTruthy()
-      expect(screen.getByText(/Site 2/i)).toBeTruthy()
+      const records = within(screen.getByRole('list'))
+      expect(records.getByText(/Site 1/i)).toBeTruthy()
+      expect(records.getByText(/Site 2/i)).toBeTruthy()
     })
 
     expect(screen.getByText(/Sync Status: pending/i)).toBeTruthy()
@@ -95,7 +98,8 @@ describe('Records Offline observations and recording', () => {
     renderRecords()
 
     await waitFor(() => {
-      expect(screen.getByText(/Site 1/i)).toBeTruthy()
+      const records = within(screen.getByRole('list'))
+      expect(records.getByText(/Site 1/i)).toBeTruthy()
     })
 
     expect(screen.getByText(/Sync Status: pending/i)).toBeTruthy()
@@ -126,6 +130,7 @@ describe('Records view, edit and delete (W18DAPPLE-7)', () => {
     vi.mocked(getCategories).mockResolvedValue([{ id: 'cat-1', name: 'Bird Survey' } as ActivityCategory])
     vi.mocked(getSites).mockResolvedValue([{ id: 'site-1', name: 'Gingie Reserve' } as MonitoringSite])
     vi.mocked(getStaff).mockResolvedValue([{ id: 'user-1', displayName: 'Test Ranger' } as StaffMember])
+    vi.mocked(getSpecies).mockResolvedValue([])
   })
 
   afterEach(() => {
@@ -135,9 +140,13 @@ describe('Records view, edit and delete (W18DAPPLE-7)', () => {
   it('shows activity and site names, and labels drafts', async () => {
     renderRecords()
 
-    expect(await screen.findAllByText('Bird Survey')).toHaveLength(2)
-    expect(screen.getAllByText(/Gingie Reserve/)).toHaveLength(2)
-    expect(screen.getAllByText('Draft')).toHaveLength(1)
+    await waitFor(() => {
+      const records = within(screen.getByRole('list'))
+
+      expect(records.getAllByText('Bird Survey')).toHaveLength(2)
+      expect(records.getAllByText(/Gingie Reserve/)).toHaveLength(2)
+      expect(records.getAllByText('Draft')).toHaveLength(1)
+    })
   })
 
   it('links drafts to be continued and complete records to be edited', async () => {
@@ -154,7 +163,7 @@ describe('Records view, edit and delete (W18DAPPLE-7)', () => {
     fireEvent.click((await screen.findAllByRole('button', { name: 'View details' }))[0])
 
     expect(screen.getByText('Staff present')).toBeTruthy()
-    expect(screen.getByText('Test Ranger')).toBeTruthy()
+    expect(within(screen.getByRole('list')).getByText('Test Ranger')).toBeTruthy()
     expect(screen.getByText('Last modified')).toBeTruthy()
   })
 
