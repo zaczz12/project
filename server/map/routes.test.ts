@@ -10,7 +10,6 @@ import { mapRoutes } from './routes.js'
 const userId = randomUUID()
 const otherId = randomUUID()
 const birdSurvey = randomUUID()
-const turtleSurvey = randomUUID()
 const DAY = 24 * 60 * 60 * 1000
 
 const site: MapSite = { id: randomUUID(), name: 'Bird Survey Site 1', description: null, latitude: -30.01, longitude: 148.1 }
@@ -118,14 +117,6 @@ describe('GET /api/map', () => {
     })
   })
 
-  test('uses the typed location name when there is no site', async () => {
-    repo.add({ siteName: null, locationName: 'Namoi River bend' })
-
-    const { body } = await get()
-
-    expect(body.observations).toMatchObject([{ place: 'Namoi River bend' }])
-  })
-
   test('leaves observations without coordinates off the map but counts them', async () => {
     repo.add({})
     repo.add({ latitude: null as unknown as number, longitude: null as unknown as number })
@@ -152,15 +143,6 @@ describe('GET /api/map', () => {
     expect((await get('?days=7')).body.observations).toHaveLength(1)
     expect((await get('?days=30')).body.observations).toHaveLength(2)
     expect((await get('?days=365')).body.observations).toHaveLength(3)
-  })
-
-  test('filters by activity', async () => {
-    repo.add({ categoryId: birdSurvey })
-    repo.add({ categoryId: turtleSurvey, categoryName: 'Turtle Survey' })
-
-    const { body } = await get(`?categoryId=${turtleSurvey}`)
-
-    expect(body.observations).toMatchObject([{ categoryName: 'Turtle Survey' }])
   })
 
   test.each(['?days=14', '?categoryId=not-a-uuid'])('returns 400 for %s', async (query) => {

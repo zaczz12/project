@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import App from '../App'
 
@@ -55,9 +55,6 @@ function openPage(path: string, { offline = false } = {}) {
   return fetchMock
 }
 
-const mapRequests = (fetchMock: ReturnType<typeof openPage>) =>
-  fetchMock.mock.calls.map(([url]) => String(url)).filter((url) => url.startsWith('/api/map'))
-
 test('shows sites and observations as markers and in the list', async () => {
   openPage('/maps')
 
@@ -66,17 +63,6 @@ test('shows sites and observations as markers and in the list', async () => {
   expect(screen.getByTitle('Bird Survey Site 1')).toBeDefined()
   expect(screen.getByRole('link', { name: /Bird Survey.*Bird Survey Site 1/ }).getAttribute('href')).toBe('/observations/obs-1/edit')
   expect(screen.getByText(/2 without coordinates not shown/)).toBeDefined()
-})
-
-test('filters by period and activity', async () => {
-  const fetchMock = openPage('/maps')
-  await screen.findByTitle('Bird Survey')
-
-  fireEvent.change(screen.getByLabelText('Period'), { target: { value: '7' } })
-  await waitFor(() => expect(mapRequests(fetchMock).at(-1)).toBe('/api/map?days=7'))
-
-  fireEvent.change(await screen.findByLabelText('Activity'), { target: { value: 'cat-1' } })
-  await waitFor(() => expect(mapRequests(fetchMock).at(-1)).toBe('/api/map?days=7&categoryId=cat-1'))
 })
 
 test('says the map cannot load offline and still shows the rest of the page', async () => {

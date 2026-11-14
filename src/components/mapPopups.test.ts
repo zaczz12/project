@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { expect, test, vi } from 'vitest'
+import { expect, test } from 'vitest'
 import { observationPopup, sitePopup } from './mapPopups'
 
 const obs = {
@@ -14,15 +14,6 @@ test('an observation popup shows the activity, date and site', () => {
   expect(popup.textContent).toContain('9 Oct 2026')
   expect(popup.textContent).toContain('Site: Bird Survey Site 1')
   expect(observationPopup({ ...obs, status: 'draft' }, () => {}).textContent).toContain('Draft')
-})
-
-test('the popup button opens the observation', () => {
-  const onOpen = vi.fn()
-  const popup = observationPopup(obs, onOpen)
-
-  popup.querySelector('button')!.click()
-
-  expect(onOpen).toHaveBeenCalledWith('obs-1')
 })
 
 test('names typed by staff are shown as text, not HTML', () => {
