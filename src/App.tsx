@@ -16,6 +16,8 @@ import ManageSpecies from './pages/ManageSpecies'
 import ManageSites from './pages/ManageSites'
 import ManageUsers from './pages/ManageUsers'
 import RequireRole from './auth/RequireRole'
+import ReviewFlags from './pages/ReviewFlags'
+import ReviewFlag from './pages/ReviewFlag'
 
 export default function App() {
   return (
@@ -48,6 +50,14 @@ export default function App() {
                 <Route
                   path="/users"
                   element={<RequireRole roles={['administrator']}><ManageUsers /></RequireRole>}
+                />
+                <Route
+                  path="/reviews"
+                  element={<RequireRole roles={['supervisor', 'administrator']}><ReviewFlags /></RequireRole>}
+                />
+                <Route
+                  path="/reviews/:id"
+                  element={<RequireRole roles={['supervisor', 'administrator']}><ReviewFlag /></RequireRole>}
                 />
               </Route>
             </Route>

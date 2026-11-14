@@ -1,5 +1,5 @@
 ﻿import { useEffect, useRef, useState } from 'react'
-import { Bird, CircleUserRound, LogOut, MapPinned, Users } from 'lucide-react'
+import { Bird, CircleUserRound, ClipboardCheck, LogOut, MapPinned, Users } from 'lucide-react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { useSync } from '../sync/SyncContext'
@@ -57,6 +57,9 @@ export default function Header() {
           </button>
           {open && <div id="profile-menu" className="absolute right-0 z-20 mt-3 w-64 rounded-2xl bg-white p-4 text-[#304e34] shadow-xl" onBlur={(event) => { if (!event.currentTarget.parentElement?.contains(event.relatedTarget)) setOpen(false) }}>
             <p className="break-words font-semibold">{user.displayName} ({ROLE_LABELS[user.role]})</p>
+            {user.role !== 'ranger' && <Link to="/reviews" onClick={() => setOpen(false)} className="mt-3 flex w-full items-center gap-3 rounded-lg px-3 py-3 hover:bg-[#304e34]/10 focus-visible:outline-2 focus-visible:outline-[#304e34]">
+              <ClipboardCheck size={20} aria-hidden="true" />Review flagged observations
+            </Link>}
             {user.role === 'administrator' && <Link to="/users" onClick={() => setOpen(false)} className="mt-3 flex w-full items-center gap-3 rounded-lg px-3 py-3 hover:bg-[#304e34]/10 focus-visible:outline-2 focus-visible:outline-[#304e34]">
               <Users size={20} aria-hidden="true" />Manage users
             </Link>}

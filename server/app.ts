@@ -49,7 +49,7 @@ export function createApp({ authRepository }: AppDependencies = { authRepository
 
   app.route('/observations', observationRoutes(new ObservationService(new DrizzleObservationRepository())))
   app.route('/users', userRoutes(new UserService(new DrizzleUserRepository())))
-  app.route('/reviews', reviewRoutes(new ReviewService(new DrizzleReviewRepository())))
+  app.route('/reviews', reviewRoutes(new ReviewService(new DrizzleReviewRepository(), new DrizzleObservationRepository())))
   app.route('/', referenceRoutes(new DrizzleReferenceRepository()))
   app.route('/category-definitions', categoryDefinitionRoutes())
 
