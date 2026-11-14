@@ -4,6 +4,8 @@ import { createAuthController } from './controllers/auth.controller.js'
 import { dashboardRoutes } from './dashboard/routes.js'
 import { getDb } from './db/client.js'
 import { handleError } from './errors.js'
+import { DrizzleMapRepository } from './map/repository.js'
+import { mapRoutes } from './map/routes.js'
 import { type AppEnv, requireAuth } from './middleware/auth.js'
 import { DrizzleObservationRepository } from './observations/repository.js'
 import { observationRoutes } from './observations/routes.js'
@@ -54,6 +56,7 @@ export function createApp({ authRepository }: AppDependencies = { authRepository
   app.route('/', referenceRoutes(new DrizzleReferenceRepository()))
   app.route('/category-definitions', categoryDefinitionRoutes())
   app.route('/dashboard', dashboardRoutes())
+  app.route('/map', mapRoutes(new DrizzleMapRepository()))
 
   app.onError(handleError)
 

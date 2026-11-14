@@ -3,6 +3,7 @@ import { ChevronRight, CircleCheck, FilePen, NotepadText, TriangleAlert } from '
 import { Link } from 'react-router-dom'
 import { errorMessage, isNetworkError } from '../helper/api'
 import { getDashboard, type DashboardPeriod, type DashboardRecord, type DashboardSummary } from '../helper/dashboardApi'
+import MapPanel from '../components/MapPanel'
 
 const periods: { days: DashboardPeriod; label: string }[] = [
   { days: 7, label: '7 days' },
@@ -214,6 +215,8 @@ export default function Report() {
               </div>
             </div>
           )}
+
+          <MapPanel days={days} className={panelStyle} />
 
           <div className={panelStyle}>
             <h2 className={headingStyle}>Recent records</h2>
