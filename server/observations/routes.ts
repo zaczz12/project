@@ -24,7 +24,7 @@ async function parseBody<T extends z.ZodType>(c: Context, schema: T): Promise<z.
     })
     throw badRequest(
       'invalid_request',
-      `Some fields are not valid:\n${fieldErrors.join('\n')}`,
+      `The following details are invalid:\n${fieldErrors.join('\n')}`,
       result.error.issues,
     )
   }

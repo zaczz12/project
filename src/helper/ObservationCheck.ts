@@ -49,6 +49,14 @@ export function validateObservation(form: ObservationForm): string | null {
     errors.push('Choose a monitoring site or enter a location name.')
   }
 
+  if (form.latitude !== undefined && (!Number.isFinite(form.latitude) || form.latitude < -90 || form.latitude > 90)) {
+    errors.push('Latitude must be within the range of -90 and 90.')
+  }
+
+  if (form.longitude !== undefined && (!Number.isFinite(form.longitude) || form.longitude < -180 || form.longitude > 180)) {
+    errors.push('Longitude must be within the range of -180 and 180.')
+  }
+
   return errors.length ? errors.join('\n') : null
 }
 

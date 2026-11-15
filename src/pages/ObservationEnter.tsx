@@ -152,12 +152,7 @@ export default function ObservationEnter() {
 
     // A complete observation needs its required fields, online or offline
     if (status === 'complete') {
-      const validationError = validateObservation(form)
-
-      if (validationError) {
-        setError(validationError)
-        return
-      }
+      const observationError = validateObservation(form)
 
       // Get activity field errors
       const fieldError = validateActivityFields(selectedCategory?.fields ?? [], form.data ?? {})
@@ -167,7 +162,7 @@ export default function ObservationEnter() {
         : null
 
       // Combine all error messages and return
-      const fieldErrors = [fieldError, speciesValidationError].filter((message): message is string => message !== null)
+      const fieldErrors = [observationError, fieldError, speciesValidationError].filter((message): message is string => message !== null)
       if (fieldErrors.length) {
         setError(fieldErrors.join('\n'))
         return
