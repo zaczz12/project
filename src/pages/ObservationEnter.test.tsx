@@ -120,9 +120,12 @@ describe('filling in a new observation offline (W18DAPPLE-20)', () => {
     renderAt('/observations/new/cat-bird')
     await screen.findByRole('button', { name: 'Submit' })
 
+    fireEvent.change(screen.getByLabelText('Latitude'), { target: { value: '-91' } })
     fireEvent.click(screen.getByRole('button', { name: 'Submit' }))
 
-    expect((await screen.findByRole('alert')).textContent).toBe('Select at least one staff member.')
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'Select at least one staff member.\nChoose a monitoring site or enter a location name.\nLatitude must be within the range of -90 and 90.',
+    )
     expect(offlineDb.observations.put).not.toHaveBeenCalled()
   })
 
