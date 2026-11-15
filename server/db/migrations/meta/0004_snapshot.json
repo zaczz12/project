@@ -1,5 +1,9 @@
 {
+<<<<<<< HEAD
   "id": "2b80f4f3-5f7f-4a19-ae32-2743f21d5488",
+=======
+  "id": "9db6ed43-38fa-49eb-9ef7-578b900ff9eb",
+>>>>>>> origin/main
   "prevId": "8797cee1-f63c-4cf5-806d-42c0c3137714",
   "version": "7",
   "dialect": "postgresql",
@@ -1187,6 +1191,22 @@
           "notNull": true,
           "default": true
         },
+<<<<<<< HEAD
+=======
+        "needs_review": {
+          "name": "needs_review",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+>>>>>>> origin/main
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -1225,7 +1245,25 @@
           "with": {}
         }
       },
+<<<<<<< HEAD
       "foreignKeys": {},
+=======
+      "foreignKeys": {
+        "species_created_by_users_id_fk": {
+          "name": "species_created_by_users_id_fk",
+          "tableFrom": "species",
+          "tableTo": "users",
+          "columnsFrom": [
+            "created_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+>>>>>>> origin/main
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
@@ -1426,4 +1464,8 @@
     "schemas": {},
     "tables": {}
   }
+<<<<<<< HEAD
 }
+=======
+}
+>>>>>>> origin/main

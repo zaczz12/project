@@ -58,6 +58,10 @@ test('required bird photo validation uses separate photo metadata and stable row
   expect(data).toEqual({ birds: [{ _id: 'bird-id' }] })
 })
 
+test('an unchanged legacy image satisfies a required photo field when editing', () => {
+  expect(validateActivityFields([{ key: 'photo', label: 'Photo', type: 'photo', required: true }], { photo: 'data:image/jpeg;base64,old-photo' })).toBeNull()
+})
+
 test('queues an offline removal and releases the device image bytes', async () => {
   device.get.mockResolvedValue({ id: 'photo', blob: new Blob(['image']), pending: true })
   expect(await removePhoto('observation', 'photo', 'ranger', false)).toBe(true)

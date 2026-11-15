@@ -1,4 +1,5 @@
 export type CompletionStatus = 'draft' | 'complete'
+export type LocationSource = 'gps' | 'manual'
 
 export type FieldOption = {
   value: string
@@ -10,6 +11,9 @@ export type SpeciesOption = {
   group: 'bird' | 'turtle' | 'other'
   commonName: string
   scientificName: string | null
+  gamilaraayYuwaalaraayName?: string | null
+  // Added by someone other than an administrator and not checked yet (W18DAPPLE-22)
+  needsReview?: boolean
 }
 
 export type FieldDefinition = {
@@ -49,6 +53,8 @@ export type MonitoringSite = {
   description: string | null
   latitude: number | null
   longitude: number | null
+  accuracy: number | null
+  source: LocationSource | null
 }
 
 export type Observation = {
@@ -61,6 +67,8 @@ export type Observation = {
   locationName: string | null
   latitude?: number
   longitude?: number
+  locationAccuracyM?: number
+  locationSource: LocationSource | null
   notes: string | null
   staffIds: string[]
   data: Record<string, unknown>
@@ -104,6 +112,8 @@ export type ObservationForm = {
   locationName: string
   latitude?: number
   longitude?: number
+  accuracy?: number
+  source: LocationSource | null
   notes: string
   data: Record<string, unknown>
 }
@@ -119,6 +129,8 @@ export type CreateObservationInput = {
   locationName: string | null
   latitude?: number
   longitude?: number
+  locationAccuracyM?: number
+  locationSource: LocationSource | null
   notes: string | null
   data: Record<string, unknown>
   createdAt: string

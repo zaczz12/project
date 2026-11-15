@@ -109,7 +109,7 @@ export default function ObservationPhotos({ fieldKey = null, readOnly = false }:
         {busy && (
           <p role="status" className="flex items-center gap-2 rounded-lg border border-[#d5dfd0] bg-[#f0f5ed] px-3 py-2.5 text-sm text-[#36553a]">
             <LoaderCircle size={17} className="shrink-0 animate-spin motion-reduce:animate-none" aria-hidden="true" />
-            {confirmRemove ? 'Removing photo?' : 'Preparing and saving your photos?'}
+            {confirmRemove ? 'Removing photo\u2026' : 'Preparing and saving your photos\u2026'}
           </p>
         )}
         {notice && <p role="status" className="rounded-lg bg-[#f0f5ed] px-3 py-2.5 text-sm text-[#36553a]">{notice}</p>}

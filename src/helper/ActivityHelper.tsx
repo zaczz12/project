@@ -305,7 +305,14 @@ export function DisplayField(prop: ActivityFieldKeys): ReactNode {
 
   switch (prop.field.type) {
     case 'photo':
-      return <ObservationPhotos fieldKey={prop.photoPath ?? prop.field.key} />
+      return <div>
+        {typeof prop.value === 'string' && /^data:image\//i.test(prop.value) && <figure className="space-y-2 rounded-lg border border-[#dfe4dc] bg-white p-3">
+          <img src={prop.value} alt={`Previously saved ${prop.field.label}`} className="max-h-48 w-full object-contain" />
+          <figcaption className="text-xs text-[#60705c]">Previously saved photo</figcaption>
+          <button type="button" className={activityButtonStyle} onClick={() => prop.onValueChange(undefined)}>Remove previously saved photo</button>
+        </figure>}
+        <ObservationPhotos fieldKey={prop.photoPath ?? prop.field.key} />
+      </div>
     case 'boolean':
       return <DisplayBooleanField {...prop} />
     case 'date':

@@ -48,6 +48,40 @@ async function expectApiError(promise: Promise<unknown>, status: number, code?: 
   return err as ApiError
 }
 
+describe('legacy embedded photo compatibility', () => {
+  const image = 'data:image/jpeg;base64,old-photo'
+  async function legacy(data: Record<string, unknown>) {
+    return repo.insert({ ...draft({ data }), createdBy: ranger.id, updatedBy: ranger.id })
+  }
+  test('allows editing other fields while preserving an old photo', async () => {
+    const saved = await legacy({ photo: image, description: 'Before' })
+    const edited = await service.update(ranger, saved.id, { data: { photo: image, description: 'After' }, notes: 'Updated notes' })
+    expect(edited.data).toEqual({ photo: image, description: 'After' })
+    expect(edited.notes).toBe('Updated notes')
+  })
+  test('allows removing an old photo', async () => {
+    const saved = await legacy({ photo: image })
+    expect((await service.update(ranger, saved.id, { data: {} })).data).toEqual({})
+  })
+  test('rejects new, changed, or copied embedded photos', async () => {
+    const saved = await legacy({ photo: image })
+    for (const data of [{ photo: image + 'changed' }, { photo: image, another: image }, { birds: [{ photo: image }] }]) {
+      await expectApiError(service.update(ranger, saved.id, { data }), 400, 'invalid_request')
+    }
+  })
+  test('preserves bird photos when stable rows are reordered', async () => {
+    const birds = [{ _id: 'a', photo: image }, { _id: 'b', count: 2 }]
+    const saved = await legacy({ birds })
+    const edited = await service.update(ranger, saved.id, { data: { birds: [...birds].reverse() } })
+    expect(edited.data.birds).toEqual([...birds].reverse())
+  })
+  test('allows adding stable row IDs to old bird rows without IDs', async () => {
+    const saved = await legacy({ birds: [{ photo: image }] })
+    const data = { birds: [{ _id: 'new-row-id', photo: image, count: 3 }] }
+    expect((await service.update(ranger, saved.id, { data })).data).toEqual(data)
+  })
+})
+
 describe('ObservationService.create', () => {
   test('saves a complete observation', async () => {
     const input = complete({ notes: 'Nest found near the bank' })

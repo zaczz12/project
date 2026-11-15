@@ -23,7 +23,7 @@ async function storage(path: string, init?: RequestInit) {
 
 export function photoRoutes(observations: ObservationService) {
   const routes = new Hono<AppEnv>()
-  routes.use('*', bodyLimit({ maxSize: MAX_PHOTO_BYTES, onError: (c) => c.json({ error: 'invalid_request', message: 'Photo exceeds the maximum upload size.' }, 413) }))
+  routes.use('/:id/photos/*', bodyLimit({ maxSize: MAX_PHOTO_BYTES, onError: (c) => c.json({ error: 'invalid_request', message: 'Photo exceeds the maximum upload size.' }, 413) }))
   routes.use('/:id/photos/*', async (c, next) => {
     if (!z.uuid().safeParse(c.req.param('id')).success) throw notFound('Observation not found.')
     await observations.get(c.get('auth').user, c.req.param('id')!)

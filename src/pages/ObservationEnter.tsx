@@ -44,6 +44,12 @@ export default function ObservationEnter() {
 
   // Prevent duplicate save requests
   const savingRef = useRef(false)
+  const errorRef = useRef<HTMLParagraphElement>(null)
+
+  // Errors show above the form, so bring them into view from the save buttons at the bottom
+  useEffect(() => {
+    if (error) errorRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'center' })
+  }, [error])
 
   useEffect(() => {
     let active = true
@@ -251,6 +257,8 @@ export default function ObservationEnter() {
     if (!navigator.onLine) return addLater()
     try {
       const newSpecies = await createSpecies({ commonName: name, group: group })
+      // Species added by anyone but an administrator are checked later (W18DAPPLE-22)
+      setSpeciesNote(newSpecies.needsReview ? `'${newSpecies.commonName}' was added to the species list. An administrator will check it.` : '')
       setSpecies((curr) => {
         // If species exists, don't add it again
         const exists = curr.some((item) => item.id === newSpecies.id)
@@ -286,7 +294,7 @@ export default function ObservationEnter() {
       </h1>
 
       {error && (
-        <p role="alert" className="validation-error">{error}</p>
+        <p ref={errorRef} role="alert" className="rounded-xl bg-[#fbeceb] px-4 py-3 text-sm font-semibold text-[#7a2620]">{error}</p>
       )}
 
       {speciesNote && (

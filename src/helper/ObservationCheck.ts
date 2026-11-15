@@ -23,6 +23,8 @@ export function emptyObservation(
     locationName: '',
     latitude: undefined,
     longitude: undefined,
+    accuracy: undefined,
+    source: null,
     notes: '',
     data: {},
   }
@@ -53,7 +55,7 @@ export function validateObservation(form: ObservationForm): string | null {
 export function validateActivityFields(fields: FieldDefinition[], data: Record<string, unknown>, photoKeys: Set<string> = new Set(), prefix = ''): string | null {
   for (const field of fields) {
     const photoPath = prefix ? `${prefix}.${field.key}` : field.key
-    const value = field.type === 'photo' ? (photoKeys.has(photoPath) ? true : undefined) : data[field.key]
+    const value = field.type === 'photo' ? (photoKeys.has(photoPath) || (typeof data[field.key] === 'string' && /^data:image\//i.test(data[field.key] as string)) ? true : undefined) : data[field.key]
     const required = field.required || (field.requiredWhen && data[field.requiredWhen.field] === field.requiredWhen.equals)
     const empty = value === undefined || value === null || (typeof value === 'string' && !value.trim()) || (Array.isArray(value) && !value.length)
     if (required && empty) return `Enter ${field.label}.`
@@ -124,6 +126,8 @@ export function observationToForm(observation: Observation): ObservationForm {
     locationName: observation.locationName ?? '',
     latitude: observation.latitude ?? undefined,
     longitude: observation.longitude ?? undefined,
+    accuracy: observation.locationAccuracyM ?? undefined,
+    source: observation.locationSource ?? null,
     notes: observation.notes ?? '',
     data: observation.data ?? {},
   }
@@ -145,6 +149,8 @@ export function observationPayload(form: ObservationForm, status: CompletionStat
     locationName: form.locationName.trim() || null,
     longitude: form.longitude === undefined ? undefined : form.longitude,
     latitude: form.latitude === undefined ? undefined : form.latitude,
+    locationAccuracyM: form.accuracy === undefined ? undefined : form.accuracy,
+    locationSource: form.source ?? null,
     notes: form.notes.trim() || null,
     data: form.data ?? {},
     updatedAt,

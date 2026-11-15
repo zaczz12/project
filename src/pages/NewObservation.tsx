@@ -5,12 +5,15 @@ import type { ActivityCategory } from '../types/observation'
 import CategoryCard from '../components/CategoryCard'
 import { errorMessage } from '../helper/api'
 import { getCategories, getSites, getStaff } from '../helper/observationsApi'
+import { useAuth } from '../auth/AuthContext'
+import { seesEveryone } from '../helper/sync'
 
 export default function NewObservation() {
   const location = useLocation()
   const [categories, setCategories] = useState<ActivityCategory[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const { user } = useAuth()
   // Changing this reloads the categories (used by "Try again")
   const [attempt, setAttempt] = useState(0)
 
@@ -55,10 +58,14 @@ export default function NewObservation() {
         <ArrowLeft size={20} aria-hidden="true" /> Back to Home
       </Link>
 
+      
       <div>
         <h1 className="text-3xl font-semibold text-[#304e34] sm:text-4xl">New Observation</h1>
         <p className="mt-2 text-lg text-[#52634f]">Choose the activity you are recording.</p>
-        <Link to="/categories/new" className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#304e34] px-5 py-3 font-semibold text-white hover:bg-[#243e28]">+ Create category</Link>
+        {/* Only allow admins and supervisors to see the create category button */}
+        {seesEveryone(user) && (
+          <Link to="/categories/new" className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#304e34] px-5 py-3 font-semibold text-white hover:bg-[#243e28]">+ Create category</Link>)
+        }
       </div>
       {location.state?.notice && <p role="status" className="rounded-xl bg-[#e5ebe1] p-4 text-[#304e34]">{location.state.notice}</p>}
 

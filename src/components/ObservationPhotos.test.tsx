@@ -4,6 +4,7 @@ import ObservationPhotos from './ObservationPhotos'
 import { PhotoObservationContext } from '../helper/photoContext'
 import { apiRequest } from '../helper/api'
 import { attachPhoto, removePhoto } from '../helper/photos'
+import { DisplayField } from '../helper/ActivityHelper'
 
 vi.mock('../auth/AuthContext', () => ({ useAuth: () => ({ user: { id: 'ranger' } }) }))
 vi.mock('../helper/offlineDb', () => ({ offlineDb: { photos: { where: () => ({ equals: () => ({ toArray: async () => [] }) }) } } }))
@@ -15,6 +16,26 @@ beforeEach(() => {
   vi.mocked(apiRequest).mockResolvedValue([])
 })
 afterEach(cleanup)
+
+test('an old photo remains visible and can be explicitly removed from the form', () => {
+  const onValueChange = vi.fn()
+  const image = 'data:image/jpeg;base64,old-photo'
+  render(<DisplayField field={{ key: 'photo', label: 'Bird photo', type: 'photo' }} value={image} onValueChange={onValueChange} species={[]} />)
+  expect(screen.getByAltText('Previously saved Bird photo').getAttribute('src')).toBe(image)
+  expect(onValueChange).not.toHaveBeenCalled()
+  fireEvent.click(screen.getByRole('button', { name: 'Remove previously saved photo' }))
+  expect(onValueChange).toHaveBeenCalledWith(undefined)
+})
+
+test('uses an ellipsis while preparing photos', async () => {
+  let finish!: (photo: Awaited<ReturnType<typeof attachPhoto>>) => void
+  vi.mocked(attachPhoto).mockReturnValueOnce(new Promise((resolve) => { finish = resolve }))
+  render(<PhotoObservationContext.Provider value={{ id: 'new-observation', persisted: false }}><ObservationPhotos /></PhotoObservationContext.Provider>)
+  fireEvent.change(screen.getByLabelText('Photo library'), { target: { files: [new File(['raw'], 'bird.jpg')] } })
+  expect(screen.getByRole('status').textContent).toContain('Preparing and saving your photos\u2026')
+  finish({ id: 'photo', observationId: 'new-observation', ownerId: 'ranger', fieldKey: null, blob: new Blob(['image']), pending: true })
+  await screen.findByAltText('Attached observation photo')
+})
 
 test('offers camera and multiple library attachments without fetching unsaved observation photos', async () => {
   render(<PhotoObservationContext.Provider value={{ id: 'new-observation', persisted: false }}><ObservationPhotos fieldKey="birds.bird-id.photos" /></PhotoObservationContext.Provider>)

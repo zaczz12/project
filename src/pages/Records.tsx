@@ -1,9 +1,9 @@
 import ObservationPhotos from '../components/ObservationPhotos'
 import { PhotoObservationContext } from '../helper/photoContext'
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useMemo } from 'react'
 import { CalendarDays, ChevronDown, ChevronUp, CircleCheck, CirclePlus, CloudAlert, CloudCheck, CloudOff, FilePen, MapPin, NotepadText, Pencil, Trash2, TriangleAlert, Users } from 'lucide-react'
 import { Link, useLocation } from 'react-router-dom'
-import { deleteObservation, getCategories, getObservations, getSites, getStaff } from '../helper/observationsApi'
+import { deleteObservation, getCategories, getObservations, getSites, getStaff, getSpecies } from '../helper/observationsApi'
 import { errorMessage, isNetworkError } from '../helper/api'
 import type { Observation } from '../types/observation'
 import { useAuth } from '../auth/AuthContext'
@@ -17,9 +17,10 @@ type Names = {
   categories: Map<string, string>
   sites: Map<string, string>
   staff: Map<string, string>
+  species: Map<string, string>
 }
 
-const emptyNames: Names = { categories: new Map(), sites: new Map(), staff: new Map() }
+const emptyNames: Names = { categories: new Map(), sites: new Map(), staff: new Map(), species: new Map() }
 
 // Loads one reference list, or an empty list if it fails (e.g. offline)
 async function loadList<T extends { id: string }>(load: () => Promise<T[]>, label: (item: T) => string) {
@@ -44,6 +45,53 @@ const isFailed = (obs: LocalObservation) => obs.syncStatus === 'failed'
 const newestFirst = (a: LocalObservation, b: LocalObservation) => (b.updatedAt ?? '').localeCompare(a.updatedAt ?? '')
 const isDraft = (obs: LocalObservation) => obs.status === 'draft'
 
+//For activity specific observations
+function activitySpecificData(value: unknown, species: Map<string, string>):string {
+  if (typeof value === 'string') {
+    if (value.startsWith('data:image/')) return ''
+    return `${value} ${species.get(value) ?? ''}`
+  }
+
+  if (Array.isArray(value)) {
+    return value.map((item) => activitySpecificData(item, species)).join(' ')
+  }
+
+  if (value && typeof value === 'object') {
+    return Object.values(value).map((item) => activitySpecificData(item, species)).join(' ')
+  }
+  return ''
+}
+
+function siteDetails(obs: LocalObservation): string {
+  if (obs.siteId) {
+    return `site:${obs.siteId}`
+  }
+
+  return obs.locationName?.trim() ? `custom:${obs.locationName.trim().toLowerCase()}` : ''
+}
+
+// Gets the date of the observation
+function observationDay(obs: LocalObservation): string {
+  if (!obs.observedAt) return ''
+  const date = new Date(obs.observedAt)
+  if (!Number.isFinite(date.getTime())) return ''
+  const year = date.getFullYear()
+  const month = String(date.getMonth() + 1).padStart(2, '0')
+  const day = String(date.getDate()).padStart(2, '0')
+  return `${year}-${month}-${day}`
+}
+
+function observationTimestamp(obs: LocalObservation): number {
+  const timestamp = Date.parse(obs.observedAt ?? '')
+  return Number.isFinite(timestamp) ? timestamp : 0
+}
+
+function categoryName(obs: LocalObservation, names: Names): string {
+  return obs.categoryId ? names.categories.get(obs.categoryId) ?? obs.categoryId : 'No activity selected'
+}
+
+type SortBy = 'newest' | 'oldest' |'category-asc' | 'category-desc'
+
 // Same styles as the observation form (ObservationForm.tsx and ObservationEnter.tsx)
 const panelStyle = 'overflow-hidden rounded-xl border border-[#dfe4dc] bg-[#d7d7d7]'
 const panelHeadingStyle = 'flex flex-wrap items-center gap-2 bg-[#e5ebe1] px-4 py-3'
@@ -53,6 +101,7 @@ const primaryButton = `${buttonStyle} bg-[#304e34] text-white hover:bg-[#243e28]
 const secondaryButton = `${buttonStyle} border border-[#91a390] bg-[#e0e5dc] text-[#36553a] hover:bg-[#d1dbcc]`
 const dangerButton = `${buttonStyle} border border-[#d8a99b] bg-white text-[#a3261c] hover:bg-[#fff2eb]`
 const badgeStyle = 'inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold'
+const filterStyle = 'rounded-lg px-3 py-2 text-sm text-[#2d3b2f] border border-[#8aa381] w-full min-h-8 bg-white'
 
 export default function RecordList() {
   const { user, loading: authLoading } = useAuth()
@@ -72,6 +121,14 @@ export default function RecordList() {
   const [deletingId, setDeletingId] = useState<string | null>(null)
   const [retryingId, setRetryingId] = useState<string | null>(null)
   const [refresh, setRefresh] = useState(0)
+  const [search, setSearch] = useState('')
+  const [categorySelected, setCategorySelected] = useState('')
+  const [siteSelected, setSiteSelected] = useState('')
+  const [staffSelected, setStaffSelected] = useState('')
+  const [syncSelected, setSyncSelected] = useState('')
+  const [startDate, setStartDate] = useState('')
+  const [endDate, setEndDate] = useState('')
+  const [sortBy, setSortBy] = useState<SortBy>('newest')
 
   useEffect(() => {
     const reload = () => setRefresh((count) => count + 1)
@@ -122,13 +179,14 @@ export default function RecordList() {
           console.log('Only showing offline records.')
         }
 
-        // Names for activities, sites and staff. Left empty if offline.
-        const [categories, sites, staff] = await Promise.all([
+        // Names for activities, sites, staff and species. Left empty if offline.
+        const [categories, sites, staff, species] = await Promise.all([
           loadList(getCategories, (c) => c.name),
           loadList(getSites, (s) => s.name),
           loadList(getStaff, (s) => s.displayName),
+          loadList(getSpecies, (s) => [s.commonName, s.scientificName].filter(Boolean).join(' ')),
         ])
-        if (!cancelled) setNames({ categories, sites, staff })
+        if (!cancelled) setNames({ categories, sites, staff, species })
       } catch (err) {
         setError(err instanceof Error ? err.message : 'Unable to load records')
       } finally {
@@ -139,6 +197,98 @@ export default function RecordList() {
 
     return () => { cancelled = true }
   }, [user, authLoading, refresh])
+
+  const categoryDropdown = useMemo(() => {
+    return [...names.categories.entries()].sort((a, b) => a[1].localeCompare(b[1]))
+  }, [names.categories])
+
+  const siteDropdown = useMemo(() => {
+    const options = new Map<string, string>()
+
+    for (const obs of observations) {
+      const key = siteDetails(obs)
+
+      if (key && !options.has(key)) {
+        options.set(key, (obs.siteId && names.sites.get(obs.siteId)) || obs.locationName?.trim() || obs.siteId || key)
+      }
+    }
+
+    return [...options].sort((a, b) => a[1].localeCompare(b[1]))
+  }, [observations, names])
+
+  const staffDropdown = useMemo(() => {
+    return [...names.staff.entries()].sort((a, b) => a[1].localeCompare(b[1]))
+  }, [names.staff])
+
+  const observationsDisplayed = useMemo(() => {
+    const term = search.trim().toLowerCase()
+    
+    return observations.filter((obs) => {
+      if (categorySelected && obs.categoryId !== categorySelected) {
+        return false
+      }
+
+      if (siteSelected && siteDetails(obs) !== siteSelected) {
+        return false
+      }
+
+      if (staffSelected && !(obs.staffIds ?? []).includes(staffSelected)) {
+        return false
+      }
+
+      if (syncSelected && (obs.syncStatus ?? 'synced') !== syncSelected) {
+        return false
+      }
+
+      const day = observationDay(obs)
+      if ((startDate || endDate) && !day) return false
+      if (startDate && day < startDate) return false
+      if (endDate && day > endDate) return false
+
+      if (!term) return true
+
+      const searchableText = [obs.notes ?? '', obs.locationName ?? '', obs.siteId ? names.sites.get(obs.siteId) ?? obs.siteId : '', activitySpecificData(obs.data ?? {}, names.species),].join(' ').toLowerCase()
+
+      return searchableText.includes(term)
+    }).sort((a, b) => {
+      if (sortBy === 'category-asc') {
+        const sorted = categoryName(a, names).localeCompare(categoryName(b, names))
+        if (sorted !== 0) {
+          return sorted
+        }
+      }
+
+      if (sortBy === 'category-desc') {
+        const sorted = categoryName(b, names).localeCompare(categoryName(a, names))
+        if (sorted !== 0) {
+          return sorted
+        }
+      }
+
+      const time1 = observationTimestamp(a)
+      const time2 = observationTimestamp(b)
+
+      if(!time1 && time2) return 1
+      if(time1 && !time2) return -1
+      
+      if (sortBy === 'oldest') {
+        return time1 - time2
+      } else {
+        return time2 - time1
+      }
+    })
+  }, [observations, names, search, categorySelected, siteSelected, staffSelected, syncSelected, startDate, endDate, sortBy])
+
+  function clearFilters() {
+    setSearch('')
+    setCategorySelected('')
+    setSiteSelected('')
+    setStaffSelected('')
+    setSyncSelected('')
+    setStartDate('')
+    setEndDate('')
+    setSortBy('newest')
+  }
 
   // For when the problem was fixed elsewhere, e.g. an archived site was restored
   async function handleRetry(obs: LocalObservation) {
@@ -241,14 +391,99 @@ export default function RecordList() {
         </p>
       )}
 
+      {observations.length > 0 && (
+        <div className="space-y-4 rounded-xl border border-[#e7e7e7] bg-[#f0f0f0] p-4">
+          <div>
+            <label className="pl-1 mb-1 block text-lg font-semibold text-[#345438]">Search</label>
+            <input type='search' className={filterStyle} placeholder='Search for keywords' value={search} onChange={(e) => setSearch(e.target.value)}/>
+          </div>
+          
+          <div className="grid gap-3 sm:grid-cols-3">
+            <div>
+              <label className="block mb-1 text-sm font-semibold text-[#345438]">Activity Category</label>
+              <select className={filterStyle} value={categorySelected} onChange={(e) => setCategorySelected(e.target.value)}>
+                <option value = ''>All categories</option>
+                {categoryDropdown.map(([id, name]) => (
+                  <option key={id} value={id}>
+                    {name}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+          
+            <div>
+              <label className="block mb-1 text-sm font-semibold text-[#345438]">Site</label>
+              <select className={filterStyle} value={siteSelected} onChange={(e) => setSiteSelected(e.target.value)}>
+                <option value=""> All sites</option>
+                {siteDropdown.map(([key, site]) => (
+                  <option key={key} value={key}>
+                    {site}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="block mb-1 text-sm font-semibold text-[#345438]">Staff member</label>
+              <select className={filterStyle} value={staffSelected} onChange={(e) => setStaffSelected(e.target.value)}>
+                <option value="">All staff</option>
+                {staffDropdown.map(([id, name]) => (
+                  <option key={id} value={id}>
+                    {name}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="block mb-1 text-sm font-semibold text-[#345438]">Synchronisation status</label>
+              <select className={filterStyle} value={syncSelected} onChange={(e) => setSyncSelected(e.target.value)}>
+                <option value="">All statuses</option>
+                <option value="pending">Pending</option>
+                <option value="synced">Synced</option>
+                <option value="failed">Failed</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="block mb-1 text-sm font-semibold text-[#345438]">From date</label>
+              <input className={filterStyle} type="date" value={startDate} max={endDate || undefined} onChange={(e) => setStartDate(e.target.value)}/>
+            </div>
+
+            <div>
+              <label className="block mb-1 text-sm font-semibold text-[#345438]">To date</label>
+              <input className={filterStyle} type="date" value={endDate} min={startDate || undefined} onChange={(e) => setEndDate(e.target.value)}/>
+            </div>
+          </div>
+          <div>
+            <label className="block mb-1 text-sm font-semibold text-[#345438]">Sort By</label>
+            <select className={filterStyle} value={sortBy} onChange={(e) => setSortBy(e.target.value as SortBy)}>
+              <option value="newest">Observation Date: newest to oldest</option>
+              <option value="oldest">Observation Date: oldest to newest</option>
+              <option value="category-asc">Activity Category: ascending</option>
+              <option value="category-desc">Activity Category: descending</option>
+            </select>
+          </div>
+     
+          <div> 
+            <button className={secondaryButton} type="button" onClick={clearFilters}>Clear Filters</button>
+          </div>
+        </div>
+      )}
+
       {observations.length === 0 ? (
         <div className="rounded-xl bg-[#f0f2ef] px-6 py-10 text-center text-[#52634f]">
           <NotepadText className="mx-auto mb-3" size={36} aria-hidden="true" />
           <p>No records yet. Observations you save will appear here.</p>
         </div>
+      ) : observationsDisplayed.length === 0 ? (
+        <div className="rounded-xl bg-[#f0f2ef] px-6 py-10 text-center text-[#52634f]">
+          <p>No observations match with your filters</p>
+        </div>
       ) : (
         <ul className="space-y-4">
-          {observations.map((obs) => {
+          {observationsDisplayed.map((obs) => {
             const activity = (obs.categoryId && names.categories.get(obs.categoryId)) || 'No activity selected'
             const place = (obs.siteId && names.sites.get(obs.siteId)) || obs.locationName || 'No location'
             const when = formatDateTime(obs.observedAt) ?? 'No date'
@@ -302,7 +537,10 @@ export default function RecordList() {
                       <dt className="text-xs font-semibold text-[#333a32]">Date and time</dt><dd>{when}</dd>
                       <dt className="text-xs font-semibold text-[#333a32]">Site</dt><dd>{place}</dd>
                       <dt className="text-xs font-semibold text-[#333a32]">Coordinates</dt>
-                      <dd>{obs.latitude != null && obs.longitude != null ? `${obs.latitude}, ${obs.longitude}` : 'Not recorded'}</dd>
+                      <dd>{obs.latitude != null && obs.longitude != null 
+                        ? `${obs.latitude}, ${obs.longitude} | ${obs.locationAccuracyM !== null 
+                        ? `GPS radius accuracy: ${obs.locationAccuracyM?.toFixed(2)}m` 
+                        : 'Manual Entry'}` : 'Not recorded'}</dd>
                       <dt className="flex items-center gap-1 text-xs font-semibold text-[#333a32]"><Users size={14} aria-hidden="true" />Staff present</dt><dd>{staffNames}</dd>
                       <dt className="text-xs font-semibold text-[#333a32]">Notes</dt><dd className="whitespace-pre-wrap">{obs.notes || 'None'}</dd>
                       <dt className="text-xs font-semibold text-[#333a32]">Status</dt><dd>{isDraft(obs) ? 'Draft' : 'Complete'}</dd>

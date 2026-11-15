@@ -35,6 +35,8 @@ function changes(obs: offlineObservation): Omit<CreateObservationInput, 'id' | '
     locationName: obs.locationName,
     latitude: obs.latitude,
     longitude: obs.longitude,
+    locationAccuracyM: obs.locationAccuracyM,
+    locationSource: obs.locationSource,
     notes: obs.notes,
     data: obs.data,
     updatedAt: obs.updatedAt,
@@ -77,6 +79,7 @@ export async function storeServerCopies(user: SyncUser, list: Observation[]) {
 
 // Species typed in offline are still names. Each one is matched to a species with that name
 // (someone may have added it since) or added to the list, and replaced with its ID.
+// Species added this way are marked for an administrator to review (W18DAPPLE-22).
 async function speciesIds(fields: FieldDefinition[], data: Record<string, unknown>, known: SpeciesOption[]) {
   const next = { ...data }
   for (const field of fields) {

@@ -18,6 +18,7 @@ export type ErrorCode =
   | 'weak_password'
   | 'cannot_change_own_account'
   | 'version_changed'
+  | 'name_taken'
 
 type ErrorStatus = 400 | 403 | 404 | 409
 
