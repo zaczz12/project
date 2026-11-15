@@ -93,8 +93,10 @@ export async function getDeviceMapData(viewer: AuthUser, days: MapPeriod, catego
     days,
     scope: everyone ? 'all' : 'own',
     fromDevice: true,
-    sites: siteList.filter(
-      (site): site is MapSite => typeof site.latitude === 'number' && typeof site.longitude === 'number',
+    sites: siteList.flatMap((site): MapSite[] =>
+      typeof site.latitude === 'number' && typeof site.longitude === 'number'
+        ? [{ id: site.id, name: site.name, description: site.description, latitude: site.latitude, longitude: site.longitude }]
+        : [],
     ),
     observations: located.map((obs) => ({
       id: obs.id,
