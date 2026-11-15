@@ -32,24 +32,24 @@ export function emptyObservation(
 
 // Observations must have the following fields.
 export function validateObservation(form: ObservationForm): string | null {
+  const errors: string[] = []
   if (!form.categoryId || !form.categoryVersionId) {
-    return 'Select an activity category.'
+    errors.push('Select an activity category.')
   }
 
-  if (!form.observedAt || Number.isNaN(new Date(form.observedAt).getTime())
-  ) {
-    return 'Enter a valid date and time.'
+  if (!form.observedAt || Number.isNaN(new Date(form.observedAt).getTime())) {
+    errors.push('Enter a valid date and time.')
   }
 
   if (form.staffIds.length === 0) {
-    return 'Select at least one staff member.'
+    errors.push('Select at least one staff member.')
   }
 
   if (!form.siteId && !form.locationName.trim()) {
-    return 'Choose a monitoring site or enter a location name.'
+    errors.push('Choose a monitoring site or enter a location name.')
   }
 
-  return null
+  return errors.length ? errors.join('\n') : null
 }
 
 export function validateActivityFields(fields: FieldDefinition[], data: Record<string, unknown>): string | null {
