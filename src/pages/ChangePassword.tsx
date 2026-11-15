@@ -58,8 +58,7 @@ export default function ChangePassword() {
   }
 
   async function handleLogout() {
-    await logout()
-    navigate('/login', { replace: true })
+    if (await logout()) navigate('/login', { replace: true })
   }
 
   return (
