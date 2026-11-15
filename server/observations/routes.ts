@@ -15,8 +15,18 @@ async function parseBody<T extends z.ZodType>(c: Context, schema: T): Promise<z.
     throw badRequest('invalid_json', 'The request body must be JSON.')
   })
   const result = schema.safeParse(body)
+
+  // Get all field errors and return in a single message
   if (!result.success) {
-    throw badRequest('invalid_request', 'Some fields are not valid.', result.error.issues)
+    const fieldErrors = result.error.issues.map((issue) => {
+      const path = issue.path.map(String).join('.') || 'request body'
+      return `${path}: ${issue.message}`
+    })
+    throw badRequest(
+      'invalid_request',
+      `Some fields are not valid:\n${fieldErrors.join('\n')}`,
+      result.error.issues,
+    )
   }
   return result.data
 }
