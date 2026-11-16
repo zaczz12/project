@@ -18,9 +18,9 @@
 
 ## Not finished yet
 
-- Maps
-- Reports
-- Adding sites and animals inside the app
+- Exporting records
+- Photo changes from the latest feedback
+- A warning before logging out with records not yet sent
 
 ## Things to know
 
@@ -55,6 +55,6 @@
 - A backup restore has not been tested yet. Encrypt backups before real data goes in.
 
 **Unmerged branches**
-- `W18DAPPLE-51-maps`
-- `W18DAPPLE-22-manage-species-locations`
-- `tharshan_feat/review-flags`
+- `carlson_feat/photo_observation`
+- `carlson_feat/switch_user`
+- `vatsal_feat/export`
