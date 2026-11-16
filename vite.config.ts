@@ -36,6 +36,13 @@ export default defineConfig({
     environment: "jsdom",
     // bcrypt hashing and full-page renders are slow under CI load, and the 5s default fails at random
     testTimeout: 20000,
+    coverage: {
+      provider: 'v8',
+      include: ['src/**/*.{ts,tsx}', 'server/**/*.ts'],
+      exclude: ['**/*.test.*', 'server/db/migrations/**', 'server/scripts/**', 'server/db/seed.ts', 'server/dev*.ts'],
+      // Floors set just under the current numbers so coverage cannot quietly drop
+      thresholds: { statements: 70, branches: 60, functions: 64, lines: 74 },
+    },
   },
   server: {
     // Forward API requests to the local Hono server (npm run dev:api)
