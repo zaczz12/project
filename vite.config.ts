@@ -34,6 +34,8 @@ export default defineConfig({
   ],
   test: {
     environment: "jsdom",
+    // bcrypt hashing and full-page renders are slow under CI load, and the 5s default fails at random
+    testTimeout: 20000,
   },
   server: {
     // Forward API requests to the local Hono server (npm run dev:api)

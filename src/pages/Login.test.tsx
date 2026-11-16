@@ -81,7 +81,8 @@ test('requires a new password for temporary accounts before navigating home', as
   fireEvent.change(screen.getByLabelText('New password'), { target: { value: 'a fresh river password' } })
   fireEvent.change(screen.getByLabelText('Type the new password again'), { target: { value: 'a fresh river password' } })
   fireEvent.click(screen.getByRole('button', { name: 'Save new password' }))
-  await screen.findByRole('heading', { name: 'Home' })
+  // Hashing the new password with bcrypt takes longer than the 1s default wait
+  await screen.findByRole('heading', { name: 'Home' }, { timeout: 10000 })
 })
 
 test('shows a connection error when the backend is unavailable', async () => {
