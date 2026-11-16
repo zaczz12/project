@@ -108,6 +108,8 @@ export default function RecordList() {
   const [names, setNames] = useState<Names>(emptyNames)
   const [isLoading, setIsLoading] = useState<boolean>(true)
   const [error, setError] = useState<string | null>(null)
+// True when the server could not be reached, so only records saved on this device are listed
+const [deviceOnly, setDeviceOnly] = useState(false)
   const [notice, setNotice] = useState<string | null>(
     (location.state as { notice?: string } | null)?.notice ?? null,
   )
@@ -147,6 +149,7 @@ export default function RecordList() {
     async function fetchObservations() {
     if (!refresh) setIsLoading(true)
     setError(null)
+    setDeviceOnly(false)
 
       try {
         // Load this user's observations from the device first, so they show offline too
@@ -161,7 +164,7 @@ export default function RecordList() {
         // Try to load database records
         try {
           const dbObservations = await getObservations()
-          void storeServerCopies(viewer, dbObservations).catch(() => {})
+          void storeServerCopies(viewer, dbObservations).catch((err) => console.error('Could not update the copy of records on this device', err))
           // Merge both sources by ID
           const merged = new Map(
             dbObservations.map((obs): [string, LocalObservation] => [obs.id, obs])
@@ -174,7 +177,7 @@ export default function RecordList() {
           }
           if (!cancelled) setObservations(Array.from(merged.values()).sort(newestFirst))
         } catch {
-          console.log('Only showing offline records.')
+          if (!cancelled) setDeviceOnly(true)
         }
 
         // Names for activities, sites, staff and species. Left empty if offline.
@@ -381,6 +384,11 @@ export default function RecordList() {
       {notice && noticeIsWarning && (
         <p role="status" className="flex items-center gap-2 rounded-lg border border-[#e3c48f] bg-[#fdf6e7] px-3 py-2.5 text-sm font-semibold text-[#6b4a12]">
           <TriangleAlert size={18} className="shrink-0" aria-hidden="true" />{notice}
+        </p>
+      )}
+      {deviceOnly && (
+        <p role="status" className="flex items-center gap-2 rounded-lg border border-[#e3c48f] bg-[#fdf6e7] px-3 py-2.5 text-sm font-semibold text-[#6b4a12]">
+          <TriangleAlert size={18} className="shrink-0" aria-hidden="true" />Could not reach the server. Showing only the records saved on this device.
         </p>
       )}
       {error && (
