@@ -121,7 +121,7 @@ export default function ObservationMap({ sites, observations, onOpen, className 
   const showOffline = !online || tilesFailed
 
   return (
-    <div className="relative">
+    <div className="relative isolate">
       <div ref={container} role="region" aria-label={label} className={`${className} w-full overflow-hidden rounded-xl border border-[#dfe4dc] bg-[#e8ece6] [&_.leaflet-control-attribution]:text-[10px]`} />
       {showOffline && (
         <p role="status" className="pointer-events-none absolute inset-x-3 top-3 z-[1000] flex items-start gap-2 rounded-lg border border-[#e8b49c] bg-[#fff2eb]/95 px-3 py-2 text-sm text-[#8a3413] shadow">
