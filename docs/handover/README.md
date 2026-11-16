@@ -32,15 +32,18 @@ Made for the Ngarrangarra-li Walaaybaa Rangers, Dharriwaa Elders Group, Walgett.
 - Sending records when signal comes back
 - Making new kinds of record (new forms)
 - Adding people to the app
+- Maps of where records were made
+- Reports
+- Adding and changing sites and animals inside the app
 
 ## Not finished yet
 
-- Maps
-- Reports
-- Adding sites and animals inside the app
+- Exporting records
+- Photo changes from the latest feedback
+- A warning before logging out with records not yet sent
 
 ---
 
 ### For your IT helper
 
-This is the `main` branch as of 4 November 2026. The technical reference (every API route, the database tables, backup and restore steps) is in the [project README](../../README.md).
+This is the `main` branch as of 16 November 2026, plus the three unmerged branches listed in things-still-to-do.md. The technical reference (every API route, the database tables, backup and restore steps) is in the [project README](../../README.md).

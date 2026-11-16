@@ -40,8 +40,6 @@ type Lookups = {
   categories: Map<string, ActivityCategory>
 }
 
-const emptyLookups: Lookups = { sites: new Map(), staff: new Map(), species: new Map(), categories: new Map() }
-
 async function loadMap<T>(load: () => Promise<T[]>, entry: (item: T) => [string, string]) {
   try {
     return new Map((await load()).map(entry))
@@ -108,11 +106,11 @@ function compareRows(left: Partial<ReviewedObservation>, right: Partial<Reviewed
       Activity: category?.name ?? (obs.categoryId ? 'Unknown activity' : '—'),
       Status: obs.status === 'complete' ? 'Complete' : 'Draft',
       'Date and time': formatReviewTime(obs.observedAt) ?? '—',
-      Site: (obs.siteId && (lookups.sites.get(obs.siteId) ?? 'Archived site')) || '—',
+      Site: (obs.siteId && (lookups.sites.get(obs.siteId) ?? (lookups.sites.size ? 'Archived site' : 'Unavailable offline'))) || '—',
       'Typed location': obs.locationName || '—',
       Coordinates: obs.latitude != null && obs.longitude != null ? `${obs.latitude}, ${obs.longitude}` : 'Not recorded',
       'Staff present': obs.staffIds?.length
-        ? obs.staffIds.map((id) => lookups.staff.get(id) ?? 'Former staff member').join(', ')
+        ? obs.staffIds.map((id) => lookups.staff.get(id) ?? (lookups.staff.size ? 'Former staff member' : 'Unavailable offline')).join(', ')
         : '—',
       Notes: obs.notes || '—',
     } as Record<string, string>
@@ -238,7 +236,7 @@ export default function ReviewFlag() {
   const { id = '' } = useParams()
   const { user } = useAuth()
   const [review, setReview] = useState<ReviewDetail | null>(null)
-  const [lookups, setLookups] = useState<Lookups>(emptyLookups)
+  const [lookups, setLookups] = useState<Lookups | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [resolving, setResolving] = useState(false)
   const [resolved, setResolved] = useState<ResolvedFlag | null>(null)
@@ -285,7 +283,7 @@ export default function ReviewFlag() {
     }
   }
 
-  const resolvedByName = resolved?.resolvedBy === user?.id ? 'you' : (resolved?.resolvedBy && lookups.staff.get(resolved.resolvedBy)) || 'another supervisor'
+  const resolvedByName = resolved?.resolvedBy === user?.id ? 'you' : (resolved?.resolvedBy && lookups?.staff.get(resolved.resolvedBy)) || 'another supervisor'
 
   return (
     <section className="mx-auto grid max-w-5xl gap-6 px-6 py-8 pb-24">
@@ -310,7 +308,7 @@ export default function ReviewFlag() {
             Flagged {formatReviewTime(review.createdAt)}.
           </p>
 
-          <Comparison review={review} lookups={lookups} />
+          {lookups ? <Comparison review={review} lookups={lookups} /> : <p>Loading…</p>}
 
           {resolved ? (
             <div role="status" className="flex flex-wrap items-center gap-3 rounded-xl bg-[#e5ebe1] px-4 py-3 text-[#36553a]">
