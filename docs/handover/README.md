@@ -17,6 +17,7 @@ Made for the Ngarrangarra-li Walaaybaa Rangers, Dharriwaa Elders Group, Walgett.
 4. [Why we made it this way](why-we-made-it-this-way.md)
 5. [Looking after the app](looking-after-the-app.md)
 6. [Things still to do](things-still-to-do.md)
+7. [Maintainer guide](maintainer-guide.md), for your IT helper
 
 ## Who can do what
 
@@ -39,13 +40,11 @@ Made for the Ngarrangarra-li Walaaybaa Rangers, Dharriwaa Elders Group, Walgett.
 - Adding and changing sites and animals inside the app
 - Photos on records
 - A warning before logging out or switching user, with a **Sync first** button
-
-## Not finished yet
-
-- Exporting records
+- Exporting records to a CSV file (Supervisors and Administrators)
+- The app goes live by itself when a change is merged and the tests pass
 
 ---
 
 ### For your IT helper
 
-This is the `main` branch as of 16 November 2026, plus the three unmerged branches listed in things-still-to-do.md. The technical reference (every API route, the database tables, backup and restore steps) is in the [project README](../../README.md).
+This is the `main` branch as of 17 November 2026. The technical reference (every API route, the database tables, backup and restore steps) is in the [project README](../../README.md).

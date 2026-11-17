@@ -61,6 +61,7 @@ You can also press **Sync now**.
 | Website (API) | Hono on Vercel, Sydney (`syd1`) | `server/`, `api/index.ts` |
 | Main store | Supabase Postgres 17, Sydney | `server/db/schema.ts` |
 | Nightly copy | GitLab CI `pg_dump` | `.gitlab-ci.yml` |
+| Going live | GitLab CI runs the checks, then deploys to Vercel from `main` | `.gitlab-ci.yml`, `vercel.json` |
 
 - Categories upload before observations. Each edit carries `baseVersion`; on conflict the later `updatedAt` wins and the other edit goes to `observation_history` with a review flag.
 - Passwords are bcrypt hashes. Sessions are `HttpOnly` cookies lasting 30 days. Role checks are done on the server.
