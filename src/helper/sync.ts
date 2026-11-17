@@ -1,4 +1,4 @@
-import { uploadPhotos } from './photos'
+import { discardPhotos, isBeingEdited, uploadPhotos } from './photos'
 import { apiRequest, ApiError, errorMessage, isNetworkError, loginCheck } from './api'
 import { createObservation, createSpecies, deleteObservation, getObservations, getSpecies, updateObservation } from './observationsApi'
 import { categoryVersion, storeUploadedCategory, type DeviceCategory } from './categories'
@@ -211,9 +211,14 @@ async function run(user: SyncUser): Promise<SyncResult> {
     for (const observationId of new Set(pendingPhotos.map((photo) => photo.observationId))) {
       const observation = await offlineDb.observations.get(observationId)
       if (observation?.deleted || (observation && observation.syncStatus !== 'synced')) continue
+      if (isBeingEdited(observationId)) continue
       try { await uploadPhotos(observationId, user.id) } catch (err) {
-        if (loginCheck(err) || isNetworkError(err)) throw err
-        result.failed++
+        if (loginCheck(err) || !(err instanceof ApiError)) throw err
+        // Photo storage is having trouble, but the rest of the sync can still finish
+        if (err.status >= 500) break
+        // The observation was deleted, or never saved in the first place
+        if (err.code === 'not_found' && !observation) await discardPhotos(observationId, user.id)
+        else result.failed++
       }
     }
     await storeServerCopies(user, await getObservations())

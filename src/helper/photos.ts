@@ -39,16 +39,37 @@ async function savePhoto(file: File, observationId: string, ownerId: string, fie
 export async function uploadPhotos(observationId: string, ownerId: string) {
   if (!deviceStorageAvailable) return
   const photos = await offlineDb.photos.where('observationId').equals(observationId).toArray()
+  let rejected: unknown
   for (const photo of photos.filter((item) => item.pending && item.ownerId === ownerId)) {
-    if (photo.deleted) {
-      await apiRequest(`/observations/${observationId}/photos/${photo.id}`, { method: 'DELETE' })
-      await offlineDb.photos.delete(photo.id)
-      continue
+    try {
+      if (photo.deleted) {
+        await apiRequest(`/observations/${observationId}/photos/${photo.id}`, { method: 'DELETE' })
+        await offlineDb.photos.delete(photo.id)
+        continue
+      }
+      await apiRequest(`/observations/${observationId}/photos/${photo.id}${photo.fieldKey ? `?fieldKey=${encodeURIComponent(photo.fieldKey)}` : ''}`, { method: 'PUT', headers: { 'Content-Type': 'image/jpeg' }, body: photo.blob })
+      await offlineDb.photos.update(photo.id, (current) => { if (!current.deleted) current.pending = false })
+    } catch (error) {
+      if (isNetworkError(error)) throw error
+      // One photo the server won't take should not hold up the rest
+      rejected ??= error
     }
-    await apiRequest(`/observations/${observationId}/photos/${photo.id}${photo.fieldKey ? `?fieldKey=${encodeURIComponent(photo.fieldKey)}` : ''}`, { method: 'PUT', headers: { 'Content-Type': 'image/jpeg' }, body: photo.blob })
-    await offlineDb.photos.update(photo.id, (current) => { if (!current.deleted) current.pending = false })
   }
+  if (rejected) throw rejected
 }
+
+export async function discardPhotos(observationId: string, ownerId: string) {
+  await offlineDb.photos.where('observationId').equals(observationId).filter((photo) => photo.ownerId === ownerId).delete()
+}
+
+// Observations open in the editor. A new one is not on the server until it is saved,
+// so sync leaves its photos alone until the editor is closed.
+const openInEditor = new Set<string>()
+export function editingObservation(observationId: string) {
+  openInEditor.add(observationId)
+  return () => { openInEditor.delete(observationId) }
+}
+export const isBeingEdited = (observationId: string) => openInEditor.has(observationId)
 
 export async function removePhoto(observationId: string, photoId: string, ownerId: string, persisted: boolean) {
   if (!deviceStorageAvailable) {
