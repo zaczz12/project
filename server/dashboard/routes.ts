@@ -1,11 +1,11 @@
 import { Hono } from 'hono'
-import { and, desc, eq, gte, inArray, isNull, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, gte, inArray, isNull, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import { getDb } from '../db/client.js'
 import { categories, categoryVersions, observations, reviewFlags, sites, species, users } from '../db/schema.js'
 import { badRequest } from '../errors.js'
-import type { AppEnv } from '../middleware/auth.js'
-import { tallySpecies, type Field } from './species.js'
+import { type AppEnv, requireRole } from '../middleware/auth.js'
+import { speciesRecorded, tallySpecies, type Field } from './species.js'
 
 // Buckets are counted in the field team's time zone, not the server's
 const TIME_ZONE = 'Australia/Sydney'
@@ -174,6 +174,55 @@ export function dashboardRoutes() {
         ].slice(0, 5),
       },
     })
+  })
+
+  // Species directory: every species, with how many complete observations it has been recorded in.
+  // Covers all time and everyone's observations, so it is for supervisors and administrators.
+  routes.get('/species', requireRole('supervisor', 'administrator'), async (c) => {
+    const db = getDb()
+    const [list, recorded, versions] = await Promise.all([
+      db
+        .select({
+          id: species.id,
+          group: species.group,
+          commonName: species.commonName,
+          scientificName: species.scientificName,
+          gamilaraayYuwaalaraayName: species.gamilaraayYuwaalaraayName,
+          isActive: species.isActive,
+          needsReview: species.needsReview,
+        })
+        .from(species)
+        .orderBy(asc(sql`lower(${species.commonName})`)),
+      db
+        .select({ categoryVersionId: observations.categoryVersionId, data: observations.data })
+        .from(observations)
+        .where(and(eq(observations.status, 'complete'), isNull(observations.deletedAt))),
+      db.select({ id: categoryVersions.id, fields: categoryVersions.fields }).from(categoryVersions),
+    ])
+    const fieldsByVersion = new Map(versions.map((version) => [version.id, version.fields as Field[]]))
+
+    // Observations saved online can hold a species name instead of its ID
+    const byName = new Map<string, string>()
+    for (const item of list) {
+      for (const name of [item.commonName, item.scientificName]) {
+        if (name && !byName.has(name.toLowerCase())) byName.set(name.toLowerCase(), item.id)
+      }
+    }
+    const ids = new Set(list.map((item) => item.id))
+
+    const counts = new Map<string, number>()
+    for (const row of recorded) {
+      const fields = row.categoryVersionId && fieldsByVersion.get(row.categoryVersionId)
+      if (!fields) continue
+      const seen = new Set<string>()
+      for (const value of speciesRecorded(fields, row.data)) {
+        const id = ids.has(value) ? value : byName.get(value.trim().toLowerCase())
+        if (id) seen.add(id)
+      }
+      for (const id of seen) counts.set(id, (counts.get(id) ?? 0) + 1)
+    }
+
+    return c.json(list.map((item) => ({ ...item, observations: counts.get(item.id) ?? 0 })))
   })
 
   return routes

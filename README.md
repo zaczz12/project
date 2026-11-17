@@ -136,6 +136,12 @@ Administrators only (403 `not_permitted` for other roles). Administrators use th
 
 Species and sites are archived (`isActive: false`) rather than deleted, since old observations still refer to them. Archived ones are left out of `/species` and `/sites`, so they are no longer offered on the form.
 
+**Species directory.** Supervisors and administrators can open the **Species directory** page (`/species/directory`, on the home page and in the profile menu) to see every species with how often it has been recorded.
+
+| Method | Path | What it does |
+| --- | --- | --- |
+| `GET` | `/dashboard/species` | Every species, including archived ones, in name order. Each has `observations`: the number of complete observations it has been recorded in, over all time and by everyone. Drafts and deleted observations are not counted, and an observation that lists a species twice counts once. Rangers get 403 |
+
 | Code | Status | When |
 | --- | --- | --- |
 | `name_taken` | 409 | Another species in the same group, or another site, already has that name (ignoring case) |

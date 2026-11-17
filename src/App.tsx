@@ -13,6 +13,7 @@ import NewObservation from './pages/NewObservation'
 import ObservationEnter from './pages/ObservationEnter'
 import CategoryEditor from './pages/CategoryEditor'
 import ManageSpecies from './pages/ManageSpecies'
+import SpeciesDirectory from './pages/SpeciesDirectory'
 import ManageSites from './pages/ManageSites'
 import ManageUsers from './pages/ManageUsers'
 import RequireRole from './auth/RequireRole'
@@ -42,6 +43,10 @@ export default function App() {
                 <Route
                   path="/species"
                   element={<RequireRole roles={['administrator']}><ManageSpecies /></RequireRole>}
+                />
+                <Route
+                  path="/species/directory"
+                  element={<RequireRole roles={['supervisor', 'administrator']}><SpeciesDirectory /></RequireRole>}
                 />
                 <Route
                   path="/sites"

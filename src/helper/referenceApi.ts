@@ -6,6 +6,8 @@ import type { MonitoringSite, SpeciesOption } from '../types/observation'
 
 export type SpeciesGroup = SpeciesOption['group']
 
+export const GROUP_LABELS: Record<SpeciesGroup, string> = { bird: 'Bird', turtle: 'Turtle', other: 'Other' }
+
 export type ManagedSpecies = Required<SpeciesOption> & {
   isActive: boolean
   createdBy: string | null
