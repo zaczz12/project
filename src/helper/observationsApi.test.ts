@@ -1,6 +1,9 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import type { CachedList, ReferenceKey } from './offlineDb'
-import { getCategories, getSites, getStaff } from './observationsApi'
+import {
+  createObservation, createSpecies, deleteObservation, getCategories, getObservation, getObservationHistory,
+  getObservations, getSites, getSpecies, getStaff, updateObservation,
+} from './observationsApi'
 
 // In-memory stand-in for the IndexedDB table that holds the cached lists
 const stored = new Map<ReferenceKey, CachedList>()
@@ -106,4 +109,30 @@ describe('form lists are kept on the device for offline use', () => {
     await expect(getSites()).rejects.toThrow('Failed to fetch')
     expect(await getCategories()).toHaveLength(1)
   })
+})
+
+test('each call uses the right route and method', async () => {
+  const fetchMock = vi.fn<(url: string, init: RequestInit) => Promise<Response>>(async () => new Response(JSON.stringify([]), { status: 200 }))
+  vi.stubGlobal('fetch', fetchMock)
+  const body = {} as never
+
+  await getSpecies()
+  await getObservations('draft')
+  await getObservation('a b')
+  await createObservation(body)
+  await createSpecies(body)
+  await updateObservation('a b', body)
+  await getObservationHistory('a b')
+  await deleteObservation('a b')
+
+  expect(fetchMock.mock.calls.map(([url, init]) => `${init.method ?? 'GET'} ${url}`)).toEqual([
+    'GET /api/species',
+    'GET /api/observations?status=draft',
+    'GET /api/observations/a%20b',
+    'POST /api/observations',
+    'POST /api/species',
+    'PATCH /api/observations/a%20b',
+    'GET /api/observations/a%20b/history',
+    'DELETE /api/observations/a%20b',
+  ])
 })
