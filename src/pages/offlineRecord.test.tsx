@@ -103,6 +103,7 @@ describe('Records Offline observations and recording', () => {
     })
 
     expect(screen.getByText(/Sync Status: pending/i)).toBeTruthy()
+    expect(screen.getByText(/Showing only the records saved on this device/i)).toBeTruthy()
   })
 })
 

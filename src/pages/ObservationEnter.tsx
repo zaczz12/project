@@ -155,12 +155,8 @@ export default function ObservationEnter() {
 
     // A complete observation needs its required fields, online or offline
     if (status === 'complete') {
-      const validationError = validateObservation(form)
+      const observationError = validateObservation(form)
 
-      if (validationError) {
-        setError(validationError)
-        return
-      }
       let photoKeys = new Set<string>()
       const hasPhotoField = (fields: ActivityCategory['fields']): boolean => fields.some((field) => field.type === 'photo' || (field.fields && hasPhotoField(field.fields)))
       if (user && hasPhotoField(selectedCategory?.fields ?? [])) {
@@ -170,13 +166,14 @@ export default function ObservationEnter() {
         } catch (err) { setError(errorMessage(err)); return }
       }
       const fieldError = validateActivityFields(selectedCategory?.fields ?? [], form.data ?? {}, photoKeys)
-      if (fieldError) { setError(fieldError); return }
-    }
+      const speciesValidationError = navigator.onLine && !localRecord
+        ? validateOnlineSpeciesEntries(selectedCategory?.fields ?? [], form.data ?? {}, species)
+        : null
 
-    if (navigator.onLine && !localRecord) {
-      const speciesValidationError = validateOnlineSpeciesEntries(selectedCategory?.fields ?? [], form.data ?? {}, species)
-      if (speciesValidationError && status === 'complete') {
-        setError(speciesValidationError)
+      // Combine all error messages and return
+      const fieldErrors = [observationError, fieldError, speciesValidationError].filter((message): message is string => message !== null)
+      if (fieldErrors.length) {
+        setError(fieldErrors.join('\n'))
         return
       }
     }
@@ -294,7 +291,7 @@ export default function ObservationEnter() {
       </h1>
 
       {error && (
-        <p ref={errorRef} role="alert" className="rounded-xl bg-[#fbeceb] px-4 py-3 text-sm font-semibold text-[#7a2620]">{error}</p>
+        <p ref={errorRef} role="alert" className="whitespace-pre-line rounded-xl bg-[#fbeceb] px-4 py-3 text-sm font-semibold text-[#7a2620]">{error}</p>
       )}
 
       {speciesNote && (

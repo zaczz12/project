@@ -53,7 +53,7 @@ test('retains pending bytes when an upload fails', async () => {
 test('required bird photo validation uses separate photo metadata and stable row IDs', () => {
   const fields = [{ key: 'birds', label: 'Birds', type: 'group' as const, fields: [{ key: 'photo', label: 'Bird photo', type: 'photo' as const, required: true }] }]
   const data = { birds: [{ _id: 'bird-id' }] }
-  expect(validateActivityFields(fields, data)).toBe('Enter Bird photo.')
+  expect(validateActivityFields(fields, data)).toBe('Birds entry 1: Enter Bird photo.')
   expect(validateActivityFields(fields, data, new Set(['birds.bird-id.photo']))).toBeNull()
   expect(data).toEqual({ birds: [{ _id: 'bird-id' }] })
 })

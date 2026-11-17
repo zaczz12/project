@@ -59,7 +59,8 @@ Other scripts:
 ```bash
 npm run build     # type checks the frontend and backend, then builds the app into dist/
 npm run lint      # ESLint
-npm test          # runs all tests once (this is what CI runs)
+npm test          # runs all tests once
+npm run test:coverage  # runs the tests with a coverage report and minimum coverage (this is what CI runs)
 npm run test:watch  # reruns tests when files change
 npm run db:generate # creates a migration from changes to server/db/schema.ts
 npm run db:migrate  # applies migrations to the database (see Database below)
