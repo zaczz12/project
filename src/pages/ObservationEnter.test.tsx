@@ -30,7 +30,8 @@ vi.mock('../helper/observationsApi', () => ({
 }))
 
 vi.mock('../helper/offlineDb', () => ({
-  offlineDb: { observations: { get: vi.fn(), put: vi.fn() } },
+  offlineDb: {
+    photos: { where: () => ({ equals: () => ({ toArray: async () => [] }) }) }, observations: { get: vi.fn(), put: vi.fn() } },
 }))
 
 vi.mock('../auth/AuthContext', () => ({ useAuth: vi.fn() }))

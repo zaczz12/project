@@ -1,3 +1,4 @@
+import { uploadPhotos } from './photos'
 import { apiRequest, ApiError, errorMessage, isNetworkError, loginCheck } from './api'
 import { createObservation, createSpecies, deleteObservation, getObservations, getSpecies, updateObservation } from './observationsApi'
 import { categoryVersion, storeUploadedCategory, type DeviceCategory } from './categories'
@@ -205,6 +206,16 @@ async function run(user: SyncUser): Promise<SyncResult> {
       }
     }
 
+    // Photos can remain pending after the observation itself was uploaded.
+    const pendingPhotos = (await offlineDb.photos.toArray()).filter((photo) => photo.pending && photo.ownerId === user.id)
+    for (const observationId of new Set(pendingPhotos.map((photo) => photo.observationId))) {
+      const observation = await offlineDb.observations.get(observationId)
+      if (observation?.deleted || (observation && observation.syncStatus !== 'synced')) continue
+      try { await uploadPhotos(observationId, user.id) } catch (err) {
+        if (loginCheck(err) || isNetworkError(err)) throw err
+        result.failed++
+      }
+    }
     await storeServerCopies(user, await getObservations())
   } catch (err) {
     if (loginCheck(err)) result.needsLogin = true

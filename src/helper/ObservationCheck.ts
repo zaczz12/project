@@ -60,16 +60,15 @@ export function validateObservation(form: ObservationForm): string | null {
   return errors.length ? errors.join('\n') : null
 }
 
-export function validateActivityFields(fields: FieldDefinition[], data: Record<string, unknown>): string | null {
-  // Store errors in an array to display all errors at once
+export function validateActivityFields(fields: FieldDefinition[], data: Record<string, unknown>, photoKeys: Set<string> = new Set(), prefix = ''): string | null {
   const errors: string[] = []
 
-  // Iterate through all fields and check if they are valid
   for (const field of fields) {
-    const value = data[field.key]
+    const photoPath = prefix ? `${prefix}.${field.key}` : field.key
+    const value = field.type === 'photo' ? (photoKeys.has(photoPath) || (typeof data[field.key] === 'string' && /^data:image\//i.test(data[field.key] as string)) ? true : undefined) : data[field.key]
     const required = field.required || (field.requiredWhen && data[field.requiredWhen.field] === field.requiredWhen.equals)
     const empty = value === undefined || value === null || (typeof value === 'string' && !value.trim()) || (Array.isArray(value) && !value.length)
-    
+
     // Check if the field is mandatory and add an error if it is empty
     if (required && empty) {
       errors.push(`Enter ${field.label}.`)
@@ -77,7 +76,7 @@ export function validateActivityFields(fields: FieldDefinition[], data: Record<s
     } else if (!required && empty) {
       continue
     }
-    
+
     // Check if the number follows the correct validation rules
     if (field.type === 'number') {
       // Checks if the value is a number and not infinite
@@ -102,13 +101,15 @@ export function validateActivityFields(fields: FieldDefinition[], data: Record<s
     }
 
     if (field.type === 'group' && field.fields) {
-
       const items = Array.isArray(value) ? value : [value]
       for (const [index, item] of items.entries()) {
         if (item && typeof item === 'object' && !Array.isArray(item)) {
-          // Check errors for nested fields such as species and provide error messages for each
-          const nestedErrors = validateActivityFields(field.fields, item as Record<string, unknown>)
-
+          const nestedErrors = validateActivityFields(
+            field.fields,
+            item as Record<string, unknown>,
+            photoKeys,
+            `${photoPath}.${String((item as Record<string, unknown>)._id ?? `${field.key}-${index}`)}`,
+          )
           if (nestedErrors) {
             errors.push(...nestedErrors.split('\n').map((error) =>
               `${field.label} entry ${index + 1}: ${error}`,
@@ -133,7 +134,7 @@ export function validateOnlineSpeciesEntries(fields: FieldDefinition[] = [], dat
     if (field.type === 'species') {
       if (value === undefined || value === null || value === '') {
         continue
-      } 
+      }
       const speciesValue = typeof value === 'string' ? value.trim() : String(value)
       if (!speciesValue) {
         continue
@@ -148,7 +149,7 @@ export function validateOnlineSpeciesEntries(fields: FieldDefinition[] = [], dat
         errors.push(`${field.label} must be an existing species. Add the species if it doesn't exist.`)
       }
     }
-    
+
     if (field.type === 'group' && field.fields) {
       const groupItems = Array.isArray(value) ? value as Record<string, unknown>[] : [value as Record<string, unknown>]
       for (const [index, item] of groupItems.entries()) {
@@ -160,7 +161,7 @@ export function validateOnlineSpeciesEntries(fields: FieldDefinition[] = [], dat
           errors.push(...nestedError.split('\n').map((error) =>
             `${field.label} entry ${index + 1}: ${error}`,
           ))
-        } 
+        }
       }
     }
   }

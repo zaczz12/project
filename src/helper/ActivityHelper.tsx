@@ -1,8 +1,10 @@
+import ObservationPhotos from '../components/ObservationPhotos'
 import { useMemo, useState, type ReactNode } from "react"
 import type { FieldDefinition, SpeciesOption } from "../types/observation"
 import { inputStyle, labelStyle } from "../components/ObservationForm"
 
 export type ActivityFieldKeys = {
+  photoPath?: string
   field: FieldDefinition
   value: unknown
   onValueChange: (value: unknown) => void
@@ -107,11 +109,18 @@ function DisplayGroupField(prop: ActivityFieldKeys): ReactNode {
         const itemKey = getGroupItemKey(item, index)
 
         return (
-          <div key={itemKey} className={subPanelStyle}>
+          <div key={itemKey} className={subPanelStyle} onFocusCapture={() => {
+            if (!item._id) {
+              const next = [...subFields]
+              next[index] = { ...item, _id: itemKey }
+              onValueChange(next)
+            }
+          }}>
             {(field.fields ?? []).map((subField) => (
               <div key={`${itemKey}-${subField.key}`} className="mb-3 last:mb-0">
                 <label className={labelStyle}>{subField.label}</label>
                 <DisplayField
+                  photoPath={`${prop.photoPath ?? field.key}.${itemKey}.${subField.key}`}
                   field={subField}
                   value={item[subField.key]}
                   onValueChange={(subValue) => {
@@ -128,6 +137,9 @@ function DisplayGroupField(prop: ActivityFieldKeys): ReactNode {
               </div>
             ))}
 
+            {field.fields?.some((entry) => entry.type === 'species' && entry.speciesGroup === 'bird') && !field.fields.some((entry) => entry.type === 'photo') && (
+              <ObservationPhotos fieldKey={`${prop.photoPath ?? field.key}.${itemKey}.photos`} />
+            )}
             {/* Remove item and keeps subsequent items. Return nothing if no more items exist */}
             {field.repeatable && subFields.length > 1 && (
               <button
@@ -288,29 +300,19 @@ function DisplaySpeciesField(prop: ActivityFieldKeys): ReactNode {
   )
 }
 
-function DisplayPhotoField({ field, value, onValueChange }: ActivityFieldKeys): ReactNode {
-  const [error, setError] = useState('')
-  return <div className="space-y-2">
-    <input type="file" accept="image/*" aria-label={field.label} className={`${inputStyle} h-auto`} onChange={(event) => {
-      const file = event.target.files?.[0]
-      setError('')
-      if (!file) return
-      if (!file.type.startsWith('image/') || file.size > 5 * 1024 * 1024) { setError('Choose an image smaller than 5 MB.'); return }
-      const reader = new FileReader()
-      reader.onload = () => onValueChange(reader.result)
-      reader.onerror = () => setError('This photo could not be read. Try again.')
-      reader.readAsDataURL(file)
-    }} />
-    {error && <p role="alert" className="text-sm text-[#7a2620]">{error}</p>}
-    {typeof value === 'string' && value.startsWith('data:image/') && <div className="space-y-2"><img src={value} alt={field.label} className="max-h-48 rounded-lg object-contain" /><button type="button" className={activityButtonStyle} onClick={() => onValueChange(undefined)}>Remove photo</button></div>}
-  </div>
-}
 
 export function DisplayField(prop: ActivityFieldKeys): ReactNode {
 
   switch (prop.field.type) {
     case 'photo':
-      return <DisplayPhotoField {...prop} />
+      return <div>
+        {typeof prop.value === 'string' && /^data:image\//i.test(prop.value) && <figure className="space-y-2 rounded-lg border border-[#dfe4dc] bg-white p-3">
+          <img src={prop.value} alt={`Previously saved ${prop.field.label}`} className="max-h-48 w-full object-contain" />
+          <figcaption className="text-xs text-[#60705c]">Previously saved photo</figcaption>
+          <button type="button" className={activityButtonStyle} onClick={() => prop.onValueChange(undefined)}>Remove previously saved photo</button>
+        </figure>}
+        <ObservationPhotos fieldKey={prop.photoPath ?? prop.field.key} />
+      </div>
     case 'boolean':
       return <DisplayBooleanField {...prop} />
     case 'date':

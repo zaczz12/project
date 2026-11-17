@@ -8,6 +8,7 @@ import {
   type ObservationStatus,
 } from './repository.js'
 import {
+  hasNewImageData,
   missingRequiredFields,
   type CreateObservationInput,
   type UpdateObservationInput,
@@ -93,6 +94,9 @@ export class ObservationService {
   // supervisor, and the response says what happened in `conflict`.
   async update(user: CurrentUser, id: string, { baseVersion, ...input }: UpdateObservationInput): Promise<UpdateResult> {
     const existing = await this.findAllowed(user, id)
+    if (input.data !== undefined && hasNewImageData(input.data, existing.data)) {
+      throw badRequest('invalid_request', 'Attach photographs separately from observation data.')
+    }
 
     if (baseVersion !== undefined && baseVersion > existing.version) {
       throw badRequest('invalid_request', 'The version sent is newer than the saved observation.')

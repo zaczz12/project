@@ -1,3 +1,4 @@
+import type { DevicePhoto } from './photos'
 import Dexie, { type EntityTable } from 'dexie'
 import type { Observation } from '../types/observation'
 import type { DeviceCategory } from './categories'
@@ -22,6 +23,7 @@ export type CachedList = {
 }
 
 class ObservationDatabase extends Dexie {
+  photos!: EntityTable<DevicePhoto, 'id'>
   observations!: EntityTable<offlineObservation, 'id'>
   reference!: EntityTable<CachedList, 'key'>
   categories!: EntityTable<DeviceCategory, 'categoryVersionId'>
@@ -56,6 +58,7 @@ class ObservationDatabase extends Dexie {
       reference: 'key',
       categories: 'categoryVersionId, id',
     })
+    this.version(6).stores({ observations: 'id, syncStatus, observedAt, createdBy', reference: 'key', categories: 'categoryVersionId, id', photos: 'id, observationId, ownerId' })
   }
 }
 

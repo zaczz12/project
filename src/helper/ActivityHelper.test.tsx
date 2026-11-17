@@ -3,6 +3,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { DisplayField } from './ActivityHelper'
 import type { FieldDefinition, SpeciesOption } from '../types/observation'
 
+vi.mock('../components/ObservationPhotos', () => ({
+  default: ({ fieldKey }: { fieldKey: string }) => <div data-testid="photo-attachments">{fieldKey}</div>,
+}))
+
 afterEach(cleanup)
 
 const species: SpeciesOption[] = [
@@ -64,18 +68,15 @@ describe('DisplayField', () => {
     expect(onValueChange).toHaveBeenLastCalledWith([{ length: 20 }])
   })
 
-  it('rejects a photo over 5 MB', () => {
-    const { onValueChange } = show({ key: 'photo', label: 'Photo', type: 'photo' })
-    const big = new File([new Uint8Array(5 * 1024 * 1024 + 1)], 'big.jpg', { type: 'image/jpeg' })
-    fireEvent.change(screen.getByLabelText('Photo'), { target: { files: [big] } })
-    expect(screen.getByRole('alert').textContent).toContain('smaller than 5 MB')
-    expect(onValueChange).not.toHaveBeenCalled()
+  it('uses separate attachments for a photo field', () => {
+    show({ key: 'photo', label: 'Photo', type: 'photo' })
+    expect(screen.getByTestId('photo-attachments').textContent).toBe('photo')
   })
 
   it('shows a saved photo and lets it be removed', () => {
     const { onValueChange } = show({ key: 'photo', label: 'Photo', type: 'photo' }, 'data:image/png;base64,AAAA')
-    expect(screen.getByRole('img', { name: 'Photo' })).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: 'Remove photo' }))
+    expect(screen.getByRole('img', { name: 'Previously saved Photo' })).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Remove previously saved photo' }))
     expect(onValueChange).toHaveBeenCalledWith(undefined)
   })
 })
