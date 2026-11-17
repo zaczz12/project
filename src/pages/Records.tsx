@@ -1,7 +1,7 @@
 import ObservationPhotos from '../components/ObservationPhotos'
 import { PhotoObservationContext } from '../helper/photoContext'
 import { useState, useEffect, useMemo } from 'react'
-import { CalendarDays, ChevronDown, ChevronUp, CircleCheck, CirclePlus, CloudAlert, CloudCheck, CloudOff, FilePen, MapPin, NotepadText, Pencil, Trash2, TriangleAlert, Users } from 'lucide-react'
+import { CalendarDays, ChevronDown, ChevronUp, CircleCheck, CirclePlus, CloudAlert, CloudCheck, CloudOff, Download, FilePen, MapPin, NotepadText, Pencil, Trash2, TriangleAlert, Users } from 'lucide-react'
 import { Link, useLocation } from 'react-router-dom'
 import { deleteObservation, getCategories, getObservations, getSites, getStaff, getSpecies } from '../helper/observationsApi'
 import { errorMessage, isNetworkError } from '../helper/api'
@@ -9,6 +9,9 @@ import type { Observation } from '../types/observation'
 import { useAuth } from '../auth/AuthContext'
 import { offlineDb } from '../helper/offlineDb'
 import { seesEveryone, storeServerCopies, syncEvents, syncNow } from '../helper/sync'
+import { categoryVersion } from '../helper/categories'
+import { downloadCsv, exportFilename, observationsToCsv } from '../helper/exportCsv'
+import type { ActivityCategory, SpeciesOption } from '../types/observation'
 
 type LocalObservation = Observation & { syncStatus?: string; baseVersion?: number; deleted?: boolean; lastError?: string }
 
@@ -131,6 +134,7 @@ const [deviceOnly, setDeviceOnly] = useState(false)
   const [startDate, setStartDate] = useState('')
   const [endDate, setEndDate] = useState('')
   const [sortBy, setSortBy] = useState<SortBy>('newest')
+  const [exporting, setExporting] = useState(false)
 
   useEffect(() => {
     const reload = () => setRefresh((count) => count + 1)
@@ -291,6 +295,49 @@ const [deviceOnly, setDeviceOnly] = useState(false)
     setStartDate('')
     setEndDate('')
     setSortBy('newest')
+  }
+
+  // Downloads the records currently shown, so the export matches the filters
+  async function handleExport() {
+    setExporting(true)
+    setError(null)
+    setNotice(null)
+    try {
+      const versionIds = [...new Set(observationsDisplayed.map((obs) => obs.categoryVersionId).filter((id): id is string => !!id))]
+      const versions = new Map<string, ActivityCategory>()
+      await Promise.all(versionIds.map(async (id) => {
+        try {
+          versions.set(id, await categoryVersion(id))
+        } catch {
+          // Reported below, so the missing columns are not a surprise
+        }
+      }))
+      const species: SpeciesOption[] = await getSpecies().catch(() => [])
+      const csv = observationsToCsv(observationsDisplayed, {
+        categoryNames: names.categories,
+        versions,
+        sites: names.sites,
+        staff: names.staff,
+        species,
+      })
+      downloadCsv(exportFilename(), csv)
+
+      const missing = [...new Set(observationsDisplayed
+        .filter((obs) => obs.categoryVersionId && !versions.has(obs.categoryVersionId))
+        .map((obs) => categoryName(obs, names)))]
+      const count = `${observationsDisplayed.length} ${observationsDisplayed.length === 1 ? 'record' : 'records'}`
+      if (missing.length) {
+        setNotice(`Exported ${count}, but the fields for ${missing.join(', ')} could not be loaded, so those columns are missing. Connect to the internet and export again.`)
+        setNoticeIsWarning(true)
+      } else {
+        setNotice(`Exported ${count}.`)
+        setNoticeIsWarning(false)
+      }
+    } catch {
+      setError('The export could not be created. Try again.')
+    } finally {
+      setExporting(false)
+    }
   }
 
   // For when the problem was fixed elsewhere, e.g. an archived site was restored
@@ -477,6 +524,15 @@ const [deviceOnly, setDeviceOnly] = useState(false)
           <div> 
             <button className={secondaryButton} type="button" onClick={clearFilters}>Clear Filters</button>
           </div>
+        </div>
+      )}
+
+      {seesEveryone(user) && observationsDisplayed.length > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p className="text-sm text-[#505c51]">Showing {observationsDisplayed.length} {observationsDisplayed.length === 1 ? 'record' : 'records'}</p>
+          <button type="button" className={secondaryButton} disabled={exporting} onClick={() => void handleExport()}>
+            <Download size={16} aria-hidden="true" />{exporting ? 'Exporting…' : 'Export CSV'}
+          </button>
         </div>
       )}
 
