@@ -109,4 +109,27 @@ describe('observationsToCsv', () => {
     expect(csv).toContain(',-30.0158,')
     expect(csv).toContain('"Kevin B, Mia R"')
   })
+
+  test.each(['=', '+', '-', '@'])('treats notes starting with %s as text, not a formula', (start) => {
+    const [, row] = table(observationsToCsv([observation({ notes: `${start}cmd`, staffIds: ['u1'] })], lookups))
+
+    expect(row[11]).toBe(`'${start}cmd`)
+  })
+
+  test('labels drafts and records still waiting to upload', () => {
+    const [, draft, pending] = table(observationsToCsv([
+      observation({ id: 'draft', status: 'draft', staffIds: ['u1'] }),
+      observation({ id: 'pending', syncStatus: 'pending', staffIds: ['u1'] }),
+    ], lookups))
+
+    expect([draft[2], draft[14]]).toEqual(['Draft', 'Synced'])
+    expect([pending[2], pending[14]]).toEqual(['Complete', 'Pending'])
+  })
+
+  test('an empty selection gives only the column headers', () => {
+    const rows = table(observationsToCsv([], lookups))
+
+    expect(rows).toHaveLength(1)
+    expect(rows[0][0]).toBe('Observation ID')
+  })
 })
