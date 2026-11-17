@@ -608,8 +608,8 @@ const [deviceOnly, setDeviceOnly] = useState(false)
                       <dt className="flex items-center gap-1 text-xs font-semibold text-[#333a32]"><Users size={14} aria-hidden="true" />Staff present</dt><dd>{staffNames}</dd>
                       <dt className="text-xs font-semibold text-[#333a32]">Notes</dt><dd className="whitespace-pre-wrap">{obs.notes || 'None'}</dd>
                       <dt className="text-xs font-semibold text-[#333a32]">Status</dt><dd>{isDraft(obs) ? 'Draft' : 'Complete'}</dd>
-                      <dt className="text-xs font-semibold text-[#333a32]">Created</dt><dd>{formatDateTime(obs.createdAt) ?? '—'}</dd>
-                      <dt className="text-xs font-semibold text-[#333a32]">Last modified</dt><dd>{formatDateTime(obs.updatedAt) ?? '—'}</dd>
+                      <dt className="text-xs font-semibold text-[#333a32]">Created</dt><dd>{formatDateTime(obs.createdAt) ?? 'Not recorded'}</dd>
+                      <dt className="text-xs font-semibold text-[#333a32]">Last modified</dt><dd>{formatDateTime(obs.updatedAt) ?? 'Not recorded'}</dd>
                     </dl></>
                   )}
 
