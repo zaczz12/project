@@ -47,12 +47,22 @@ Tap **Save Draft**. A draft does not need the activity, date, staff or location 
 
 You can still tap **Save Draft** with any of these missing.
 
+### Photos
+
+Every record has a **Photographs** box.
+
+- Tap **Take photo** to use the camera. Tap **Choose from library** to pick one or more photos.
+- The iPad shrinks each photo and keeps it on the iPad straight away, even with no signal. The photo says **Saved on device**.
+- The photos are sent after the record, when the iPad has signal. Then the photo says **Uploaded**. If a photo could not be sent, the app tells you. Tap **Sync now** to try again.
+- To remove a photo, tap the bin on it, then confirm. Do this on the **Edit** page.
+- Photos are shrunk to about 2 MB each. This size is not final.
+
 ## Finding and fixing your records
 
 Open **Records**.
 
 - Use **Search** and the filters to find a record. You can filter by activity, site, staff member, sync status and date.
-- Tap **View details** to see everything in the record.
+- Tap **View details** to see everything in the record, including its photos.
 - Tap **Edit** to fix a record. A draft says **Continue draft**.
 - Tap **Delete** to remove a record. The app asks you to confirm first.
 
@@ -78,7 +88,11 @@ A deleted record is not shown to you again, but the project keeps it safe.
 
 The app sends records by itself when you open it, when signal comes back, and every 2 minutes while there is signal. You can also tap **Sync now**.
 
-Before you log out, check nothing says **Pending**. If something is pending, the app asks you to confirm. Your pending records stay on the iPad and send when you log in again.
+If you log out, or log in as someone else, while records are not sent, the app shows **Unsynchronised records**. It has three buttons:
+
+- **Sync first** sends them now. You need signal.
+- **Continue without syncing** goes ahead. The records stay on the iPad until you log in again.
+- **Cancel** stops you leaving.
 
 Open the app with signal at least every 2 weeks. Do not delete the app from the iPad. Pending records would be lost.
 
@@ -100,9 +114,8 @@ You do not need to do anything.
 
 ## Not available yet
 
-These are built by other team members but are **not merged into the app yet**. Update this section after they are merged.
+This is built by another team member but is **not merged into the app yet**. Update this section after it is merged.
 
-- Photo changes from the latest feedback
 - Exporting records
 
 ## Who to ask

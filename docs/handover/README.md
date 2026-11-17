@@ -37,11 +37,12 @@ Made for the Ngarrangarra-li Walaaybaa Rangers, Dharriwaa Elders Group, Walgett.
 - Maps of where records were made
 - Reports
 - Adding and changing sites and animals inside the app
+- Photos on records
+- A warning before logging out or switching user, with a **Sync first** button
 
 ## Not finished yet
 
 - Exporting records
-- Photo changes from the latest feedback
 
 ---
 

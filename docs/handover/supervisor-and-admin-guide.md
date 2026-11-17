@@ -40,6 +40,10 @@ Resolving a flag does not change any record. It only says you looked.
 
 Open the record. You can see every saved version with who changed it and when. This includes versions that lost a conflict and deleted records. Nobody can change or remove this history, not even through the database.
 
+## Photos
+
+You can see the photos on everyone's records. Rangers only see the photos on their own. Open a record and tap **View details**, or open it with **Edit** to remove a photo.
+
 ## Maps and Reports
 
 You see everyone's records on **Maps** and **Reports**. The staff name is shown on each record in the list. Records with no coordinates are left off the map but still counted in the report.
