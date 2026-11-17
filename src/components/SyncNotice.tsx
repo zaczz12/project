@@ -29,9 +29,10 @@ export default function SyncNotice() {
         <button
           type="button"
           onClick={async () => {
-            dismiss()
-            await logout()
-            navigate('/login', { replace: true })
+            if (await logout()) {
+              dismiss()
+              navigate('/login', { replace: true })
+            }
           }}
           className="ml-auto shrink-0 cursor-pointer rounded-md bg-[#304e34] px-3 py-1 text-white hover:bg-[#243e28]"
         >

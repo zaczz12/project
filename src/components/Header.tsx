@@ -2,7 +2,6 @@
 import { Bird, CircleUserRound, ClipboardCheck, LogOut, MapPinned, Users } from 'lucide-react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
-import { useSync } from '../sync/SyncContext'
 import SyncStatus from './SyncStatus'
 
 const ROLE_LABELS = { ranger: 'Ranger', supervisor: 'Supervisor', administrator: 'Administrator' }
@@ -15,8 +14,6 @@ function greeting(hour = new Date().getHours()) {
 
 export default function Header() {
   const { user, logout } = useAuth()
-  const { pending, failed } = useSync()
-  const unsent = pending + failed
   const navigate = useNavigate()
   const { pathname } = useLocation()
   const [open, setOpen] = useState(false)
@@ -44,10 +41,12 @@ export default function Header() {
   }, [open])
 
   async function handleLogout() {
-    if (unsent && !window.confirm(`${unsent} ${unsent === 1 ? 'observation has' : 'observations have'} not been uploaded yet. They stay on this device and upload when you log in again. Log out anyway?`)) return
     setLoggingOut(true)
-    await logout()
-    navigate('/login', { replace: true })
+    try {
+      if (await logout()) navigate('/login', { replace: true })
+    } finally {
+      setLoggingOut(false)
+    }
   }
 
   return (
