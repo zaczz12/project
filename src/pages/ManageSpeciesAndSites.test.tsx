@@ -176,3 +176,36 @@ test('a site needs both coordinates or neither', async () => {
   expect(await within(form).findByText('Enter both latitude and longitude, or leave both empty.')).toBeDefined()
   expect(sentBody(fetchMock, 'POST', '/api/sites')).toBeUndefined()
 })
+
+test('an administrator can edit, archive and restore a site', async () => {
+  const fetchMock = openPage(admin, '/sites')
+
+  fireEvent.click(await screen.findByRole('button', { name: 'Edit Bird Survey Site 1' }))
+  fireEvent.change(screen.getByLabelText('Name', { selector: '#site-site-1-name' }), { target: { value: 'Bird Site One' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Save changes' }))
+  expect(await screen.findByText('Bird Site One')).toBeDefined()
+  expect(sentBody(fetchMock, 'PATCH', '/api/sites/site-1')).toMatchObject({ name: 'Bird Site One' })
+
+  fireEvent.click(screen.getByRole('button', { name: 'Archive Bird Site One' }))
+  await waitFor(() => expect(screen.queryByRole('button', { name: 'Archive Bird Site One' })).toBeNull())
+  fireEvent.click(screen.getByLabelText('Show archived'))
+  fireEvent.click(await screen.findByRole('button', { name: 'Restore Bird Site One' }))
+  expect(await screen.findByRole('button', { name: 'Archive Bird Site One' })).toBeDefined()
+})
+
+test('the add site form fills in coordinates from the device, and says when it cannot', async () => {
+  const getCurrentPosition = vi.fn()
+  vi.stubGlobal('navigator', { ...navigator, geolocation: { getCurrentPosition } })
+  openPage(admin, '/sites')
+  await screen.findByText('Bird Survey Site 1')
+  const form = screen.getByRole('region', { name: 'Add a monitoring site' })
+
+  getCurrentPosition.mockImplementationOnce((ok: PositionCallback) => ok({ coords: { latitude: -30.5, longitude: 148.25 } } as GeolocationPosition))
+  fireEvent.click(within(form).getByRole('button', { name: 'Use my current location' }))
+  await waitFor(() => expect((within(form).getByLabelText('Latitude (optional)') as HTMLInputElement).value).toBe('-30.500000'))
+  expect((within(form).getByLabelText('Longitude (optional)') as HTMLInputElement).value).toBe('148.250000')
+
+  getCurrentPosition.mockImplementationOnce((_ok: PositionCallback, fail: PositionErrorCallback) => fail({} as GeolocationPositionError))
+  fireEvent.click(within(form).getByRole('button', { name: 'Use my current location' }))
+  expect(await within(form).findByText(/Could not get your location/)).toBeDefined()
+})
