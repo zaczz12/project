@@ -30,7 +30,7 @@
 
 **Why:** a Supervisor can see who changed a record, and when.
 
-## Rangers can make new kinds of record
+## Supervisors and Administrators can make new kinds of record
 
 **Why:** you do not need a computer expert to add a new survey or new questions.
 
