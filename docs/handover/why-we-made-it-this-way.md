@@ -30,7 +30,7 @@
 
 **Why:** a Supervisor can see who changed a record, and when.
 
-## Rangers can make new kinds of record
+## Supervisors and Administrators can make new kinds of record
 
 **Why:** you do not need a computer expert to add a new survey or new questions.
 
@@ -42,11 +42,11 @@
 
 **Watch out:** a password that is guessed is not slowed down. Use long passwords, and ask an Administrator to give a new one if it is forgotten. Remove accounts of people who have left.
 
-## Photos are saved inside the record
+## Photos are kept on the iPad first, then sent on their own
 
-**Why:** a photo taken with no signal is kept with its record on the iPad and sent with it. It was the simplest way to make that work.
+**Why:** a photo taken with no signal is shrunk and kept on the iPad. It is sent after its record, so a big photo never stops a record being sent. The images go in private storage, away from the records.
 
-**Watch out:** each photo can be up to 5 MB, and many photos make the main store grow quickly. Moving photos to their own storage is on the list of things to do.
+**Watch out:** photos are shrunk to about 2 MB, and that limit is not final. The nightly backup does not include the photo files.
 
 ## The main store is in Australia
 
@@ -63,6 +63,6 @@
 - **IDs made on the device:** records made offline need a fixed ID straight away, and uploading twice is safe.
 - **Conflicts:** the last edit wins and the losing edit is kept and flagged. No automatic merging.
 - **Common fields as columns, activity fields as JSON:** new forms need no database change. Forms are versioned and never edited in place.
-- **Photos as data URLs in `observations.data`:** works offline with no extra service. The cost is large rows (up to 5 MB each) and slow lists. Moving them to Supabase Storage, with the `photos` table already in place, is the recommended next step.
+- **Photos in a private Supabase Storage bucket:** one JPEG per upload, kept out of the record rows so lists stay fast. Only the API reads the bucket, after checking who is asking. The images are not in the nightly database backup.
 - **Soft delete only.** History can only be added to, never changed (enforced by a database trigger).
 - **Vercel and Supabase free plans:** no servers to look after. The free Supabase plan has no backups, hence the nightly CI backup. It also pauses projects that aren't used.

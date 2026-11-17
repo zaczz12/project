@@ -59,10 +59,12 @@ test('shows sites and observations as markers and in the list', async () => {
   openPage('/maps')
 
   expect(await screen.findByRole('heading', { name: 'Maps & Locations' })).toBeDefined()
-  expect(await screen.findByTitle('Bird Survey')).toBeDefined()
+  // The markers are drawn after sign in and the map request finish, and the first render also loads
+  // Leaflet. This text only appears once the data is in, so wait for it, then the markers are there.
+  expect(await screen.findByText(/2 without coordinates not shown/, {}, { timeout: 5000 })).toBeDefined()
+  expect(screen.getByTitle('Bird Survey')).toBeDefined()
   expect(screen.getByTitle('Bird Survey Site 1')).toBeDefined()
   expect(screen.getByRole('link', { name: /Bird Survey.*Bird Survey Site 1/ }).getAttribute('href')).toBe('/observations/obs-1/edit')
-  expect(screen.getByText(/2 without coordinates not shown/)).toBeDefined()
 })
 
 test('says the map cannot load offline and still shows the rest of the page', async () => {

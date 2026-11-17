@@ -12,9 +12,11 @@ Made for the Ngarrangarra-li Walaaybaa Rangers, Dharriwaa Elders Group, Walgett.
 ## Read these pages
 
 1. [How it works](how-it-works.md)
-2. [Why we made it this way](why-we-made-it-this-way.md)
-3. [Looking after the app](looking-after-the-app.md)
-4. [Things still to do](things-still-to-do.md)
+2. [Ranger guide](ranger-guide.md)
+3. [Supervisor and Administrator guide](supervisor-and-admin-guide.md)
+4. [Why we made it this way](why-we-made-it-this-way.md)
+5. [Looking after the app](looking-after-the-app.md)
+6. [Things still to do](things-still-to-do.md)
 
 ## Who can do what
 
@@ -35,12 +37,12 @@ Made for the Ngarrangarra-li Walaaybaa Rangers, Dharriwaa Elders Group, Walgett.
 - Maps of where records were made
 - Reports
 - Adding and changing sites and animals inside the app
+- Photos on records
+- A warning before logging out or switching user, with a **Sync first** button
 
 ## Not finished yet
 
 - Exporting records
-- Photo changes from the latest feedback
-- A warning before logging out with records not yet sent
 
 ---
 

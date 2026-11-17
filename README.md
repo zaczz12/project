@@ -283,7 +283,7 @@ The schema is defined in `server/db/schema.ts`. Column names are camelCase in Ty
 | `category_versions` | The field definitions for each category, as JSON. A new version is added on every change |
 | `observations` | Field observations: date and time, location, notes, and category specific values in `data` |
 | `observation_staff` | Staff present for each observation |
-| `photos` | Photo records. The images themselves will be stored in Supabase Storage |
+| `photos` | Photo records. The images themselves are stored in Supabase Storage |
 | `sessions` | Login sessions: the user, a SHA-256 hash of the session token, and when it expires |
 | `observation_history` | A copy of each observation every time it is saved, with who changed it and the version. Append only |
 | `review_flags` | Sync conflicts and possible duplicates waiting for a supervisor, and who resolved them |
@@ -341,7 +341,7 @@ The database is backed up every night by GitLab CI (W18DAPPLE-43). Supabase's fr
 | | |
 | --- | --- |
 | How often | Daily, from a pipeline schedule on `main` |
-| What | Everything in our `public` schema (all tables and data) and the `drizzle` migration history. Supabase's own internal schemas are left out |
+| What | Everything in our `public` schema (all tables and data) and the `drizzle` migration history. Supabase's own internal schemas are left out. Photo image files live in Supabase Storage, so they are **not** in this backup |
 | Format | A `pg_dump` custom format file, `ranger-db-<date>T<time>Z.dump` (UTC) |
 | Where | Kept as a GitLab job artifact, on UNSW's GitLab servers, separate from Supabase |
 | How long | Each backup expires after 8 days, so at least 7 daily backups always exist |
@@ -384,7 +384,8 @@ To recover the live database after data loss, first restore into a new project a
 
 | Date | Backup used | Restored into | Result |
 | --- | --- | --- | --- |
-| Not yet done | | | |
+| 17 Nov 2026 | Made with the exact `pg_dump` command from the `backup` CI job, on a local database with the 5 migrations and the sample data, plus history and review flag rows | A second empty local Postgres 17 database, with the restore steps above | Passed. All 12 tables (including `drizzle.__drizzle_migrations`) have the same row counts and contents. The only error was the expected `schema "public" already exists`. The history table still refuses UPDATE and DELETE after the restore |
+| Still to do | A real nightly backup downloaded from GitLab | A second Supabase project | Not tested. Do this once the schedule is switched on |
 
 ## Authentication
 
@@ -509,7 +510,7 @@ Environment variables for deployments are set in Vercel (Project Settings > Envi
 | Hosting | Vercel, functions in the Sydney region (`syd1`) | In use |
 | Database | Supabase Postgres, Sydney region | In use |
 | Database access and migrations | Drizzle | In use |
-| Photo storage | Supabase Storage, Sydney region | Planned |
+| Photo storage | Supabase Storage, Sydney region | In use once the photo branch is merged |
 | Offline storage on the device | IndexedDB through Dexie | Planned |
 | Offline app loading | Service worker through `vite-plugin-pwa` | Planned |
 | Tests | Vitest | In use |

@@ -19,14 +19,12 @@
 ## Not finished yet
 
 - Exporting records
-- Photo changes from the latest feedback
-- A warning before logging out with records not yet sent
 
 ## Things to know
 
 - Records that say **Pending** are only on the iPad. If the iPad is lost, they are lost.
 - Check the iPad clock is right. Records use the iPad's time.
-- Photos can be up to 5 MB each.
+- Photos are shrunk on the iPad to about 2 MB each. This limit is not final. It was set before the field test results were available.
 
 ## Who to ask
 
@@ -47,14 +45,15 @@
 - Move the code from UNSW GitLab to a repository the client owns. The UNSW repository will not stay available after the course.
 - Transfer the Supabase and Vercel projects to the client. After the transfer, change the database password and update `DATABASE_URL`.
 - Remove student members once the client has access.
+- Photos need three settings in Vercel and `.env`: `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` and optionally `SUPABASE_PHOTO_BUCKET`. Add them, then apply the migration that creates the bucket (`npm run db:migrate`). Keep the service key private. It lets the server read every photo.
 
 **Known limits**
-- Photos are stored as data URLs inside `observations.data`. Moving them to Supabase Storage is recommended; the `photos` table is already there.
+- Photos are JPEG files in a private Supabase Storage bucket, `observation-photos`. They are shrunk to 2 MB and 2048 pixels on the iPad. These limits are provisional (`shared/photos.ts`, and the bucket limit in migration `0005`). Change both together once the real figures are known.
+- The nightly backup does **not** include the photo files. It saves the database, so it keeps the list of photos but not the images. Back up the `observation-photos` bucket separately before real photos go in.
+- Photos saved before this change are still inside `observations.data` as data URLs. They still show, and are kept when the record is edited.
 - There is no password reset by email and no account lockout (removed at the client's request).
 - Deployment is not in CI yet.
-- A backup restore has not been tested yet. Encrypt backups before real data goes in.
+- The backup and restore steps have been tested on a local database (17 Nov 2026). A real nightly backup has not yet been restored into a second Supabase project. Do that once the schedule is on. Encrypt backups before real data goes in.
 
 **Unmerged branches**
-- `carlson_feat/photo_observation`
-- `carlson_feat/switch_user`
 - `vatsal_feat/export`

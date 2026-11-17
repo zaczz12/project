@@ -26,18 +26,20 @@
 
 Their old records stay.
 
-## Adding a new kind of record
+## Adding a new kind of record (Supervisors and Administrators)
 
 1. Tap **New Observation**.
-2. Tap **Create category**.
+2. Tap **+ Create category**.
 3. Add your questions.
 
 ## Checking records (Supervisors)
 
-1. Open the list of records to check.
-2. Look at each one.
+1. Tap your picture, then **Review flagged observations**.
+2. Tap each one and look at the two versions side by side.
 3. Fix or delete the record if needed.
-4. Mark it as checked.
+4. Tap **Mark as resolved**.
+
+The [Supervisor and Administrator guide](supervisor-and-admin-guide.md) has more.
 
 ## If something goes wrong
 
