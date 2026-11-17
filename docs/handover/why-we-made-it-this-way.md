@@ -65,4 +65,5 @@
 - **Common fields as columns, activity fields as JSON:** new forms need no database change. Forms are versioned and never edited in place.
 - **Photos in a private Supabase Storage bucket:** one JPEG per upload, kept out of the record rows so lists stay fast. Only the API reads the bucket, after checking who is asking. The images are not in the nightly database backup.
 - **Soft delete only.** History can only be added to, never changed (enforced by a database trigger).
+- **It also runs in Docker:** the same code runs in a container (`Dockerfile`, `docker-compose.yml`), so the app is not tied to Vercel and a new developer can run all of it with one command. The live app does not use Docker. Hosting it yourselves this way would mean looking after a server, HTTPS, updates and backups, which Vercel and Supabase do now. Photos would also need somewhere new to be stored.
 - **Vercel and Supabase free plans:** no servers to look after. The free Supabase plan has no backups, hence the nightly CI backup. It also pauses projects that aren't used.

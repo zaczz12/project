@@ -16,6 +16,7 @@ For your IT helper, or any developer looking after the app after handover. This 
 | What you need installed, and first-time setup | [Project README, Getting started](../../README.md#getting-started) |
 | Settings the app needs (`DATABASE_URL` and others) | [Project README, Environment variables](../../README.md#environment-variables) |
 | Run the app on your own computer | [Project README, Running locally](../../README.md#running-locally), and "Run it locally" in [Looking after the app](looking-after-the-app.md) |
+| Run the app in Docker, with its own database and sample records | [Project README, Running with Docker](../../README.md#running-with-docker), and "Run it with Docker" in [Looking after the app](looking-after-the-app.md) |
 | Make the first administrator | "First administrator" in [Looking after the app](looking-after-the-app.md) |
 | Check the app is up (`/api/health`) | "Check it is up" in [Looking after the app](looking-after-the-app.md) |
 | Which services are used | "Services used" in [Looking after the app](looking-after-the-app.md) |

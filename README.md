@@ -72,6 +72,38 @@ Quick checks:
 - http://localhost:3000/api/health should return `{"status":"ok"}` (API is running)
 - http://localhost:3000/api/health/db should return `{"database":"ok"}` (API can reach the database, needs `.env`)
 
+### Running with Docker
+
+This runs the whole app in containers with its own database, so it needs Docker and nothing else: no Node, no `.env` and no Supabase access.
+
+```bash
+docker compose up --build
+```
+
+Then open http://localhost:3000. The first start creates the tables, three demo accounts and the sample data:
+
+| Username | Password | Role |
+| --- | --- | --- |
+| `admin1` | `turtle nest site` | Administrator |
+| `supervisor1` | `emu creek camp` | Supervisor |
+| `carlson` | `brolga river` | Ranger |
+
+What it starts:
+
+- `db`: Postgres 17, with its data in the `db-data` volume so it is still there after a restart. `docker compose down -v` deletes it and starts again from empty.
+- `app`: the API and the built frontend on one port, from `server/serve.ts`. On every start it applies any new migrations and loads the sample data, which is safe to repeat.
+
+Photos do not work in this setup. The image files are kept in Supabase Storage, which the containers are not connected to, so attaching a photo saves it on the device and the upload waits. Everything else works.
+
+`docker compose` never touches the shared Supabase database. The database addresses are written into `docker-compose.yml` and your `.env` is not copied into the image.
+
+To run the image against Supabase instead (for example to host the app somewhere other than Vercel), build it and pass the real settings in. No migrations or sample data are applied this way:
+
+```bash
+docker build -t ranger-field-data .
+docker run --env-file .env -p 3000:3000 ranger-field-data
+```
+
 ## Project structure
 
 ```
@@ -79,6 +111,7 @@ src/          React frontend
 server/       Backend code
   app.ts      Builds the Hono app and mounts the routes, all under /api
   dev.ts      Starts the API locally on port 3000 (development only)
+  serve.ts    Serves the API and the built frontend together. Used by the Docker image
   errors.ts     Errors thrown by services, and the handler that turns them into JSON responses
   controllers/  HTTP routes: read the request, call a service, send the response
   services/     Business rules (e.g. login and sessions), no HTTP or SQL
@@ -100,6 +133,7 @@ server/       Backend code
 api/
   index.ts    Vercel entry point, just exports the app from server/app.ts
 public/       Static files served as is
+docker/       Start up script for the Docker image, and setup for its Postgres
 ```
 
 Backend files import each other with a `.js` extension (for example `import app from './app.js'`) even though the files are `.ts`. This is how Node handles ES modules and it is needed for the code to run on Vercel.
@@ -539,6 +573,7 @@ The API runs in two ways using the same app:
 ```
 Vercel:      api/index.ts  -->  server/app.ts
 Local dev:   server/dev.ts -->  server/app.ts
+Docker:      server/serve.ts -->  server/app.ts, plus the files in dist/
 ```
 
 This means team members can develop and test the API locally without needing a Vercel account.
