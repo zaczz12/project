@@ -23,6 +23,14 @@ function speciesIn(fields: Field[], data: Record<string, unknown>, found: Map<st
   }
 }
 
+// The species recorded in one observation, as saved in the form: an ID, or a name typed in
+// before the species was added
+export function speciesRecorded(fields: Field[], data: Record<string, unknown>) {
+  const found = new Map<string, number>()
+  speciesIn(fields, data, found)
+  return [...found.keys()]
+}
+
 // names maps species IDs to names. Names typed in before a species was added are kept as typed.
 export function tallySpecies(
   observations: { fields: Field[] | undefined; data: Record<string, unknown> }[],

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Bird, CircleCheck, Pencil, Plus, TriangleAlert } from 'lucide-react'
+import { Link } from 'react-router-dom'
 import {
   badgeStyle,
   dangerButton,
@@ -12,6 +13,7 @@ import {
 } from '../components/manageStyles'
 import { errorMessage } from '../helper/api'
 import {
+  GROUP_LABELS,
   addSpecies,
   listAllSpecies,
   updateSpecies,
@@ -21,7 +23,6 @@ import {
   type SpeciesGroup,
 } from '../helper/referenceApi'
 
-const GROUP_LABELS: Record<SpeciesGroup, string> = { bird: 'Bird', turtle: 'Turtle', other: 'Other' }
 const GROUPS = Object.keys(GROUP_LABELS) as SpeciesGroup[]
 
 function formatDate(value: string) {
@@ -246,7 +247,8 @@ export default function ManageSpecies() {
       </div>
       <p className="text-[#5f5f63]">
         These are the species Rangers choose from when recording observations. Archived species are no longer offered,
-        but observations that used them keep them.
+        but observations that used them keep them.{' '}
+        <Link to="/species/directory" className="font-semibold text-[#36553a] underline">See how often each species has been recorded</Link>.
       </p>
 
       {error && <p role="alert" className="font-semibold text-[#a3261c]">{error}</p>}

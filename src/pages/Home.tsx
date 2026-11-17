@@ -7,7 +7,7 @@ import { seesEveryone } from '../helper/sync'
 const actions = [
   { to: '/records', label: 'View Records', icon: NotepadText },
   { to: '/maps', label: 'Maps & Locations', icon: MapPin },
-  { to: null, label: 'Species Directory', icon: Eye },
+  { to: '/species/directory', label: 'Species Directory', icon: Eye, everyoneOnly: true },
   { to: '/report', label: 'Reports', icon: ChartColumnIncreasing },
 ]
 
@@ -26,10 +26,10 @@ export default function Home() {
       <section aria-labelledby="quick-actions-heading">
         <h2 id="quick-actions-heading" className="mb-5 text-2xl font-semibold">Quick actions</h2>
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-4 sm:gap-8">
-          {actions.map(({ to, label, icon: Icon }) => {
+          {actions.filter((action) => !action.everyoneOnly || seesEveryone(user)).map(({ to, label, icon: Icon }) => {
             const content = <><Icon size={38} strokeWidth={2} aria-hidden="true" /><span className="max-w-28">{label}</span></>
             const classes = 'flex min-h-32 flex-col items-center justify-center gap-3 rounded-lg bg-[#d7ddd6] p-4 text-center font-semibold text-[#304e34]'
-            return to ? <Link key={label} to={to} className={`${classes} transition hover:bg-[#c3cfc2] focus-visible:outline-3 focus-visible:outline-[#55735a]`}>{content}</Link> : <div key={label} className={`${classes} opacity-60`}>{content}<span className="text-xs font-normal">Coming soon</span></div>
+            return <Link key={label} to={to} className={`${classes} transition hover:bg-[#c3cfc2] focus-visible:outline-3 focus-visible:outline-[#55735a]`}>{content}</Link>
           })}
         </div>
       </section>

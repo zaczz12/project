@@ -1,4 +1,5 @@
 import { apiRequest } from './api'
+import type { SpeciesOption } from '../types/observation'
 
 export type DashboardPeriod = 7 | 30 | 90 | 365
 
@@ -32,3 +33,9 @@ export type DashboardSummary = {
 
 export const getDashboard = (days: DashboardPeriod) =>
   apiRequest<DashboardSummary>(`/dashboard?days=${days}`)
+
+// observations: complete observations the species has been recorded in, over all time
+export type DirectorySpecies = Required<SpeciesOption> & { isActive: boolean; observations: number }
+
+// Supervisors and administrators only
+export const getSpeciesDirectory = () => apiRequest<DirectorySpecies[]>('/dashboard/species')
