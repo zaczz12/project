@@ -384,7 +384,8 @@ To recover the live database after data loss, first restore into a new project a
 
 | Date | Backup used | Restored into | Result |
 | --- | --- | --- | --- |
-| Not yet done | | | |
+| 17 Nov 2026 | Made with the exact `pg_dump` command from the `backup` CI job, on a local database with the 5 migrations and the sample data, plus history and review flag rows | A second empty local Postgres 17 database, with the restore steps above | Passed. All 12 tables (including `drizzle.__drizzle_migrations`) have the same row counts and contents. The only error was the expected `schema "public" already exists`. The history table still refuses UPDATE and DELETE after the restore |
+| Still to do | A real nightly backup downloaded from GitLab | A second Supabase project | Not tested. Do this once the schedule is switched on |
 
 ## Authentication
 
