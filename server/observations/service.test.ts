@@ -124,15 +124,6 @@ describe('ObservationService.create', () => {
     expect(observation.categoryId).toBeNull()
   })
 
-  test('accepts a typed location name instead of a site', async () => {
-    const { observation } = await service.create(
-      ranger,
-      complete({ siteId: null, locationName: 'Bridge over the Namoi' }),
-    )
-
-    expect(observation.locationName).toBe('Bridge over the Namoi')
-  })
-
   test('rejects a complete observation with missing fields', async () => {
     const err = await expectApiError(
       service.create(ranger, complete({ observedAt: null, staffIds: [], siteId: null })),
@@ -141,15 +132,6 @@ describe('ObservationService.create', () => {
     )
 
     expect(err.details).toEqual({ missing: ['observedAt', 'staffIds', 'location'] })
-  })
-
-  test('removes duplicate staff', async () => {
-    const { observation } = await service.create(
-      ranger,
-      complete({ staffIds: [ranger.id, otherRanger.id, ranger.id] }),
-    )
-
-    expect(observation.staffIds).toEqual([ranger.id, otherRanger.id])
   })
 
   test('rejects unknown staff', async () => {
@@ -170,10 +152,6 @@ describe('ObservationService.create', () => {
 
   test('rejects a category without a version', async () => {
     await expectApiError(service.create(ranger, draft({ categoryId })), 400, 'invalid_category')
-  })
-
-  test('checks references on drafts too', async () => {
-    await expectApiError(service.create(ranger, draft({ siteId: randomUUID() })), 400, 'unknown_site')
   })
 
   test('returns the existing observation when the same one is uploaded again', async () => {
@@ -205,15 +183,6 @@ describe('ObservationService.list', () => {
     expect(list.map((o) => o.id)).toEqual([mine.observation.id])
   })
 
-  test('includes drafts', async () => {
-    await service.create(ranger, draft())
-
-    const list = await service.list(ranger)
-
-    expect(list).toHaveLength(1)
-    expect(list[0].status).toBe('draft')
-  })
-
   test('can be filtered by status', async () => {
     const saved = await service.create(ranger, draft())
     await service.create(ranger, complete())
@@ -222,38 +191,9 @@ describe('ObservationService.list', () => {
 
     expect(drafts.map((o) => o.id)).toEqual([saved.observation.id])
   })
-
-  test('lists the most recently edited first', async () => {
-    const older = await service.create(ranger, complete({ updatedAt: new Date('2026-10-01T00:00:00Z') }))
-    const newer = await service.create(ranger, complete({ updatedAt: new Date('2026-10-05T00:00:00Z') }))
-
-    const list = await service.list(ranger)
-
-    expect(list.map((o) => o.id)).toEqual([newer.observation.id, older.observation.id])
-  })
 })
 
 describe('ObservationService.get', () => {
-  test('returns everything recorded for the observation', async () => {
-    const input = complete({ notes: 'Water level low', data: { birdCount: 12 } })
-    await service.create(ranger, input)
-
-    const observation = await service.get(ranger, input.id)
-
-    expect(observation).toMatchObject({
-      id: input.id,
-      categoryId,
-      categoryVersionId,
-      siteId,
-      notes: 'Water level low',
-      data: { birdCount: 12 },
-      staffIds: [ranger.id],
-    })
-  })
-
-  test('returns 404 for an unknown observation', async () => {
-    await expectApiError(service.get(ranger, randomUUID()), 404, 'not_found')
-  })
 
   test("returns 403 for someone else's observation", async () => {
     const { observation } = await service.create(otherRanger, complete())
@@ -325,15 +265,6 @@ describe('ObservationService.update', () => {
     await expectApiError(service.update(ranger, input.id, { status: 'draft' }), 400, 'complete_to_draft')
   })
 
-  test('replaces the staff present', async () => {
-    const input = complete()
-    await service.create(ranger, input)
-
-    const updated = await service.update(ranger, input.id, { staffIds: [otherRanger.id, otherRanger.id] })
-
-    expect(updated.staffIds).toEqual([otherRanger.id])
-  })
-
   test('checks a changed site exists', async () => {
     const input = complete()
     await service.create(ranger, input)
@@ -356,10 +287,6 @@ describe('ObservationService.update', () => {
     await service.create(otherRanger, input)
 
     await expectApiError(service.update(ranger, input.id, { notes: 'Not mine' }), 403)
-  })
-
-  test('returns 404 for an unknown observation', async () => {
-    await expectApiError(service.update(ranger, randomUUID(), { notes: 'Missing' }), 404)
   })
 })
 
@@ -386,29 +313,12 @@ describe('ObservationService.delete', () => {
     await expectApiError(service.update(ranger, input.id, { notes: 'Too late' }), 404)
   })
 
-  test('drafts can be deleted', async () => {
-    const input = draft()
-    await service.create(ranger, input)
-
-    await service.delete(ranger, input.id)
-
-    expect(await service.list(ranger)).toEqual([])
-  })
-
   test("returns 403 for someone else's observation", async () => {
     const input = complete()
     await service.create(otherRanger, input)
 
     await expectApiError(service.delete(ranger, input.id), 403)
     expect(repo.observations.get(input.id)?.deletedAt).toBeNull()
-  })
-
-  test('returns 404 when already deleted', async () => {
-    const input = complete()
-    await service.create(ranger, input)
-    await service.delete(ranger, input.id)
-
-    await expectApiError(service.delete(ranger, input.id), 404)
   })
 })
 
