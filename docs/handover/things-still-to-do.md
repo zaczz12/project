@@ -20,7 +20,6 @@
 
 - Exporting records
 - Photo changes from the latest feedback
-- A warning before logging out with records not yet sent
 
 ## Things to know
 
@@ -52,7 +51,7 @@
 - Photos are stored as data URLs inside `observations.data`. Moving them to Supabase Storage is recommended; the `photos` table is already there.
 - There is no password reset by email and no account lockout (removed at the client's request).
 - Deployment is not in CI yet.
-- A backup restore has not been tested yet. Encrypt backups before real data goes in.
+- The backup and restore steps have been tested on a local database (17 Nov 2026). A real nightly backup has not yet been restored into a second Supabase project. Do that once the schedule is on. Encrypt backups before real data goes in.
 
 **Unmerged branches**
 - `carlson_feat/photo_observation`
