@@ -1,9 +1,7 @@
 # check: runs on every push to any branch.
 # backup, backup-photos: run only from the nightly pipeline schedule (see "Backups and restore" in the README).
-# deploy: production only after check passes on a push to main (W18DAPPLE-42).
 stages:
   - check
-  - deploy
   - backup
 
 check:
@@ -22,29 +20,6 @@ check:
     - npm run lint
     - npm run test:coverage
     - npm run build
-
-deploy_production:
-  stage: deploy
-  image: node:24
-  needs:
-    - check
-  # Only runs when the three Vercel variables exist, so a pipeline without them still passes
-  # (and nothing is deployed) instead of failing.
-  rules:
-    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == "main" && $VERCEL_TOKEN && $VERCEL_ORG_ID && $VERCEL_PROJECT_ID'
-      when: on_success
-  environment:
-    name: production
-    url: https://ranger-field-data.vercel.app
-  resource_group: production
-  script:
-    - |
-      if [ -z "$VERCEL_TOKEN" ] || [ -z "$VERCEL_ORG_ID" ] || [ -z "$VERCEL_PROJECT_ID" ]; then
-        echo "Set VERCEL_TOKEN, VERCEL_ORG_ID and VERCEL_PROJECT_ID in GitLab Settings > CI/CD > Variables."
-        exit 1
-      fi
-    # Upload this pipeline's checked commit; Vercel builds the frontend and API.
-    - npx --yes vercel@latest deploy --prod --yes --token="$VERCEL_TOKEN"
 
 # Daily database backup (W18DAPPLE-43). Needs the masked, protected CI/CD variable
 # MIGRATION_DATABASE_URL (Supabase session pooler, port 5432), so the schedule must run on main.
