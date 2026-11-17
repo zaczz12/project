@@ -31,3 +31,6 @@ dist-ssr
 
 # Vercel
 .vercel
+
+# Local runs of the backup scripts
+backups

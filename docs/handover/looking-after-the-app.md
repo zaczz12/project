@@ -65,4 +65,4 @@ Call your IT helper. Do not delete the app from the iPad. Records that say **Pen
 
 **Schema changes:** edit `server/db/schema.ts`, then run `npm run db:generate` and then `npm run db:migrate`. Never edit an applied migration. For changes on the device, add a new version in `src/helper/offlineDb.ts`.
 
-**Backups:** these are built but need switching on. Add `MIGRATION_DATABASE_URL` as a masked, protected CI variable. Then add a pipeline schedule (`0 2 * * *`, Sydney, `main`). Do one test restore. Backups hold password hashes, so keep them private. Full steps: [README, Backups and restore](../../README.md#backups-and-restore).
+**Backups:** these are built but need switching on. Add `MIGRATION_DATABASE_URL`, `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` as masked, protected CI variables. Then add a pipeline schedule (`0 2 * * *`, Sydney, `main`). Do one test restore. Backups hold password hashes, so keep them private. Full steps: [README, Backups and restore](../../README.md#backups-and-restore).

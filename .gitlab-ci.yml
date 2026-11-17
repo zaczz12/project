@@ -1,5 +1,5 @@
 # check: runs on every push to any branch.
-# backup: runs only from the nightly pipeline schedule (see "Backups and restore" in the README).
+# backup, backup-photos: run only from the nightly pipeline schedule (see "Backups and restore" in the README).
 # deploy: production only after check passes on a push to main (W18DAPPLE-42).
 stages:
   - check
@@ -70,4 +70,20 @@ backup:
     paths:
       - backups/
     # A little over 7 days, so at least 7 daily backups are always kept
+    expire_in: 8 days
+
+# Daily copy of the photo files, which live in Supabase Storage and not in the database.
+# Also needs SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY (masked, protected).
+backup-photos:
+  stage: backup
+  image: postgres:17-alpine
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "schedule"
+  script:
+    - apk add --no-cache curl
+    - sh server/scripts/backup-photos.sh
+  artifacts:
+    name: "photo-backup-$CI_PIPELINE_ID"
+    paths:
+      - backups/
     expire_in: 8 days
