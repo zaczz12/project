@@ -4,7 +4,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from './api'
 import { offlineDb, type offlineObservation } from './offlineDb'
 import { storeServerCopies, syncNow } from './sync'
-import { createObservation, deleteObservation, getObservations, getSpecies, updateObservation } from './observationsApi'
+import { createObservation, createSpecies, deleteObservation, getObservations, getSpecies, updateObservation } from './observationsApi'
+import { uploadPhotos } from './photos'
 import type { Observation } from '../types/observation'
 
 vi.mock('./observationsApi', () => ({
@@ -15,6 +16,8 @@ vi.mock('./observationsApi', () => ({
   getSpecies: vi.fn(),
   createSpecies: vi.fn(),
 }))
+
+vi.mock('./photos', () => ({ uploadPhotos: vi.fn() }))
 
 const user = { id: 'ranger-1' }
 
@@ -51,6 +54,8 @@ const serverCopy = (obs: offlineObservation, extra: Partial<Observation> = {}): 
 beforeEach(async () => {
   vi.resetAllMocks()
   await offlineDb.observations.clear()
+  await offlineDb.categories.clear()
+  await offlineDb.photos.clear()
   vi.mocked(getObservations).mockResolvedValue([])
   vi.mocked(getSpecies).mockResolvedValue([])
 })
@@ -121,6 +126,56 @@ describe('syncNow', () => {
 
     expect(deleteObservation).not.toHaveBeenCalled()
     expect(await offlineDb.observations.count()).toBe(0)
+  })
+})
+
+describe('syncNow with categories, species and photos', () => {
+  const category = (extra = {}) => ({
+    id: 'cat-1', categoryVersionId: 'ver-1', version: 1, name: 'Bird Survey', description: null, isBuiltIn: false,
+    fields: [
+      { key: 'main', label: 'Species', type: 'species' },
+      { key: 'birds', label: 'Birds', type: 'group', fields: [{ key: 'species', label: 'Species', type: 'species' }] },
+    ],
+    ...extra,
+  }) as never
+
+  it('replaces species typed in offline with their IDs, adding the ones that do not exist yet', async () => {
+    await offlineDb.categories.add(category())
+    const obs = record({ categoryId: 'cat-1', categoryVersionId: 'ver-1', data: { main: 'galah', birds: [{ species: 'Emu' }, null] } })
+    await offlineDb.observations.add(obs)
+    vi.mocked(getSpecies).mockResolvedValue([{ id: 's-galah', commonName: 'Galah', group: 'bird', scientificName: null }])
+    vi.mocked(createSpecies).mockResolvedValue({ id: 's-emu', commonName: 'Emu', group: 'bird', scientificName: null })
+    vi.mocked(createObservation).mockResolvedValue(serverCopy(obs, { version: 1 }))
+
+    expect(await syncNow(user)).toMatchObject({ synced: 1, failed: 0 })
+    expect(createSpecies).toHaveBeenCalledOnce()
+    expect(createObservation).toHaveBeenCalledWith(
+      expect.objectContaining({ data: { main: 's-galah', birds: [{ species: 's-emu' }, null] } }),
+    )
+  })
+
+  it('fails a record whose new category could not be uploaded, without calling the server for it', async () => {
+    await offlineDb.categories.add(category({ pending: true, lastError: 'That name is already used' }))
+    await offlineDb.observations.add(record({ categoryId: 'cat-1', categoryVersionId: 'ver-1' }))
+
+    expect(await syncNow(user)).toMatchObject({ failed: 1, synced: 0 })
+    expect(await offlineDb.observations.get('obs-1')).toMatchObject({
+      syncStatus: 'failed',
+      lastError: 'The activity category could not be uploaded. That name is already used',
+    })
+    expect(createObservation).not.toHaveBeenCalled()
+  })
+
+  it('uploads photos still pending for a sent record, and counts a photo that fails', async () => {
+    const photo = (id: string, observationId: string) => ({ id, observationId, ownerId: user.id, fieldKey: null, blob: new Blob(['x']), pending: true })
+    await offlineDb.observations.bulkAdd([record({ id: 'good', syncStatus: 'synced' }), record({ id: 'bad', syncStatus: 'synced' })])
+    await offlineDb.photos.bulkAdd([photo('p1', 'good'), photo('p2', 'bad')])
+    vi.mocked(uploadPhotos).mockImplementation(async (id: string) => {
+      if (id === 'bad') throw new ApiError('Photo too large', 413)
+    })
+
+    expect(await syncNow(user)).toMatchObject({ failed: 1, synced: 0 })
+    expect(uploadPhotos).toHaveBeenCalledTimes(2)
   })
 })
 
