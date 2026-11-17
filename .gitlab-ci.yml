@@ -28,8 +28,10 @@ deploy_production:
   image: node:24
   needs:
     - check
+  # Only runs when the three Vercel variables exist, so a pipeline without them still passes
+  # (and nothing is deployed) instead of failing.
   rules:
-    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == "main"'
+    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == "main" && $VERCEL_TOKEN && $VERCEL_ORG_ID && $VERCEL_PROJECT_ID'
       when: on_success
   environment:
     name: production
