@@ -1,6 +1,6 @@
 import ObservationPhotos from '../components/ObservationPhotos'
 import { PhotoObservationContext } from '../helper/photoContext'
-import { uploadPhotos, waitForPhotoAttachments, observationPhotoKeys } from '../helper/photos'
+import { editingObservation, uploadPhotos, waitForPhotoAttachments, observationPhotoKeys } from '../helper/photos'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useLocation, useParams } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
@@ -45,6 +45,8 @@ export default function ObservationEnter() {
   // Prevent duplicate save requests
   const savingRef = useRef(false)
   const errorRef = useRef<HTMLParagraphElement>(null)
+
+  useEffect(() => editingObservation(id ?? newId), [id, newId])
 
   // Errors show above the form, so bring them into view from the save buttons at the bottom
   useEffect(() => {

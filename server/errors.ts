@@ -19,8 +19,9 @@ export type ErrorCode =
   | 'cannot_change_own_account'
   | 'version_changed'
   | 'name_taken'
+  | 'photo_storage_unavailable'
 
-type ErrorStatus = 400 | 403 | 404 | 409
+type ErrorStatus = 400 | 403 | 404 | 409 | 503
 
 // Errors thrown by services. The error handler turns them into JSON responses.
 // message is plain-English text that can be shown to the user as is.
@@ -42,6 +43,7 @@ export const badRequest = (code: ErrorCode, message: string, details?: unknown) 
 export const forbidden = (message: string) => new ApiError(403, 'not_permitted', message)
 export const notFound = (message: string) => new ApiError(404, 'not_found', message)
 export const conflict = (code: ErrorCode, message: string) => new ApiError(409, code, message)
+export const unavailable = (code: ErrorCode, message: string) => new ApiError(503, code, message)
 
 // Unexpected errors are logged and a generic message is returned, so no database details leak.
 export const handleError: ErrorHandler = (err, c) => {

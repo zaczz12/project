@@ -46,7 +46,7 @@
 
 **Why:** a photo taken with no signal is shrunk and kept on the iPad. It is sent after its record, so a big photo never stops a record being sent. The images go in private storage, away from the records.
 
-**Watch out:** photos are shrunk to about 2 MB, and that limit is not final. The nightly backup does not include the photo files.
+**Watch out:** photos are shrunk to about 2 MB, and that limit is not final.
 
 ## The main store is in Australia
 

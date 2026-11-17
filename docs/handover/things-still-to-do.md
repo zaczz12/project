@@ -49,7 +49,7 @@
 
 **Known limits**
 - Photos are JPEG files in a private Supabase Storage bucket, `observation-photos`. They are shrunk to 2 MB and 2048 pixels on the iPad. These limits are provisional (`shared/photos.ts`, and the bucket limit in migration `0005`). Change both together once the real figures are known.
-- The nightly backup does **not** include the photo files. It saves the database, so it keeps the list of photos but not the images. Back up the `observation-photos` bucket separately before real photos go in.
+- The nightly backup copies the photo files as well as the database, in a second job (`backup-photos`). It needs `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` as masked, protected CI variables. Restoring photos has not been tested yet.
 - Photos saved before this change are still inside `observations.data` as data URLs. They still show, and are kept when the record is edited.
 - There is no password reset by email and no account lockout (removed at the client's request).
 - Deployment is not in CI yet.

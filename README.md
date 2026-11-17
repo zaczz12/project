@@ -336,30 +336,33 @@ Placeholders to replace once the client provides the real information:
 
 ### Backups and restore
 
-The database is backed up every night by GitLab CI (W18DAPPLE-43). Supabase's free plan has no backups of its own, so we make our own.
+The database and the photo files are backed up every night by GitLab CI (W18DAPPLE-43). Supabase's free plan has no backups of its own, so we make our own.
 
 | | |
 | --- | --- |
 | How often | Daily, from a pipeline schedule on `main` |
-| What | Everything in our `public` schema (all tables and data) and the `drizzle` migration history. Supabase's own internal schemas are left out. Photo image files live in Supabase Storage, so they are **not** in this backup |
-| Format | A `pg_dump` custom format file, `ranger-db-<date>T<time>Z.dump` (UTC) |
+| What | Everything in our `public` schema (all tables and data) and the `drizzle` migration history. Supabase's own internal schemas are left out. |
+| Photos | Every image in the `observation-photos` bucket, copied by a second job, `backup-photos`. Photos that were removed in the app are included, since their images are kept |
+| Format | A `pg_dump` custom format file, `ranger-db-<date>T<time>Z.dump` (UTC). Photos are JPEG files under `photos/<observation id>/<photo id>.jpg`, the same paths as in the bucket, with the list in `photos.txt` |
 | Where | Kept as a GitLab job artifact, on UNSW's GitLab servers, separate from Supabase |
 | How long | Each backup expires after 8 days, so at least 7 daily backups always exist |
-| Check | The job reads the file back with `pg_restore --list` and fails if it is not a valid backup |
+| Check | The `backup` job reads the file back with `pg_restore --list` and fails if it is not a valid backup. `backup-photos` fails if a photo listed in the database could not be downloaded |
 
-The `backup` job in `.gitlab-ci.yml` only runs from the schedule. Normal pushes only run `check`, and the nightly pipeline only runs `backup`.
+The `backup` and `backup-photos` jobs in `.gitlab-ci.yml` only run from the schedule, and the nightly pipeline runs nothing else. They are separate jobs so that a problem with the photos never costs us that night's database backup.
 
-**Security.** A backup holds every observation and every user's password hash. Project members can download job artifacts, so treat backups as sensitive: never share them or commit them. Before real Ranger data goes in, backups should be encrypted.
+The photo job copies the whole bucket every night, so its artifact grows with the number of photos (up to 2 MB each). GitLab limits how big one job's artifacts can be (**Settings > CI/CD > General pipelines > Maximum artifacts size**). If the job starts failing at the upload step, that limit has been reached and the photos need to go somewhere bigger.
+
+**Security.** A backup holds every observation, every photo and every user's password hash. Project members can download job artifacts, so treat backups as sensitive: never share them or commit them. Before real Ranger data goes in, backups should be encrypted.
 
 #### Setting it up (once, needs Maintainer access)
 
-1. **Settings > CI/CD > Variables > Add variable.** Key `MIGRATION_DATABASE_URL`, value the Supabase session pooler connection string (port 5432). Tick **Masked** and **Protected**. Protected means only pipelines on protected branches such as `main` can read it.
+1. **Settings > CI/CD > Variables > Add variable.** Key `MIGRATION_DATABASE_URL`, value the Supabase session pooler connection string (port 5432). Tick **Masked** and **Protected**. Protected means only pipelines on protected branches such as `main` can read it. Add `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` the same way for the photo backup. The service role key can read and write everything in the project, so it must be masked and protected.
 2. **Build > Pipeline schedules > New schedule.** Interval `0 2 * * *` (2am daily), timezone Sydney, target branch `main`.
-3. Press **Run** (the play button) on the schedule, then open the `backup` job and check it passed and has a `.dump` file under **Job artifacts**.
+3. Press **Run** (the play button) on the schedule, then open the `backup` job and check it passed and has a `.dump` file under **Job artifacts**. Check `backup-photos` passed too. Its log ends with the number of photos and their total size.
 
 #### Downloading a backup
 
-**Build > Pipelines**, filter by **Source: schedule** (or open the schedule's last pipeline), open the `backup` job, then **Job artifacts > Download**. The zip contains the `.dump` file.
+**Build > Pipelines**, filter by **Source: schedule** (or open the schedule's last pipeline), open the `backup` job, then **Job artifacts > Download**. The zip contains the `.dump` file. The photos are in the `backup-photos` job of the same pipeline.
 
 #### Restoring
 
@@ -378,6 +381,22 @@ To check a backup, or to rebuild into a new database:
    psql "<URL>" -c "select 'users' t, count(*) from users union all select 'observations', count(*) from observations union all select 'sites', count(*) from sites union all select 'species', count(*) from species"
    ```
 
+To put the photos back, use the photo backup from the same night as the database backup:
+
+1. Create the bucket in the target project. `npm run db:migrate` will not do it, because the restored migration history says it has already run:
+   ```bash
+   psql "<target session pooler URL>" -f server/db/migrations/0005_observation_photo_bucket.sql
+   ```
+2. From the unzipped photo backup, upload each file to the path it was saved under:
+   ```bash
+   cd backups/photos
+   find . -name '*.jpg' | sed 's|^\./||' | while read -r path; do
+     curl --fail -sS -X POST -H "Authorization: Bearer <target service role key>" -H "Content-Type: image/jpeg" \
+       --data-binary "@$path" "<target SUPABASE_URL>/storage/v1/object/observation-photos/$path"
+   done
+   ```
+3. Open a record with photos in the app and check they show.
+
 To recover the live database after data loss, first restore into a new project as above and check it, then either point `DATABASE_URL` (in Vercel and `.env`) at the new project, or copy the missing rows back. Do not run `pg_restore --clean` against the live database without the team agreeing first, since it drops and recreates every table.
 
 #### Restore tests
@@ -386,6 +405,7 @@ To recover the live database after data loss, first restore into a new project a
 | --- | --- | --- | --- |
 | 17 Nov 2026 | Made with the exact `pg_dump` command from the `backup` CI job, on a local database with the 5 migrations and the sample data, plus history and review flag rows | A second empty local Postgres 17 database, with the restore steps above | Passed. All 12 tables (including `drizzle.__drizzle_migrations`) have the same row counts and contents. The only error was the expected `schema "public" already exists`. The history table still refuses UPDATE and DELETE after the restore |
 | Still to do | A real nightly backup downloaded from GitLab | A second Supabase project | Not tested. Do this once the schedule is switched on |
+| Still to do | A photo backup from the `backup-photos` job | The bucket of a second Supabase project | Not tested |
 
 ## Authentication
 

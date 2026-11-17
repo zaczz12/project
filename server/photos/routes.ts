@@ -4,21 +4,37 @@ import { and, eq, isNull } from 'drizzle-orm'
 import { z } from 'zod'
 import { getDb } from '../db/client.js'
 import { photos } from '../db/schema.js'
-import { badRequest, notFound } from '../errors.js'
+import { badRequest, notFound, unavailable } from '../errors.js'
 import type { AppEnv } from '../middleware/auth.js'
 import type { ObservationService } from '../observations/service.js'
 import { MAX_PHOTO_BYTES } from '../../shared/photos.js'
 
+const storageUnavailable = () =>
+  unavailable('photo_storage_unavailable', 'Photos are unavailable right now. Please try again later.')
+
 async function storage(path: string, init?: RequestInit) {
   const url = process.env.SUPABASE_URL
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY
-  if (!url || !key) throw new Error('Supabase Storage is not configured')
+  if (!url || !key) {
+    console.error('Photo storage is not configured. Set SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY.')
+    throw storageUnavailable()
+  }
   const response = await fetch(`${url}/storage/v1/${path}`, {
     ...init,
     headers: { apikey: key, Authorization: `Bearer ${key}`, ...init?.headers },
+  }).catch((err) => {
+    console.error('Photo storage could not be reached:', err)
+    throw storageUnavailable()
   })
-  if (!response.ok) throw new Error(`Photo storage request failed (${response.status})`)
-  return response
+  if (response.ok) return response
+
+  // Supabase can answer 400 and put the real status in the body
+  const body = (await response.json().catch(() => null)) as { statusCode?: string | number; message?: string } | null
+  const status = Number(body?.statusCode) || response.status
+  if (status === 404 && !init) throw notFound('Photo not found.')
+  if (status === 413) throw badRequest('invalid_request', 'Photo exceeds the maximum upload size.')
+  console.error(`Photo storage request failed (${status}):`, body?.message ?? response.statusText)
+  throw storageUnavailable()
 }
 
 export function photoRoutes(observations: ObservationService) {
