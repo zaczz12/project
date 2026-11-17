@@ -112,12 +112,6 @@ You do not need to do anything.
 - **Maps** shows your records and the monitoring sites. Tap a marker to see a summary and open the record. Use **Period** and **Activity** to change what is shown. Records with no coordinates are left off the map.
 - **Reports** shows counts for the last 7 days, 30 days, 90 days or 12 months, with a map for the same period.
 
-## Not available yet
-
-This is built by another team member but is **not merged into the app yet**. Update this section after it is merged.
-
-- Exporting records
-
 ## Who to ask
 
 See the "Who to ask" table in [Things still to do](things-still-to-do.md#who-to-ask).

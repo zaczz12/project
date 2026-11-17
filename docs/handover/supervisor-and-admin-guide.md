@@ -10,6 +10,7 @@ For Supervisors and Administrators. Everything in the [Ranger guide](ranger-guid
 | Maps and Reports | Their own records | Everyone's records | Everyone's records |
 | Review flagged records | No | Yes | Yes |
 | See a record's edit history | No | Yes | Yes |
+| Export records to a file | No | Yes | Yes |
 | Manage users, species and sites | No | No | Yes |
 
 Rangers who try to open the review pages are blocked.
@@ -76,7 +77,20 @@ Supervisors and Administrators can add a new kind of record. Tap **New Observati
 
 ## Exporting data
 
-Exporting records is **not merged into the app yet**. Update this section after it is merged.
+Open **Records**. When the list has records, **Export CSV** appears above it. Rangers do not see this button.
+
+1. Use the filters to show only the records you want.
+2. Tap **Export CSV**. The app saves a file called `observations-` and today's date, for example `observations-2026-11-17.csv`. It opens in Excel.
+
+What is in the file:
+
+- It has the records you can see in the list, so the filters decide what is exported.
+- It has one row for each record. If a record has a repeating list, such as a bird survey with three species, it has one row for each item.
+- It has the usual details: activity, date, time, site, coordinates, staff present, notes, who recorded it and when it was last changed.
+- It has a column for each question on the activity's form.
+- Photos show as "Photo attached". The pictures are not in the file.
+
+If the app cannot load a form's questions, for example with no signal, it still exports. It then tells you which activities are missing their columns. Connect to the internet and export again.
 
 ## Before you use the app for real
 
