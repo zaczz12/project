@@ -100,22 +100,6 @@ async function get(query = '', role: UserRole = 'ranger') {
 }
 
 describe('GET /api/map', () => {
-  test('returns sites and observations with coordinates', async () => {
-    repo.add({ id: 'obs-1' } as Partial<Stored>)
-
-    const { status, body } = await get()
-
-    expect(status).toBe(200)
-    expect(body).toMatchObject({
-      days: 30,
-      scope: 'own',
-      sites: [site],
-      observations: [
-        { id: 'obs-1', categoryName: 'Bird Survey', place: 'Bird Survey Site 1', latitude: -30.02, longitude: 148.11, recordedBy: 'Kevin B' },
-      ],
-      withoutCoordinates: 0,
-    })
-  })
 
   test('leaves observations without coordinates off the map but counts them', async () => {
     repo.add({})

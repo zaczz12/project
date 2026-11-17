@@ -495,7 +495,7 @@ Before the first CI deployment:
    | `VERCEL_ORG_ID` | The owning team's ID (`orgId` in `.vercel/project.json`) |
    | `VERCEL_PROJECT_ID` | The existing project's ID (`projectId` in `.vercel/project.json`) |
 
-   A project owner can obtain the IDs by running `npx vercel login` and `npx vercel link` locally and selecting the existing project. Do not commit `.vercel/`, tokens or environment files. Missing CI variables fail the deploy job before uploading anything.
+   A project owner can obtain the IDs by running `npx vercel login` and `npx vercel link` locally and selecting the existing project. Do not commit `.vercel/`, tokens or environment files. If any of the three variables is missing, the deploy job is skipped and nothing is deployed.
 4. Keep `DATABASE_URL` configured for **Production** in Vercel **Project Settings > Environment Variables**. GitLab checks do not need database credentials.
 5. Enable **Prevent outdated deployment jobs** in GitLab's CI/CD settings. Restrict production deployment access to the maintainers responsible for releases, using protected environments where available.
 

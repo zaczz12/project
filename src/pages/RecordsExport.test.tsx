@@ -88,3 +88,61 @@ test('there is nothing to export when no records match the filters', async () =>
   expect(await screen.findByText('No observations match with your filters')).toBeDefined()
   expect(screen.queryByRole('button', { name: 'Export CSV' })).toBeNull()
 })
+
+test('filters records by activity and date, and Clear Filters brings them all back', async () => {
+  const observation = (id: string, notes: string, observedAt: string, categoryId?: string) =>
+    ({ id, status: 'complete', notes, observedAt, categoryId, categoryVersionId: categoryId && 'bird-v1', createdBy: 'u1', staffIds: [], data: {} }) as unknown as Observation
+  vi.mocked(getObservations).mockResolvedValue([
+    observation('a', 'Alpha', '2026-11-01T12:00:00Z', 'bird-cat'),
+    observation('b', 'Beta', '2026-11-20T12:00:00Z', 'bird-cat'),
+    observation('c', 'Gamma', '2026-11-10T12:00:00Z'),
+  ])
+  openRecords('ranger')
+  await screen.findByText('Alpha')
+
+  fireEvent.change(screen.getByDisplayValue('All categories'), { target: { value: 'bird-cat' } })
+  expect(screen.queryByText('Gamma')).toBeNull()
+
+  const [from, to] = Array.from(document.querySelectorAll('input[type=date]'))
+  fireEvent.change(from, { target: { value: '2026-11-05' } })
+  expect(screen.queryByText('Alpha')).toBeNull()
+  fireEvent.change(to, { target: { value: '2026-11-15' } })
+  expect(await screen.findByText('No observations match with your filters')).toBeDefined()
+
+  fireEvent.click(screen.getByRole('button', { name: 'Clear Filters' }))
+  for (const notes of ['Alpha', 'Beta', 'Gamma']) expect(await screen.findByText(notes)).toBeDefined()
+})
+
+test('filters records by site, staff member and sync status, and sorts by activity', async () => {
+  const observation = (id: string, notes: string, extra: object) =>
+    ({ id, status: 'complete', notes, observedAt: '2026-11-01T12:00:00Z', createdBy: 'u1', staffIds: [], data: {}, ...extra }) as unknown as Observation
+  vi.mocked(getObservations).mockResolvedValue([
+    observation('a', 'Alpha', { siteId: 'site-1', categoryId: 'bird-cat', categoryVersionId: 'bird-v1' }),
+    observation('b', 'Beta', { locationName: 'Old weir', staffIds: ['u2'], categoryId: 'bird-cat', categoryVersionId: 'bird-v1' }),
+    observation('c', 'Gamma', { locationName: 'Lagoon' }),
+  ])
+  vi.mocked(getSites).mockResolvedValue([{ id: 'site-1', name: 'Namoi bridge' }] as never)
+  vi.mocked(getStaff).mockResolvedValue([{ id: 'u2', displayName: 'Kevin B' }] as never)
+  openRecords('ranger')
+  await screen.findByText('Alpha')
+  const order = () => ['Alpha', 'Beta', 'Gamma'].map((n) => screen.queryByText(n)).filter((el): el is HTMLElement => !!el)
+    .sort((x, y) => (x.compareDocumentPosition(y) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1)).map((el) => el.textContent)
+
+  fireEvent.change(screen.getByDisplayValue('All sites'), { target: { value: 'site:site-1' } })
+  expect(order()).toEqual(['Alpha'])
+  fireEvent.click(screen.getByRole('button', { name: 'Clear Filters' }))
+
+  fireEvent.change(screen.getByDisplayValue('All staff'), { target: { value: 'u2' } })
+  expect(order()).toEqual(['Beta'])
+  fireEvent.click(screen.getByRole('button', { name: 'Clear Filters' }))
+
+  // Records from the server count as synced
+  fireEvent.change(screen.getByDisplayValue('All statuses'), { target: { value: 'failed' } })
+  expect(await screen.findByText('No observations match with your filters')).toBeDefined()
+  fireEvent.click(screen.getByRole('button', { name: 'Clear Filters' }))
+
+  fireEvent.change(screen.getByDisplayValue('Observation Date: newest to oldest'), { target: { value: 'category-desc' } })
+  expect(order()[0]).toBe('Gamma')
+  fireEvent.change(screen.getByDisplayValue('Activity Category: descending'), { target: { value: 'category-asc' } })
+  expect(order()[2]).toBe('Gamma')
+})

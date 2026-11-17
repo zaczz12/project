@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { saveCategory, type DeviceCategory } from './categories'
+import { categoryVersion, saveCategory, type DeviceCategory } from './categories'
 import { offlineDb } from './offlineDb'
 import { apiRequest, ApiError } from './api'
 
 vi.mock('./offlineDb', () => ({ deviceStorageAvailable: true, offlineDb: {
-  categories: { put: vi.fn(), delete: vi.fn() },
+  categories: { put: vi.fn(), delete: vi.fn(), get: vi.fn() },
   reference: { get: vi.fn(), put: vi.fn() },
 } }))
 vi.mock('./api', async (original) => ({ ...await original<typeof import('./api')>(), apiRequest: vi.fn() }))
@@ -27,4 +27,24 @@ test('a server duplicate error is shown and the rejected schema is removed from 
   vi.mocked(apiRequest).mockRejectedValueOnce(new ApiError('A category with this name already exists.', 409))
   await expect(saveCategory(category)).rejects.toThrow('already exists')
   expect(offlineDb.categories.delete).toHaveBeenCalledWith(category.categoryVersionId)
+})
+test('a saved category is kept on the device and replaces the cached copy of the same category', async () => {
+  const saved = { ...category, version: 2 }
+  vi.mocked(apiRequest).mockResolvedValueOnce(saved)
+  vi.mocked(offlineDb.reference.get).mockResolvedValueOnce({ key: 'categories', savedAt: '', items: [{ id: 'category', version: 1 }, { id: 'other' }] })
+
+  expect(await saveCategory(category)).toEqual(saved)
+  expect(offlineDb.categories.put).toHaveBeenLastCalledWith({ ...saved, pending: false, lastError: undefined })
+  expect(offlineDb.reference.put).toHaveBeenCalledWith(expect.objectContaining({ key: 'categories', items: [{ id: 'other' }, saved] }))
+})
+test('a category version comes from the device when it is there, and is fetched and kept when it is not', async () => {
+  vi.mocked(offlineDb.categories.get).mockResolvedValueOnce(category)
+  expect(await categoryVersion('version')).toBe(category)
+  expect(apiRequest).not.toHaveBeenCalled()
+
+  vi.mocked(offlineDb.categories.get).mockResolvedValueOnce(undefined)
+  vi.mocked(apiRequest).mockResolvedValueOnce(category)
+  expect(await categoryVersion('a b')).toBe(category)
+  expect(apiRequest).toHaveBeenCalledWith('/category-definitions/a%20b')
+  expect(offlineDb.categories.put).toHaveBeenCalledWith(category)
 })

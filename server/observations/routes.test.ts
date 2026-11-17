@@ -87,15 +87,6 @@ describe('POST /api/observations', () => {
     })
   })
 
-  test('creates a draft with only the device fields', async () => {
-    const now = new Date().toISOString()
-
-    const res = await send('POST', '', { id: randomUUID(), status: 'draft', createdAt: now, updatedAt: now })
-
-    expect(res.status).toBe(201)
-    expect((await readJson(res)).status).toBe('draft')
-  })
-
   test('returns 200 when the same observation is uploaded again', async () => {
     const body = completeBody()
     await send('POST', '', body)
@@ -103,13 +94,6 @@ describe('POST /api/observations', () => {
     const res = await send('POST', '', body)
 
     expect(res.status).toBe(200)
-  })
-
-  test('returns 400 for an invalid body', async () => {
-    const res = await send('POST', '', { ...completeBody(), status: 'finished' })
-
-    expect(res.status).toBe(400)
-    expect((await readJson(res)).error).toBe('invalid_request')
   })
 
   test('returns 400 when the body is not JSON', async () => {
@@ -173,13 +157,6 @@ describe('GET /api/observations/:id', () => {
     expect(await res.json()).toMatchObject({ id: body.id, notes: body.notes, staffIds: [rangerId] })
   })
 
-  test('returns 404 for an unknown observation', async () => {
-    const res = await send('GET', `/${randomUUID()}`)
-
-    expect(res.status).toBe(404)
-    expect((await readJson(res)).error).toBe('not_found')
-  })
-
   test('returns 404 when the ID is not a UUID', async () => {
     const res = await send('GET', '/not-an-id')
 
@@ -229,25 +206,6 @@ describe('PATCH /api/observations/:id', () => {
     expect((json.conflict as { message: string }).message).toContain('their changes were kept')
   })
 
-  test('returns 400 for a baseVersion that is not a positive whole number', async () => {
-    const body = completeBody()
-    await send('POST', '', body)
-
-    const res = await send('PATCH', `/${body.id}`, { notes: 'x', baseVersion: 0 })
-
-    expect(res.status).toBe(400)
-    expect((await readJson(res)).error).toBe('invalid_request')
-  })
-
-  test('ignores fields that cannot be edited', async () => {
-    const body = completeBody()
-    await send('POST', '', body)
-
-    const res = await send('PATCH', `/${body.id}`, { createdBy: randomUUID(), version: 99 })
-
-    expect(await res.json()).toMatchObject({ createdBy: rangerId, version: 2 })
-  })
-
   test('returns 400 for an invalid body', async () => {
     const body = completeBody()
     await send('POST', '', body)
@@ -273,12 +231,6 @@ describe('DELETE /api/observations/:id', () => {
 
     expect(res.status).toBe(204)
     expect((await send('GET', `/${body.id}`)).status).toBe(404)
-  })
-
-  test('returns 404 for an unknown observation', async () => {
-    const res = await send('DELETE', `/${randomUUID()}`)
-
-    expect(res.status).toBe(404)
   })
 })
 

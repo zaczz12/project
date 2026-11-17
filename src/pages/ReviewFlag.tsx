@@ -62,9 +62,9 @@ async function loadCategories(versionIds: (string | null | undefined)[]) {
 }
 
 function formatValue(field: FieldDefinition | undefined, value: unknown, lookups: Lookups): string {
-  if (value === null || value === undefined || value === '') return '—'
+  if (value === null || value === undefined || value === '') return 'Not recorded'
   if (Array.isArray(value)) {
-    if (value.length === 0) return '—'
+    if (value.length === 0) return 'Not recorded'
     return value
       .map((item, index) =>
         item && typeof item === 'object' && field?.fields
@@ -103,16 +103,16 @@ function compareRows(left: Partial<ReviewedObservation>, right: Partial<Reviewed
   const describe = (obs: Partial<ReviewedObservation>) => {
     const category = obs.categoryVersionId ? lookups.categories.get(obs.categoryVersionId) : undefined
     return {
-      Activity: category?.name ?? (obs.categoryId ? 'Unknown activity' : '—'),
+      Activity: category?.name ?? (obs.categoryId ? 'Unknown activity' : 'Not recorded'),
       Status: obs.status === 'complete' ? 'Complete' : 'Draft',
-      'Date and time': formatReviewTime(obs.observedAt) ?? '—',
-      Site: (obs.siteId && (lookups.sites.get(obs.siteId) ?? (lookups.sites.size ? 'Archived site' : 'Unavailable offline'))) || '—',
-      'Typed location': obs.locationName || '—',
+      'Date and time': formatReviewTime(obs.observedAt) ?? 'Not recorded',
+      Site: (obs.siteId && (lookups.sites.get(obs.siteId) ?? (lookups.sites.size ? 'Archived site' : 'Unavailable offline'))) || 'Not recorded',
+      'Typed location': obs.locationName || 'Not recorded',
       Coordinates: obs.latitude != null && obs.longitude != null ? `${obs.latitude}, ${obs.longitude}` : 'Not recorded',
       'Staff present': obs.staffIds?.length
         ? obs.staffIds.map((id) => lookups.staff.get(id) ?? (lookups.staff.size ? 'Former staff member' : 'Unavailable offline')).join(', ')
-        : '—',
-      Notes: obs.notes || '—',
+        : 'Not recorded',
+      Notes: obs.notes || 'Not recorded',
     } as Record<string, string>
   }
 
