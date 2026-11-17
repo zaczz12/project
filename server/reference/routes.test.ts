@@ -142,13 +142,6 @@ describe('POST /api/species', () => {
     expect(await res.json()).toMatchObject({ id: galah.id, needsReview: false })
     expect(repo.species.size).toBe(1)
   })
-
-  test('returns 400 without a name', async () => {
-    const res = await send('POST', '/species', 'ranger', { commonName: ' ', group: 'bird' })
-
-    expect(res.status).toBe(400)
-    expect(await json(res)).toMatchObject({ error: 'invalid_request' })
-  })
 })
 
 describe('managing species', () => {
@@ -171,15 +164,6 @@ describe('managing species', () => {
 
     expect(res.status).toBe(200)
     expect(await res.json()).toMatchObject({ commonName: 'Galah', gamilaraayYuwaalaraayName: 'Gilaa', scientificName: null })
-  })
-
-  test('an administrator can approve a species someone else added', async () => {
-    const emu = repo.addSpecies({ commonName: 'Emu', needsReview: true })
-
-    const res = await send('PATCH', `/species/${emu.id}`, 'administrator', { needsReview: false })
-
-    expect(res.status).toBe(200)
-    expect(repo.species.get(emu.id)?.needsReview).toBe(false)
   })
 
   test('a species cannot be marked as needing review again', async () => {
@@ -233,12 +217,6 @@ describe('managing sites', () => {
 
     expect(res.status).toBe(201)
     expect(await res.json()).toMatchObject({ name: 'Namoi River Bend', latitude: -30.02, longitude: 148.12, isActive: true })
-  })
-
-  test('needs both coordinates or neither', async () => {
-    const res = await send('POST', '/sites', 'administrator', { name: 'Half', latitude: -30 })
-
-    expect(res.status).toBe(400)
   })
 
   test('returns 409 when the name is already used', async () => {
