@@ -5,7 +5,7 @@ import { ApiError } from './api'
 import { offlineDb, type offlineObservation } from './offlineDb'
 import { storeServerCopies, syncNow } from './sync'
 import { createObservation, createSpecies, deleteObservation, getObservations, getSpecies, updateObservation } from './observationsApi'
-import { uploadPhotos } from './photos'
+import { discardPhotos, isBeingEdited, uploadPhotos } from './photos'
 import type { Observation } from '../types/observation'
 
 vi.mock('./observationsApi', () => ({
@@ -17,7 +17,7 @@ vi.mock('./observationsApi', () => ({
   createSpecies: vi.fn(),
 }))
 
-vi.mock('./photos', () => ({ uploadPhotos: vi.fn() }))
+vi.mock('./photos', () => ({ uploadPhotos: vi.fn(), discardPhotos: vi.fn(), isBeingEdited: vi.fn() }))
 
 const user = { id: 'ranger-1' }
 
@@ -176,6 +176,24 @@ describe('syncNow with categories, species and photos', () => {
 
     expect(await syncNow(user)).toMatchObject({ failed: 1, synced: 0 })
     expect(uploadPhotos).toHaveBeenCalledTimes(2)
+  })
+
+  it('leaves photos alone while their record is open in the editor, drops them when the server never had the record, and stops on a server error', async () => {
+    const photo = (id: string, observationId: string) => ({ id, observationId, ownerId: user.id, fieldKey: null, blob: new Blob(['x']), pending: true })
+    // 'gone' has no record on the device
+    await offlineDb.observations.bulkAdd([record({ id: 'editing', syncStatus: 'synced' }), record({ id: 'down', syncStatus: 'synced' })])
+    await offlineDb.photos.bulkAdd([photo('p1', 'editing'), photo('p2', 'gone'), photo('p3', 'down')])
+    vi.mocked(isBeingEdited).mockImplementation((id: string) => id === 'editing')
+    vi.mocked(uploadPhotos).mockImplementation(async (id: string) => {
+      if (id === 'gone') throw new ApiError('Not found', 404, 'not_found')
+      throw new ApiError('Storage is down', 503)
+    })
+
+    expect(await syncNow(user)).toMatchObject({ failed: 0, offline: false })
+    expect(uploadPhotos).toHaveBeenCalledTimes(2)
+    expect(uploadPhotos).not.toHaveBeenCalledWith('editing', user.id)
+    expect(discardPhotos).toHaveBeenCalledOnce()
+    expect(discardPhotos).toHaveBeenCalledWith('gone', user.id)
   })
 })
 
