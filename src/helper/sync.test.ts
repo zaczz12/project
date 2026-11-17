@@ -17,7 +17,7 @@ vi.mock('./observationsApi', () => ({
   createSpecies: vi.fn(),
 }))
 
-vi.mock('./photos', () => ({ uploadPhotos: vi.fn() }))
+vi.mock('./photos', () => ({ uploadPhotos: vi.fn(), discardPhotos: vi.fn(), isBeingEdited: () => false }))
 
 const user = { id: 'ranger-1' }
 
