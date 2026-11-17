@@ -27,6 +27,9 @@ const siteIcon = L.divIcon({
   popupAnchor: [0, -14],
 })
 
+// Keeps the whole popup on the map when it opens near an edge, clear of the zoom buttons
+const POPUP_OPTIONS: L.PopupOptions = { autoPanPaddingTopLeft: [56, 16], autoPanPaddingBottomRight: [16, 16] }
+
 type Props = {
   sites: MapSite[]
   observations: MapObservation[]
@@ -98,7 +101,7 @@ export default function ObservationMap({ sites, observations, onOpen, className 
 
     for (const site of sites) {
       L.marker([site.latitude, site.longitude], { icon: siteIcon, title: site.name, alt: `Site: ${site.name}`, keyboard: true })
-        .bindPopup(sitePopup(site))
+        .bindPopup(sitePopup(site), POPUP_OPTIONS)
         .addTo(layer)
     }
     for (const obs of observations) {
@@ -109,7 +112,7 @@ export default function ObservationMap({ sites, observations, onOpen, className 
         keyboard: true,
         riseOnHover: true,
       })
-        .bindPopup(() => observationPopup(obs, (id) => openRef.current(id)))
+        .bindPopup(() => observationPopup(obs, (id) => openRef.current(id)), POPUP_OPTIONS)
         .addTo(layer)
     }
 
