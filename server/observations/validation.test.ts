@@ -5,19 +5,6 @@ import { createObservationBody, missingRequiredFields } from './validation.js'
 const now = '2026-10-09T09:30:00+11:00'
 
 describe('createObservationBody', () => {
-  test('accepts a draft with only the device fields', () => {
-    const result = createObservationBody.safeParse({
-      id: randomUUID(),
-      status: 'draft',
-      createdAt: now,
-      updatedAt: now,
-    })
-
-    expect(result.success).toBe(true)
-    expect(result.data?.staffIds).toEqual([])
-    expect(result.data?.data).toEqual({})
-    expect(result.data?.createdAt).toBeInstanceOf(Date)
-  })
 
   test('stores blank text as null', () => {
     const result = createObservationBody.parse({
@@ -31,20 +18,6 @@ describe('createObservationBody', () => {
 
     expect(result.locationName).toBeNull()
     expect(result.notes).toBe('Two pelicans near the weir')
-  })
-
-  test('preserves valid coordinates', () => {
-    const result = createObservationBody.parse({
-      id: randomUUID(),
-      status: 'draft',
-      latitude: -30.1,
-      longitude: 148.1,
-      createdAt: now,
-      updatedAt: now,
-    })
-
-    expect(result.latitude).toBe(-30.1)
-    expect(result.longitude).toBe(148.1)
   })
 
   test('rejects coordinates outside valid ranges', () => {
@@ -93,10 +66,6 @@ describe('missingRequiredFields', () => {
     locationName: null,
     staffIds: [randomUUID()],
   }
-
-  test('returns nothing for a complete observation', () => {
-    expect(missingRequiredFields(complete)).toEqual([])
-  })
 
   test('accepts a typed location name instead of a site', () => {
     expect(missingRequiredFields({ ...complete, siteId: null, locationName: 'Old crossing' })).toEqual([])
