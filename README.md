@@ -450,34 +450,41 @@ Settings live in `vercel.json`:
 
 Static files (HTML, JavaScript, CSS) are served from Vercel's global network. They do not contain any Ranger data.
 
-### Why we do not use Vercel's Git integration
+### Production deployment through GitLab CI (W18DAPPLE-42)
 
-Our repository is on UNSW's self-hosted GitLab, and Vercel can only connect automatically to gitlab.com. The plan is to deploy from GitLab CI using the Vercel CLI, only after lint, type checks and tests have passed. That needs Maintainer access to add the Vercel token as a CI/CD variable, so for now deployments are done manually (see below).
+A push or merge to `main` runs the `check` job in `.gitlab-ci.yml`: `npm ci`, lint, tests with coverage thresholds, and the production build. The `deploy_production` job explicitly depends on `check` and runs automatically only after it succeeds. A failed test, insufficient coverage, lint error or build error stops deployment, leaving the current production version in place.
 
-### Deploying manually
+Only push pipelines on `main` deploy. Feature branches and merge requests run checks without deploying; scheduled pipelines only run the database backup. Production deployments are serialised with the `production` resource group. In GitLab **Settings > CI/CD**, enable **Prevent outdated deployment jobs** so an older pipeline cannot overwrite a newer deployment.
 
-Pushing or merging to `main` does not deploy anything yet. CI only runs the checks. Until the deploy stage is added to the pipeline, production is updated by running the Vercel CLI by hand. Only Aarush can do this, since the Vercel project belongs to his Vercel team.
+The deploy job uses the Vercel CLI to upload the commit checked by that pipeline and waits for Vercel's production build to finish. Vercel still builds the frontend and `api/index.ts`; the local `dist/` directory alone is not a complete deployment because it does not include the API function.
 
-The Vercel CLI is run through `npx`, so nothing needs to be installed globally. First time on a machine:
+`vercel.json` sets `git.deploymentEnabled` to `false` to disable Vercel's independent Git-triggered deployments, which would bypass GitLab checks. See [Vercel Git configuration](https://vercel.com/docs/project-configuration/git-configuration). Production releases must go through the GitLab job; do not deploy or promote releases manually from a laptop or the Vercel dashboard.
 
-```bash
-npx vercel login
-npx vercel link              # links this folder to the ranger-field-data project
-```
+### One-time maintainer setup
 
-To deploy to production:
+Before the first CI deployment:
 
-```bash
-git checkout main
-git pull
-git status                   # must say "nothing to commit, working tree clean"
-npm run lint && npm test && npm run build
-npx vercel deploy --prod
-```
+1. Protect `main` in GitLab so production credentials are available only to trusted branch pipelines.
+2. In the existing `ranger-field-data` Vercel project, disconnect any linked Git repository under **Settings > Git** and remove any deployment hooks or external automation that could deploy outside GitLab. The committed Git configuration also disables automatic Git deployments.
+3. Add these variables in GitLab **Settings > CI/CD > Variables**, with the environment scope `production` and **Protected** enabled:
 
-Always deploy from a clean, up to date `main`. `vercel deploy` uploads whatever is in your folder at that moment, including uncommitted changes and whichever branch is checked out, not what is in GitLab. Running lint, tests and build first matters because a manual deploy skips the CI checks. Alternatively, check that the GitLab pipeline for that `main` commit has passed.
+   | Variable | Value |
+   | --- | --- |
+   | `VERCEL_TOKEN` | A Vercel access token authorised for the team owning `ranger-field-data`. Mark it **Masked** (and hidden if available) |
+   | `VERCEL_ORG_ID` | The owning team's ID (`orgId` in `.vercel/project.json`) |
+   | `VERCEL_PROJECT_ID` | The existing project's ID (`projectId` in `.vercel/project.json`) |
 
-Use `npx vercel deploy` without `--prod` for a preview deployment. It gets its own URL and does not change the live site.
+   A project owner can obtain the IDs by running `npx vercel login` and `npx vercel link` locally and selecting the existing project. Do not commit `.vercel/`, tokens or environment files. Missing CI variables fail the deploy job before uploading anything.
+4. Keep `DATABASE_URL` configured for **Production** in Vercel **Project Settings > Environment Variables**. GitLab checks do not need database credentials.
+5. Enable **Prevent outdated deployment jobs** in GitLab's CI/CD settings. Restrict production deployment access to the maintainers responsible for releases, using protected environments where available.
+
+To release, merge reviewed changes into `main`, then open **Build > Pipelines** in GitLab. Confirm `check` succeeds before `deploy_production` starts. If checks fail, fix the failure and push again. If only deployment fails (for example, an expired Vercel token), fix its configuration and retry `deploy_production` in the same successful-check pipeline.
+
+### Verifying the deployment gate
+
+- On a feature branch, temporarily make an existing test fail and push. Confirm `check` fails, no deploy job runs, and Vercel creates no independent Git deployment. Revert the deliberate failure afterwards.
+- For a failed `main` push pipeline, `deploy_production` must be skipped because its required `check` job failed; the live release must remain unchanged. Use GitLab CI Lint's pipeline simulation to inspect the `main` job graph without merging a deliberately broken test.
+- After a passing merge to `main`, confirm both jobs pass and the deployment appears in GitLab's `production` environment and Vercel. A scheduled backup must contain no deployment job.
 
 After deploying, check that:
 
@@ -506,7 +513,7 @@ Environment variables for deployments are set in Vercel (Project Settings > Envi
 | Offline storage on the device | IndexedDB through Dexie | Planned |
 | Offline app loading | Service worker through `vite-plugin-pwa` | Planned |
 | Tests | Vitest | In use |
-| CI/CD | GitLab CI, deploying to Vercel only after checks pass | Checks in use, deploy planned |
+| CI/CD | GitLab CI, deploying to Vercel only after checks pass | In use |
 
 ## Decisions so far
 
