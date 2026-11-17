@@ -17,6 +17,7 @@ Made for the Ngarrangarra-li Walaaybaa Rangers, Dharriwaa Elders Group, Walgett.
 4. [Why we made it this way](why-we-made-it-this-way.md)
 5. [Looking after the app](looking-after-the-app.md)
 6. [Things still to do](things-still-to-do.md)
+7. [Maintainer guide](maintainer-guide.md), for your IT helper
 
 ## Who can do what
 
