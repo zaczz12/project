@@ -299,6 +299,7 @@ const [deviceOnly, setDeviceOnly] = useState(false)
   async function handleExport() {
     setExporting(true)
     setError(null)
+    setNotice(null)
     try {
       const versionIds = [...new Set(observationsDisplayed.map((obs) => obs.categoryVersionId).filter((id): id is string => !!id))]
       const versions = new Map<string, ActivityCategory>()
@@ -306,7 +307,7 @@ const [deviceOnly, setDeviceOnly] = useState(false)
         try {
           versions.set(id, await categoryVersion(id))
         } catch {
-          // Leaves out that activity's own fields if its definition cannot be loaded offline
+          // Reported below, so the missing columns are not a surprise
         }
       }))
       const species: SpeciesOption[] = await getSpecies().catch(() => [])
@@ -318,6 +319,18 @@ const [deviceOnly, setDeviceOnly] = useState(false)
         species,
       })
       downloadCsv(exportFilename(), csv)
+
+      const missing = [...new Set(observationsDisplayed
+        .filter((obs) => obs.categoryVersionId && !versions.has(obs.categoryVersionId))
+        .map((obs) => categoryName(obs, names)))]
+      const count = `${observationsDisplayed.length} ${observationsDisplayed.length === 1 ? 'record' : 'records'}`
+      if (missing.length) {
+        setNotice(`Exported ${count}, but the fields for ${missing.join(', ')} could not be loaded, so those columns are missing. Connect to the internet and export again.`)
+        setNoticeIsWarning(true)
+      } else {
+        setNotice(`Exported ${count}.`)
+        setNoticeIsWarning(false)
+      }
     } catch {
       setError('The export could not be created. Try again.')
     } finally {
