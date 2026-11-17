@@ -19,7 +19,7 @@ check:
   script:
     - npm ci --cache .npm --prefer-offline
     - npm run lint
-    - npm test
+    - npm run test:coverage
     - npm run build
 
 # Daily database backup (W18DAPPLE-43). Needs the masked, protected CI/CD variable

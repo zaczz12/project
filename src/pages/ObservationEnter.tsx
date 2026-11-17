@@ -41,6 +41,12 @@ export default function ObservationEnter() {
 
   // Prevent duplicate save requests
   const savingRef = useRef(false)
+  const errorRef = useRef<HTMLParagraphElement>(null)
+
+  // Errors show above the form, so bring them into view from the save buttons at the bottom
+  useEffect(() => {
+    if (error) errorRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'center' })
+  }, [error])
 
   useEffect(() => {
     let active = true
@@ -146,20 +152,19 @@ export default function ObservationEnter() {
 
     // A complete observation needs its required fields, online or offline
     if (status === 'complete') {
-      const validationError = validateObservation(form)
+      const observationError = validateObservation(form)
 
-      if (validationError) {
-        setError(validationError)
-        return
-      }
+      // Get activity field errors
       const fieldError = validateActivityFields(selectedCategory?.fields ?? [], form.data ?? {})
-      if (fieldError) { setError(fieldError); return }
-    }
+      // Get Species field errors
+      const speciesValidationError = navigator.onLine && !localRecord
+        ? validateOnlineSpeciesEntries(selectedCategory?.fields ?? [], form.data ?? {}, species)
+        : null
 
-    if (navigator.onLine && !localRecord) {
-      const speciesValidationError = validateOnlineSpeciesEntries(selectedCategory?.fields ?? [], form.data ?? {}, species)
-      if (speciesValidationError && status === 'complete') {
-        setError(speciesValidationError)
+      // Combine all error messages and return
+      const fieldErrors = [observationError, fieldError, speciesValidationError].filter((message): message is string => message !== null)
+      if (fieldErrors.length) {
+        setError(fieldErrors.join('\n'))
         return
       }
     }
@@ -233,6 +238,8 @@ export default function ObservationEnter() {
     if (!navigator.onLine) return addLater()
     try {
       const newSpecies = await createSpecies({ commonName: name, group: group })
+      // Species added by anyone but an administrator are checked later (W18DAPPLE-22)
+      setSpeciesNote(newSpecies.needsReview ? `'${newSpecies.commonName}' was added to the species list. An administrator will check it.` : '')
       setSpecies((curr) => {
         // If species exists, don't add it again
         const exists = curr.some((item) => item.id === newSpecies.id)
@@ -268,7 +275,7 @@ export default function ObservationEnter() {
       </h1>
 
       {error && (
-        <p role="alert" className="validation-error">{error}</p>
+        <p ref={errorRef} role="alert" className="whitespace-pre-line rounded-xl bg-[#fbeceb] px-4 py-3 text-sm font-semibold text-[#7a2620]">{error}</p>
       )}
 
       {speciesNote && (

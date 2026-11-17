@@ -59,7 +59,8 @@ Other scripts:
 ```bash
 npm run build     # type checks the frontend and backend, then builds the app into dist/
 npm run lint      # ESLint
-npm test          # runs all tests once (this is what CI runs)
+npm test          # runs all tests once
+npm run test:coverage  # runs the tests with a coverage report and minimum coverage (this is what CI runs)
 npm run test:watch  # reruns tests when files change
 npm run db:generate # creates a migration from changes to server/db/schema.ts
 npm run db:migrate  # applies migrations to the database (see Database below)
@@ -114,8 +115,31 @@ All routes are under `/api`. Request and response bodies are JSON. The routes be
 | `GET` | `/categories` | Activity categories that are not archived, each with its latest `categoryVersionId` and field definitions. Save new observations with that version |
 | `GET` | `/sites` | Active named monitoring sites |
 | `GET` | `/staff` | Active staff accounts for choosing staff present (ID, display name and role only) |
+| `GET` | `/species` | Active species for species fields, including ones that still need review |
+| `POST` | `/species` | Adds a species `{ commonName, group, scientificName?, gamilaraayYuwaalaraayName? }`. Anyone can do this, from the observation form or offline sync. Returns 201, or 200 with the existing species if the name is already in that group |
 
 These will be cached on the device for offline use in W18DAPPLE-28.
+
+### Managing species and sites (W18DAPPLE-22)
+
+Administrators only (403 `not_permitted` for other roles). Administrators use the **Manage species** and **Manage sites** pages (`/species` and `/sites`, in the profile menu).
+
+| Method | Path | What it does |
+| --- | --- | --- |
+| `GET` | `/species/all` | Every species, including archived ones, with `isActive`, `needsReview` and who added it (`createdByName`) |
+| `PATCH` | `/species/:id` | Changes `commonName`, `group`, `scientificName`, `gamilaraayYuwaalaraayName` or `isActive`. Send `needsReview: false` to approve a species. Only the fields sent are changed |
+| `GET` | `/sites/all` | Every monitoring site, including archived ones |
+| `POST` | `/sites` | Adds a site `{ name, description?, latitude?, longitude? }`. Returns 201 |
+| `PATCH` | `/sites/:id` | Changes `name`, `description`, `latitude`, `longitude` or `isActive`. Coordinates are sent together: both or neither |
+
+**Species added by Rangers.** Rangers can still add a species they cannot find, from the observation form or when an observation typed in offline syncs, so field work is never blocked. It can be used straight away, but unless an administrator added it, it is saved with `needsReview: true`. It is listed under **Needs review** on the Manage species page, where an administrator can fix the name or group, approve it, or archive it. Only administrators can edit species.
+
+Species and sites are archived (`isActive: false`) rather than deleted, since old observations still refer to them. Archived ones are left out of `/species` and `/sites`, so they are no longer offered on the form.
+
+| Code | Status | When |
+| --- | --- | --- |
+| `name_taken` | 409 | Another species in the same group, or another site, already has that name (ignoring case) |
+| `not_found` | 404 | The species or site does not exist |
 
 ### Observations
 
@@ -183,7 +207,10 @@ If the observation is still at `baseVersion`, the edit is saved normally. If it 
 | Method | Path | What it does |
 | --- | --- | --- |
 | `GET` | `/reviews` | Open flags, newest first. Each has `reason` (`sync_conflict` or `possible_duplicate`), the `observation` it is about, `historyId` (the version that was not kept) or `duplicateOfId` (the observation it looks like) |
-| `POST` | `/reviews/:id/resolve` | Marks a flag as looked at. Any fix is made by editing or deleting the observation as usual |
+| `GET` | `/reviews/:id` | One flag with both sides in full: `observation` (as it is now, the kept version for a conflict), plus `otherVersion` (the history entry that was not kept) or `duplicateOf` (the other observation). Deleted observations are still returned, with `deletedAt` set |
+| `POST` | `/reviews/:id/resolve` | Marks a flag as looked at and records `resolvedBy` and `resolvedAt`. Resolving again keeps the first resolution. Any fix is made by editing or deleting the observation as usual |
+
+Supervisors and administrators work through these on the **Review flagged observations** page (`/reviews`, in the profile menu, W18DAPPLE-53). It lists the open flags, and each one opens a side by side comparison with the differences highlighted and links to open the observations.
 
 ### Users
 
@@ -210,6 +237,16 @@ Deactivating someone or resetting their password logs them out on every device. 
 | `cannot_change_own_account` | 400 | An administrator tried to deactivate or demote themselves |
 | `not_found` | 404 | The user does not exist |
 | `username_taken` | 409 | The username or email is already in use |
+
+### Map (W18DAPPLE-51)
+
+| Method | Path | What it does |
+| --- | --- | --- |
+| `GET` | `/map` | Active monitoring sites with coordinates, and observations with coordinates. `?days=7`, `30` (default), `90`, `365` or `all` sets the period, the same way as the dashboard. `?categoryId=` limits it to one activity |
+
+The response is `{ days, scope, sites, observations, withoutCoordinates }`. Each observation has `id`, `status`, `observedAt`, `categoryName`, `place` (site name, or the typed location), `recordedBy`, `latitude` and `longitude`. Observations without coordinates are left off, and `withoutCoordinates` says how many there were. Rangers get their own observations (`scope: "own"`), supervisors and administrators get everyone's (`scope: "all"`).
+
+The **Maps & Locations** page (`/maps`) and the map panel on the Reports dashboard use it. The map is drawn with [Leaflet](https://leafletjs.com) on OpenStreetMap tiles, which works with touch on the iPad (drag to pan, pinch to zoom, tap a marker for a summary). The tiles need an internet connection, so offline the page says the map background can't load, and the markers and lists still show the observations saved on the device.
 
 ## Testing
 
@@ -241,7 +278,7 @@ The schema is defined in `server/db/schema.ts`. Column names are camelCase in Ty
 | --- | --- |
 | `users` | Staff accounts with a role (ranger, supervisor or administrator), password hash, lockout fields and an active flag |
 | `sites` | Named monitoring sites, e.g. the bird survey locations |
-| `species` | Species list (bird, turtle or other) with common, scientific and Gamilaraay/Yuwaalaraay names |
+| `species` | Species list (bird, turtle or other) with common, scientific and Gamilaraay/Yuwaalaraay names, who added each one and whether it needs an administrator to review it |
 | `categories` | Activity types such as Bird Survey, including ones created by Rangers |
 | `category_versions` | The field definitions for each category, as JSON. A new version is added on every change |
 | `observations` | Field observations: date and time, location, notes, and category specific values in `data` |
@@ -378,7 +415,7 @@ There is no public sign up. Every account has one of three roles:
 | --- | --- |
 | `ranger` | Record observations, and view, edit and delete their own |
 | `supervisor` | Everything a Ranger can, for everyone's observations |
-| `administrator` | Everything a supervisor can, and manage staff accounts |
+| `administrator` | Everything a supervisor can, and manage staff accounts, species and monitoring sites |
 
 **Creating users.** Administrators add staff on the Manage users page (`/users`, in the profile menu). From there they can also change roles, reset passwords and deactivate accounts. A new account or reset password can be temporary, so the user chooses their own at next login, or one they keep.
 

@@ -34,7 +34,7 @@ beforeEach(() => {
       c.set('auth', loggedIn((c.req.header('X-Test-Role') ?? 'supervisor') as UserRole))
       await next()
     })
-    .route('/reviews', reviewRoutes(new ReviewService(new MemoryReviewRepository(repo))))
+    .route('/reviews', reviewRoutes(new ReviewService(new MemoryReviewRepository(repo), repo)))
     .onError(handleError)
 })
 
@@ -122,6 +122,76 @@ describe('GET /api/reviews', () => {
   })
 })
 
+describe('GET /api/reviews/:id', () => {
+  test('shows both observations for a possible duplicate', async () => {
+    const { first, second } = await flagDuplicate()
+    const [flag] = repo.reviewFlags
+
+    const res = await send('GET', `/${flag.id}`)
+
+    expect(res.status).toBe(200)
+    expect(await res.json()).toMatchObject({
+      id: flag.id,
+      reason: 'possible_duplicate',
+      observation: { id: second.id, staffIds: [ranger.id] },
+      duplicateOf: { id: first.id, staffIds: [ranger.id] },
+      otherVersion: null,
+    })
+  })
+
+  test('shows the kept version and the version that was not kept for a sync conflict', async () => {
+    const input = complete()
+    await observations.create(ranger, input)
+    await observations.update(ranger, input.id, { notes: 'Online', updatedAt: new Date('2026-10-09T18:00:00+11:00') })
+    await observations.update(ranger, input.id, {
+      notes: 'Offline',
+      updatedAt: new Date('2026-10-09T12:00:00+11:00'),
+      baseVersion: 1,
+    })
+    const [flag] = repo.reviewFlags
+
+    const res = await send('GET', `/${flag.id}`)
+
+    expect(res.status).toBe(200)
+    expect(await res.json()).toMatchObject({
+      reason: 'sync_conflict',
+      observation: { id: input.id, notes: 'Online', version: 2 },
+      otherVersion: { id: flag.historyId, action: 'conflict_copy', version: 1, snapshot: { notes: 'Offline' } },
+      duplicateOf: null,
+    })
+  })
+
+  test('still shows a flag whose observation was deleted', async () => {
+    const { second } = await flagDuplicate()
+    await observations.delete(ranger, second.id)
+
+    const res = await send('GET', `/${repo.reviewFlags[0].id}`)
+
+    expect(res.status).toBe(200)
+    expect(((await res.json()) as { observation: { deletedAt: string | null } }).observation.deletedAt).not.toBeNull()
+  })
+
+  test('returns 404 for an unknown flag', async () => {
+    const res = await send('GET', `/${randomUUID()}`)
+
+    expect(res.status).toBe(404)
+  })
+
+  test('returns 404 for an ID that is not a UUID', async () => {
+    const res = await send('GET', '/not-a-uuid')
+
+    expect(res.status).toBe(404)
+  })
+
+  test('returns 403 for a ranger', async () => {
+    await flagDuplicate()
+
+    const res = await send('GET', `/${repo.reviewFlags[0].id}`, 'ranger')
+
+    expect(res.status).toBe(403)
+  })
+})
+
 describe('POST /api/reviews/:id/resolve', () => {
   test('resolves the flag and removes it from the list', async () => {
     await flagDuplicate()
@@ -130,7 +200,9 @@ describe('POST /api/reviews/:id/resolve', () => {
     const res = await send('POST', `/${flag.id}/resolve`)
 
     expect(res.status).toBe(200)
-    expect(await res.json()).toMatchObject({ id: flag.id, resolvedBy: supervisorId })
+    const body = (await res.json()) as { id: string; resolvedBy: string; resolvedAt: string }
+    expect(body).toMatchObject({ id: flag.id, resolvedBy: supervisorId })
+    expect(Date.now() - new Date(body.resolvedAt).getTime()).toBeLessThan(5_000)
     expect(await (await send('GET', '')).json()).toEqual([])
   })
 
@@ -141,6 +213,17 @@ describe('POST /api/reviews/:id/resolve', () => {
 
     expect(repo.observations.get(first.id)?.deletedAt).toBeNull()
     expect(repo.observations.get(second.id)?.deletedAt).toBeNull()
+  })
+
+  test('keeps the first resolution when resolved twice', async () => {
+    await flagDuplicate()
+    const [flag] = repo.reviewFlags
+    const first = (await (await send('POST', `/${flag.id}/resolve`)).json()) as { resolvedAt: string }
+
+    const res = await send('POST', `/${flag.id}/resolve`, 'administrator')
+
+    expect(res.status).toBe(200)
+    expect(await res.json()).toMatchObject({ resolvedAt: first.resolvedAt, resolvedBy: supervisorId })
   })
 
   test('returns 404 for an unknown flag', async () => {

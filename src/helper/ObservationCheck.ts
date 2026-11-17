@@ -32,48 +32,101 @@ export function emptyObservation(
 
 // Observations must have the following fields.
 export function validateObservation(form: ObservationForm): string | null {
+  const errors: string[] = []
   if (!form.categoryId || !form.categoryVersionId) {
-    return 'Select an activity category.'
+    errors.push('Select an activity category.')
   }
 
-  if (!form.observedAt || Number.isNaN(new Date(form.observedAt).getTime())
-  ) {
-    return 'Enter a valid date and time.'
+  if (!form.observedAt || Number.isNaN(new Date(form.observedAt).getTime())) {
+    errors.push('Enter a valid date and time.')
   }
 
   if (form.staffIds.length === 0) {
-    return 'Select at least one staff member.'
+    errors.push('Select at least one staff member.')
   }
 
   if (!form.siteId && !form.locationName.trim()) {
-    return 'Choose a monitoring site or enter a location name.'
+    errors.push('Choose a monitoring site or enter a location name.')
   }
 
-  return null
+  if (form.latitude !== undefined && (!Number.isFinite(form.latitude) || form.latitude < -90 || form.latitude > 90)) {
+    errors.push('Latitude must be within the range of -90 and 90.')
+  }
+
+  if (form.longitude !== undefined && (!Number.isFinite(form.longitude) || form.longitude < -180 || form.longitude > 180)) {
+    errors.push('Longitude must be within the range of -180 and 180.')
+  }
+
+  return errors.length ? errors.join('\n') : null
 }
 
 export function validateActivityFields(fields: FieldDefinition[], data: Record<string, unknown>): string | null {
+  // Store errors in an array to display all errors at once
+  const errors: string[] = []
+
+  // Iterate through all fields and check if they are valid
   for (const field of fields) {
     const value = data[field.key]
     const required = field.required || (field.requiredWhen && data[field.requiredWhen.field] === field.requiredWhen.equals)
     const empty = value === undefined || value === null || (typeof value === 'string' && !value.trim()) || (Array.isArray(value) && !value.length)
-    if (required && empty) return `Enter ${field.label}.`
-    if (empty) continue
-    if (field.type === 'number' && (typeof value !== 'number' || !Number.isFinite(value) || (field.min !== undefined && value < field.min) || (field.max !== undefined && value > field.max))) return `Enter a valid number for ${field.label}.`
-    if (field.type === 'select' && !field.options?.some((option) => option.value === value)) return `Choose an option for ${field.label}.`
+    
+    // Check if the field is mandatory and add an error if it is empty
+    if (required && empty) {
+      errors.push(`Enter ${field.label}.`)
+      continue
+    } else if (!required && empty) {
+      continue
+    }
+    
+    // Check if the number follows the correct validation rules
+    if (field.type === 'number') {
+      // Checks if the value is a number and not infinite
+      if (typeof value !== 'number' || !Number.isFinite(value)) {
+        errors.push(`Enter a valid number for ${field.label}.`)
+        continue
+      }
+
+      // Check if the value is within the min/max range and provide a error otherwise.
+      const observedCount = field.key === 'count' && fields.some((sibling) => sibling.type === 'species')
+      const min = observedCount ? Math.max(field.min ?? 1, 1) : field.min
+      if (min !== undefined && value < min) {
+        errors.push(`${field.label} must be at least ${min}.`)
+      } else if (field.max !== undefined && value > field.max) {
+        errors.push(`${field.label} must be no more than ${field.max}.`)
+      }
+    }
+
+    // Check if the select field has been selected.
+    if (field.type === 'select' && !field.options?.some((option) => option.value === value)) {
+      errors.push(`Choose an option for ${field.label}.`)
+    }
+
     if (field.type === 'group' && field.fields) {
-      for (const item of Array.isArray(value) ? value : [value]) {
-        if (item && typeof item === 'object') {
-          const error = validateActivityFields(field.fields, item as Record<string, unknown>)
-          if (error) return error
+
+      const items = Array.isArray(value) ? value : [value]
+      for (const [index, item] of items.entries()) {
+        if (item && typeof item === 'object' && !Array.isArray(item)) {
+          // Check errors for nested fields such as species and provide error messages for each
+          const nestedErrors = validateActivityFields(field.fields, item as Record<string, unknown>)
+
+          if (nestedErrors) {
+            errors.push(...nestedErrors.split('\n').map((error) =>
+              `${field.label} entry ${index + 1}: ${error}`,
+            ))
+          }
+        } else {
+          errors.push(`${field.label} entry ${index + 1} is not valid.`)
         }
       }
     }
   }
-  return null
+
+  return errors.length ? errors.join('\n') : null
 }
 
 export function validateOnlineSpeciesEntries(fields: FieldDefinition[] = [], data: Record<string, unknown>, species: SpeciesOption[]): string | null {
+  const errors: string[] = []
+
   for (const field of fields) {
     const value = data[field.key]
 
@@ -92,24 +145,28 @@ export function validateOnlineSpeciesEntries(fields: FieldDefinition[] = [], dat
       )
 
       if (!isValid) {
-        return `${field.label} must be an existing species. Add the species if it doesn't exist.`
+        errors.push(`${field.label} must be an existing species. Add the species if it doesn't exist.`)
       }
     }
     
     if (field.type === 'group' && field.fields) {
       const groupItems = Array.isArray(value) ? value as Record<string, unknown>[] : [value as Record<string, unknown>]
-      for (const item of groupItems) {
+      for (const [index, item] of groupItems.entries()) {
         if (!item || typeof item !== 'object') {
           continue
         }
         const nestedError = validateOnlineSpeciesEntries(field.fields, item as Record<string, unknown> ?? {}, species)
         if (nestedError) {
-          return nestedError
+          errors.push(...nestedError.split('\n').map((error) =>
+            `${field.label} entry ${index + 1}: ${error}`,
+          ))
         } 
       }
     }
   }
-  return null
+
+  // Return all errors or null if there are none
+  return errors.length ? errors.join('\n') : null
 }
 
 // Converts an existing API observation into form input values
