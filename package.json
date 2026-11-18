@@ -15,6 +15,7 @@
     "db:migrate": "drizzle-kit migrate",
     "db:seed": "tsx --env-file-if-exists=.env server/db/seed.ts",
     "preview": "vite preview",
+    "start": "tsx server/serve.ts",
     "dev:api:fake": "tsx watch server/dev-fake.ts",
     "user:create": "tsx --env-file-if-exists=.env server/scripts/create-user.ts"
   },

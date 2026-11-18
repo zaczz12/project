@@ -59,6 +59,13 @@ Call your IT helper. Do not delete the app from the iPad. Records that say **Pen
 
 **Run it locally** (Node 24): `npm install`, `cp .env.example .env`, `npm run dev:api`, `npm run dev`. To run the tests: `npm test`.
 
+**Run it with Docker:** this needs Docker and nothing else. Run `docker compose up --build`, then open http://localhost:3000. It starts the app with its own empty database, makes the tables, and adds sample records and three demo accounts. The logins are in the [README, Running with Docker](../../README.md#running-with-docker). It never touches the real database, so it is a safe place to try a change. To wipe it and start again: `docker compose down -v`.
+
+Two things to know about the Docker setup:
+
+- The demo accounts have passwords that are written in the code. Only use `docker compose` for testing. Never put it on the internet as it is.
+- Photos do not upload, because the photo files are kept in Supabase Storage and Docker is not connected to it.
+
 **Check it is up:** `/api/health` should return `{"status":"ok"}`, and `/api/health/db` should return `{"database":"ok"}`.
 
 **First administrator:** run `npm run user:create`. Do not add users in the Supabase table editor.

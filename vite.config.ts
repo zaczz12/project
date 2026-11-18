@@ -39,7 +39,7 @@ export default defineConfig({
     coverage: {
       provider: 'v8',
       include: ['src/**/*.{ts,tsx}', 'server/**/*.ts'],
-      exclude: ['**/*.test.*', 'server/db/migrations/**', 'server/scripts/**', 'server/db/seed.ts', 'server/dev*.ts'],
+      exclude: ['**/*.test.*', 'server/db/migrations/**', 'server/scripts/**', 'server/db/seed.ts', 'server/dev*.ts', 'server/serve.ts'],
       // Floors set just under the current numbers so coverage cannot quietly drop
       thresholds: { statements: 70, branches: 60, functions: 64, lines: 74 },
     },

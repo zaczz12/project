@@ -49,5 +49,6 @@
 - The nightly backup copies the photo files as well as the database, in a second job (`backup-photos`). It needs `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` as masked, protected CI variables. Restoring photos has not been tested yet.
 - Photos saved before this change are still inside `observations.data` as data URLs. They still show, and are kept when the record is edited.
 - There is no password reset by email and no account lockout (removed at the client's request).
+- The Docker setup is for testing and for running the app somewhere other than Vercel. It has not been used to host the live app. Photos do not upload in it.
 - The app deploys to Vercel from GitLab CI when a change is merged into `main` and the checks pass. This needs `VERCEL_TOKEN`, `VERCEL_ORG_ID` and `VERCEL_PROJECT_ID` set once in GitLab. The steps are in the [project README](../../README.md). Vercel's own Git deployments are switched off, so nothing goes live unless the checks pass.
 - The backup and restore steps have been tested on a local database (17 Nov 2026). A real nightly backup has not yet been restored into a second Supabase project. Do that once the schedule is on. Encrypt backups before real data goes in.
