@@ -453,7 +453,7 @@ const [deviceOnly, setDeviceOnly] = useState(false)
             <input type='search' className={filterStyle} placeholder='Search for keywords' value={search} onChange={(e) => setSearch(e.target.value)}/>
           </div>
           
-          <div className="grid gap-3 sm:grid-cols-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <div>
               <label className="block mb-1 text-sm font-semibold text-[#345438]">Activity Category</label>
               <select className={filterStyle} value={categorySelected} onChange={(e) => setCategorySelected(e.target.value)}>
@@ -501,14 +501,14 @@ const [deviceOnly, setDeviceOnly] = useState(false)
               </select>
             </div>
 
-            <div>
+            <div className="min-w-0">
               <label className="block mb-1 text-sm font-semibold text-[#345438]">From date</label>
-              <input className={filterStyle} type="date" value={startDate} max={endDate || undefined} onChange={(e) => setStartDate(e.target.value)}/>
+              <input className={`${filterStyle} box-border min-w-0 max-w-full`} type="date" value={startDate} max={endDate || undefined} onChange={(e) => setStartDate(e.target.value)}/>
             </div>
 
-            <div>
+            <div className="min-w-0">
               <label className="block mb-1 text-sm font-semibold text-[#345438]">To date</label>
-              <input className={filterStyle} type="date" value={endDate} min={startDate || undefined} onChange={(e) => setEndDate(e.target.value)}/>
+              <input className={`${filterStyle} box-border min-w-0 max-w-full`} type="date" value={endDate} min={startDate || undefined} onChange={(e) => setEndDate(e.target.value)}/>
             </div>
           </div>
           <div>
