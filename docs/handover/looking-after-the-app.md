@@ -53,7 +53,7 @@ Call your IT helper. Do not delete the app from the iPad. Records that say **Pen
 
 | Service | Used for |
 | --- | --- |
-| UNSW GitLab | Code, tests, nightly backup, and putting the app live on Vercel after the tests pass |
+| UNSW GitLab | Code, tests and the nightly backup. It does not put the app live. That is done by hand on Vercel |
 | Vercel | Hosting the app and API. Needs the `DATABASE_URL` variable (transaction pooler, port 6543) |
 | Supabase `ranger-field-data` | Database |
 
