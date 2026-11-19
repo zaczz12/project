@@ -156,7 +156,7 @@ export default function ObservationForm({ categories, staff, sites, form, onChan
                 <input
                   id="observation-date"
                   type="datetime-local"
-                  className={`${inputStyle} max-w-full`}
+                  className={`${inputStyle} box-border max-w-full`}
                   value={form.observedAt}
                   onChange={(event) =>
                     updateField('observedAt', event.target.value)
