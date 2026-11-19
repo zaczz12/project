@@ -104,7 +104,7 @@ const primaryButton = `${buttonStyle} bg-[#304e34] text-white hover:bg-[#243e28]
 const secondaryButton = `${buttonStyle} border border-[#91a390] bg-[#e0e5dc] text-[#36553a] hover:bg-[#d1dbcc]`
 const dangerButton = `${buttonStyle} border border-[#d8a99b] bg-white text-[#a3261c] hover:bg-[#fff2eb]`
 const badgeStyle = 'inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold'
-const filterStyle = 'rounded-lg px-3 py-2 text-sm text-[#2d3b2f] border border-[#8aa381] w-full min-h-8 bg-white'
+const filterStyle = 'rounded-lg px-3 py-2 text-sm text-[#2d3b2f] border border-[#8aa381] w-full min-w-0 max-w-full min-h-8 bg-white'
 
 export default function RecordList() {
   const { user, loading: authLoading } = useAuth()

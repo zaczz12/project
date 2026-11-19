@@ -150,13 +150,13 @@ export default function ObservationForm({ categories, staff, sites, form, onChan
           {/* Date and location */}
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
 
-            <div>
+            <div className="min-w-0">
               <label className={labelStyle}>Date &amp; time</label>
-              <div className="relative">
+              <div className="relative min-w-0">
                 <input
                   id="observation-date"
                   type="datetime-local"
-                  className={inputStyle}
+                  className={`${inputStyle} max-w-full`}
                   value={form.observedAt}
                   onChange={(event) =>
                     updateField('observedAt', event.target.value)
