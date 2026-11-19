@@ -41,7 +41,7 @@
 - Move the code from UNSW GitLab to a repository the client owns. The UNSW repository will not stay available after the course.
 - Transfer the Supabase and Vercel projects to the client. After the transfer, change the database password and update `DATABASE_URL`.
 - Remove student members once the client has access.
-- After the Vercel project moves, update the three `VERCEL_` variables in GitLab, or deployment will fail.
+- After the Vercel project moves, whoever deploys needs access to the new Vercel project, and should run `vercel link` again.
 - Photos need three settings in Vercel and `.env`: `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` and optionally `SUPABASE_PHOTO_BUCKET`. Add them, then apply the migration that creates the bucket (`npm run db:migrate`). Keep the service key private. It lets the server read every photo.
 
 **Known limits**
@@ -50,5 +50,5 @@
 - Photos saved before this change are still inside `observations.data` as data URLs. They still show, and are kept when the record is edited.
 - There is no password reset by email and no account lockout (removed at the client's request).
 - The Docker setup is for testing and for running the app somewhere other than Vercel. It has not been used to host the live app. Photos do not upload in it.
-- The app deploys to Vercel from GitLab CI when a change is merged into `main` and the checks pass. This needs `VERCEL_TOKEN`, `VERCEL_ORG_ID` and `VERCEL_PROJECT_ID` set once in GitLab. The steps are in the [project README](../../README.md). Vercel's own Git deployments are switched off, so nothing goes live unless the checks pass.
+- Nothing goes live by itself. GitLab CI only runs the checks and the nightly backups. Someone with access to the `ranger-field-data` Vercel project deploys by hand with the Vercel CLI, and Vercel's own Git deployments are switched off. The steps are in the [project README](../../README.md#releasing).
 - The backup and restore steps have been tested on a local database (17 Nov 2026). A real nightly backup has not yet been restored into a second Supabase project. Do that once the schedule is on. Encrypt backups before real data goes in.

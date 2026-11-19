@@ -62,7 +62,7 @@ You can also press **Sync now**.
 | Main store | Supabase Postgres 17, Sydney | `server/db/schema.ts` |
 | Nightly copy | GitLab CI `pg_dump` | `.gitlab-ci.yml` |
 | Running it without Vercel | Docker: the app and a Postgres database in containers | `Dockerfile`, `docker-compose.yml`, `server/serve.ts` |
-| Going live | GitLab CI runs the checks, then deploys to Vercel from `main` | `.gitlab-ci.yml`, `vercel.json` |
+| Going live | GitLab CI runs the checks and the nightly backups only. Someone with access to the Vercel project deploys by hand with the Vercel CLI | `.gitlab-ci.yml`, `vercel.json` |
 
 - Categories upload before observations. Each edit carries `baseVersion`; on conflict the later `updatedAt` wins and the other edit goes to `observation_history` with a review flag.
 - Passwords are bcrypt hashes. Sessions are `HttpOnly` cookies lasting 30 days. Role checks are done on the server.

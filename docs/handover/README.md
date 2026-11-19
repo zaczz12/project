@@ -41,7 +41,7 @@ Made for the Ngarrangarra-li Walaaybaa Rangers, Dharriwaa Elders Group, Walgett.
 - Photos on records
 - A warning before logging out or switching user, with a **Sync first** button
 - Exporting records to a CSV file (Supervisors and Administrators)
-- The app goes live by itself when a change is merged and the tests pass
+- Tests run on every change, and a copy of the records is saved every night (a person with Vercel access puts new versions live by hand)
 
 ---
 

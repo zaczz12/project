@@ -25,7 +25,7 @@ For your IT helper, or any developer looking after the app after handover. This 
 
 | Job | Where |
 | --- | --- |
-| How a change goes live (GitLab CI, then Vercel) | [Project README, Deployment](../../README.md#deployment) |
+| How a change goes live (checks in GitLab CI, then a manual Vercel CLI deploy) | [Project README, Deployment](../../README.md#deployment) |
 | The one-time GitLab and Vercel setup | [Project README, Deployment](../../README.md#deployment) |
 | After the Vercel project moves | "Transfers" in [Things still to do](things-still-to-do.md#for-your-it-helper) |
 
