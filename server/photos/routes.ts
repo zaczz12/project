@@ -84,7 +84,7 @@ export function photoRoutes(observations: ObservationService) {
     if (!z.uuid().safeParse(id).success) throw notFound('Photo not found.')
     const deletedAt = new Date()
     // A tombstone also handles a deletion arriving before an in-flight upload.
-    // Retain private image objects for the existing soft-delete policy.
+    // Keep private images for the soft-delete process.
     await getDb().insert(photos).values({ id, observationId, storagePath: `${observationId}/${id}.jpg`, contentType: 'image/jpeg', sizeBytes: 0, createdBy: c.get('auth').user.id, createdAt: deletedAt, deletedAt }).onConflictDoNothing()
     await getDb().update(photos).set({ deletedAt }).where(and(eq(photos.id, id), eq(photos.observationId, observationId), isNull(photos.deletedAt)))
     return c.body(null, 204)

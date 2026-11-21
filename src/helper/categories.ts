@@ -10,7 +10,7 @@ export async function deviceCategories(): Promise<DeviceCategory[]> {
 
 export async function saveCategory(category: DeviceCategory): Promise<DeviceCategory> {
   const pending = { ...category, pending: true }
-  // Persist before attempting the network so a lost connection cannot lose the schema.
+  // Persist connecting to the network so a lost connection cannot lose the schema.
   if (deviceStorageAvailable) await offlineDb.categories.put(pending)
   if (!navigator.onLine) {
     if (!deviceStorageAvailable) throw new Error('Device storage is unavailable. Connect to the internet to save.')
