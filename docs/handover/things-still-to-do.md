@@ -26,12 +26,12 @@
 
 | Part of the app | Person | Phone or email |
 | --- | --- | --- |
-| Main store and sending records | Aarush | |
-| Logging in and accounts | Vatsal | |
-| Records, changes and checking | Tharshan | |
-| Forms | Armaan | |
-| Login screen and making records | Zach | |
-| Photos | Carlson | |
+| Main store and sending records | Aarush | z5480643@ad.unsw.edu.au |
+| Logging in and accounts | Vatsal | z5481580@ad.unsw.edu.au |
+| Records, changes and checking | Tharshan | z5479691@ad.unsw.edu.au |
+| Forms | Armaan | z5481460@ad.unsw.edu.au |
+| Login screen and making records | Zach | z5594461@ad.unsw.edu.au |
+| Photos | Carlson | z5582492@ad.unsw.edu.au |
 
 ---
 
