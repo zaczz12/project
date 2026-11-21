@@ -9,6 +9,7 @@ type CoordinateInputType = {
   onChange: (value: number | undefined) => void
 }
 
+// Function that acts as an input coordinates either for manual or automatic input
 export default function CoordinateInput({
   label,
   id,
