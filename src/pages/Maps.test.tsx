@@ -71,7 +71,7 @@ test('says the map cannot load offline and still shows the rest of the page', as
   vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
   openPage('/maps', { offline: true })
 
-  expect(await screen.findByText(/can’t load without an internet connection/)).toBeDefined()
+  expect(await screen.findByText(/can't load without an internet connection/)).toBeDefined()
   expect(await screen.findByText(/only observations saved on this device are shown/)).toBeDefined()
   vi.restoreAllMocks()
 })

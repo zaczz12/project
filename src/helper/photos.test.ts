@@ -35,7 +35,7 @@ test('reduces resolution again if the first compression exceeds the byte limit',
   expect(result.size).toBeLessThanOrEqual(MAX_PHOTO_BYTES)
   expect(encoder).toHaveBeenCalledTimes(2)
 })
-test('uploads only this user’s pending photos, one request each', async () => {
+test('uploads only this user\'s pending photos, one request each', async () => {
   const blob = new Blob(['image'], { type: 'image/jpeg' })
   device.toArray.mockResolvedValue([{ id: 'a', ownerId: 'ranger', pending: true, blob }, { id: 'b', ownerId: 'other', pending: true, blob }])
   await uploadPhotos('observation', 'ranger')
