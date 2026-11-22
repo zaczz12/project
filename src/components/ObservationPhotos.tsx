@@ -30,27 +30,50 @@ export default function ObservationPhotos({ fieldKey = null, readOnly = false }:
   const [notice, setNotice] = useState('')
   useEffect(() => {
     let active = true
+
     const revision = attachmentRevision.current
     const showLoaded = (loaded: { id: string; blob?: Blob; pending?: boolean }[]) => {
       loaded = loaded.filter((photo) => !removedIds.current.has(photo.id))
-      if (active) setPhotos((current) => revision === attachmentRevision.current ? loaded : [...loaded, ...current.filter((photo) => !loaded.some((item) => item.id === photo.id))])
+      // Update photos if the revision hasn't changed
+      if (active) {
+        setPhotos((current) => revision === attachmentRevision.current ? loaded : 
+        [...loaded, ...current.filter((photo) => !loaded.some((item) => item.id === photo.id))])
+      }
     }
+
     if (!observationId || !userId) return
+
     async function load() {
       const stored = await offlineDb.photos.where('observationId').equals(observationId).toArray().catch(() => [])
-      for (const photo of stored) if (photo.deleted && photo.ownerId === userId) removedIds.current.add(photo.id)
-      const local = stored.filter((photo) => !photo.deleted && photo.ownerId === userId && (readOnly || photo.fieldKey === fieldKey))
+
+      // Remove photos that were deleted on the device
+      for (const photo of stored) {
+        if (photo.deleted && photo.ownerId === userId) {
+          removedIds.current.add(photo.id)
+        }
+      }
+
+      // Show stored photos that are active
+      const local = stored.filter((photo) => !photo.deleted && photo.ownerId === userId &&
+       (readOnly || photo.fieldKey === fieldKey))
       showLoaded(local)
+
       if (!navigator.onLine || !persisted) return
+      
       const remote = await apiRequest<{ id: string; fieldKey: string | null }[]>(`/observations/${observationId}/photos`)
-      showLoaded([...local, ...remote.filter((photo) => (readOnly || photo.fieldKey === fieldKey) && !local.some((item) => item.id === photo.id))])
+      showLoaded([...local, ...remote.filter((photo) => (readOnly || 
+        photo.fieldKey === fieldKey) && !local.some((item) => item.id === photo.id))])
     }
-    void load().catch((err) => { if (active && err?.status !== 404) setError(errorMessage(err)) })
+
+    void load().catch((err) => { if (active && err?.status !== 404) setError(errorMessage(err)) }) 
     return () => { active = false }
   }, [observationId, persisted, userId, fieldKey, readOnly])
+
   if (!observationId || !user) return null
+
   async function attach(files: FileList | null) {
     if (!files || !user) return
+    // Increase revision count by 1 to prevent useEffect from overwriting photos
     attachmentRevision.current++
     setBusy(true)
     setError('')
@@ -59,8 +82,13 @@ export default function ObservationPhotos({ fieldKey = null, readOnly = false }:
         const photo = await attachPhoto(file, observationId, user.id, fieldKey)
         setPhotos((current) => [...current, photo])
       }
-    } catch (err) { setError(errorMessage(err)) } finally { setBusy(false) }
+    } catch (err) { 
+      setError(errorMessage(err)) 
+    } finally { 
+      setBusy(false) 
+    }
   }
+
   async function handleRemove(photoId: string) {
     if (!user || busy) return
     setBusy(true)
@@ -68,13 +96,19 @@ export default function ObservationPhotos({ fieldKey = null, readOnly = false }:
     setNotice('')
     attachmentRevision.current++
     try {
+      // Remove photo from the observation and mark as deleted
       const queued = await removePhoto(observationId, photoId, user.id, persisted)
       removedIds.current.add(photoId)
       setPhotos((current) => current.filter((photo) => photo.id !== photoId))
       setConfirmRemove(null)
       setNotice(queued ? 'Photo removed on this device. The removal will sync when you save or reconnect.' : 'Photo removed.')
-    } catch (err) { setError(errorMessage(err)) } finally { setBusy(false) }
+    } catch (err) { 
+      setError(errorMessage(err)) 
+    } finally { 
+      setBusy(false) 
+    }
   }
+  
   return (
     <section className="my-4 overflow-hidden rounded-xl border border-[#dfe4dc] bg-white shadow-sm" aria-label="Photographs" aria-busy={busy}>
       <div className="flex items-start gap-3 border-b border-[#dfe4dc] bg-[#e5ebe1] px-4 py-3">

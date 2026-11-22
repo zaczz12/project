@@ -20,8 +20,7 @@ function containsImageData(value: unknown): boolean {
   return false
 }
 
-// Existing embedded photos predate the separate photos table flow. Preserve only
-// unchanged images at the same field/row; new images must use the photo API.
+//  Only keep unchanged images at the same field/row. New images must use the photo API
 export function hasNewImageData(value: unknown, previous: unknown): boolean {
   if (typeof value === 'string') return /^data:image\//i.test(value) && value !== previous
   if (Array.isArray(value)) {

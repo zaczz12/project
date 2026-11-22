@@ -19,6 +19,7 @@ export type ActivityFieldKeys = {
 export const activityButtonStyle = "inline-flex cursor-pointer items-center rounded-md border border-[#9cae9b] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#36553a] transition hover:bg-[#f1f6ef] gap-1"
 export const subPanelStyle = "rounded-md border border-[#c7cbc5] bg-[#f7f8f6] p-3"
 
+// Reusable component that diplays boolean fields based on the given name
 function DisplayBooleanField(prop: ActivityFieldKeys): ReactNode {
   const { field, value, onValueChange } = prop
 
@@ -28,7 +29,7 @@ function DisplayBooleanField(prop: ActivityFieldKeys): ReactNode {
     </select>
   )
 }
-
+// Reusable component that diplays numeric fields with min and max restrictions
 function DisplayNumberField(prop: ActivityFieldKeys): ReactNode {
   const { field, value, onValueChange } = prop
 
@@ -44,6 +45,7 @@ function DisplayNumberField(prop: ActivityFieldKeys): ReactNode {
   )
 }
 
+// Reusable component that diplays date fields
 function DisplayDateField(prop: ActivityFieldKeys): ReactNode {
   const { value, onValueChange } = prop
 
@@ -57,6 +59,7 @@ function DisplayDateField(prop: ActivityFieldKeys): ReactNode {
   )
 }
 
+// Reusable component that diplays time fields
 function DisplayTimeField(prop: ActivityFieldKeys): ReactNode {
   const { value, onValueChange } = prop
 
@@ -70,6 +73,7 @@ function DisplayTimeField(prop: ActivityFieldKeys): ReactNode {
   )
 }
 
+// Reusable component that diplays selection fields with multiple options
 function DisplaySelectField(prop: ActivityFieldKeys): ReactNode {
   const { field, value, onValueChange } = prop
 
@@ -87,6 +91,7 @@ function DisplaySelectField(prop: ActivityFieldKeys): ReactNode {
   )
 }
 
+// Reusable component that diplays a type which can have multiple entries that can be added or deleted 
 function DisplayGroupField(prop: ActivityFieldKeys): ReactNode {
   const { field, value, onValueChange, species, onCreateSpecies } = prop
 
@@ -94,6 +99,7 @@ function DisplayGroupField(prop: ActivityFieldKeys): ReactNode {
       ? (value as Record<string, unknown>[])
       : [{}]
 
+  // GIve grouped items a hiddenID so they can be tracked and deleted correctly
   const createGroupItem = (item: Record<string, unknown> = {}): Record<string, unknown> => ({
     ...item,
     _id: item._id ?? crypto.randomUUID(),
@@ -107,7 +113,7 @@ function DisplayGroupField(prop: ActivityFieldKeys): ReactNode {
     <div className="space-y-2">
       {subFields.map((item, index) => {
         const itemKey = getGroupItemKey(item, index)
-
+        {/* Iteratively return grouped components */}
         return (
           <div key={itemKey} className={subPanelStyle} onFocusCapture={() => {
             if (!item._id) {
@@ -171,7 +177,7 @@ function DisplayGroupField(prop: ActivityFieldKeys): ReactNode {
   )
 }
 
-
+// Reusable component that is used when a field is not the regular type and shows a default text field
 function DisplayDefaultField(prop: ActivityFieldKeys): ReactNode {
   const { field, value, onValueChange } = prop
 
@@ -185,6 +191,7 @@ function DisplayDefaultField(prop: ActivityFieldKeys): ReactNode {
   )
 }
 
+// Reusable component that diplays specifcic species, either bird, turtle or other
 function DisplaySpeciesField(prop: ActivityFieldKeys): ReactNode {
   const { field, value, onValueChange, species, onCreateSpecies } = prop
   const selectedSpecies = species.find((animal) => animal.id === value) ?? null
@@ -279,7 +286,7 @@ function DisplaySpeciesField(prop: ActivityFieldKeys): ReactNode {
           ))}
         </div>
       )}
-
+      {/* Button to add new species if no match */}
       {search.trim() && !hasExactTextMatch && onCreateSpecies && (
         <button
           type="button"

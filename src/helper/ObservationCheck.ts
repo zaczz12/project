@@ -100,6 +100,7 @@ export function validateActivityFields(fields: FieldDefinition[], data: Record<s
       errors.push(`Choose an option for ${field.label}.`)
     }
 
+    // Run checks for nested types in a group field
     if (field.type === 'group' && field.fields) {
       const items = Array.isArray(value) ? value : [value]
       for (const [index, item] of items.entries()) {
@@ -150,6 +151,7 @@ export function validateOnlineSpeciesEntries(fields: FieldDefinition[] = [], dat
       }
     }
 
+    // Combine errors for group type data
     if (field.type === 'group' && field.fields) {
       const groupItems = Array.isArray(value) ? value as Record<string, unknown>[] : [value as Record<string, unknown>]
       for (const [index, item] of groupItems.entries()) {
