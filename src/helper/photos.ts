@@ -9,18 +9,28 @@ export async function compressPhoto(file: File): Promise<Blob> {
   try {
     const canvas = document.createElement('canvas')
     let scale = Math.min(1, MAX_PHOTO_DIMENSION / Math.max(image.width, image.height))
+
     for (let attempt = 0; attempt < 10; attempt++) {
       canvas.width = Math.max(1, Math.round(image.width * scale))
       canvas.height = Math.max(1, Math.round(image.height * scale))
       const context = canvas.getContext('2d')
-      if (!context) throw new Error('Photo compression is unavailable on this device.')
+
+      if (!context) {
+        throw new Error('Photo compression is unavailable on this device.')
+      }
+
       context.fillStyle = '#fff'
       context.fillRect(0, 0, canvas.width, canvas.height)
       context.drawImage(image, 0, 0, canvas.width, canvas.height)
       const blob = await new Promise<Blob>((resolve, reject) => canvas.toBlob((value) => value ? resolve(value) : reject(new Error('Photo compression failed.')), 'image/jpeg', 0.8))
-      if (blob.size <= MAX_PHOTO_BYTES) return blob
+      
+      if (blob.size <= MAX_PHOTO_BYTES) {
+        return blob
+      }
+      
       scale *= 0.75
     }
+
     throw new Error('This photo cannot be compressed enough. Choose another image.')
   } finally { image.close() }
 }
@@ -38,8 +48,11 @@ async function savePhoto(file: File, observationId: string, ownerId: string, fie
 
 export async function uploadPhotos(observationId: string, ownerId: string) {
   if (!deviceStorageAvailable) return
+
   const photos = await offlineDb.photos.where('observationId').equals(observationId).toArray()
   let rejected: unknown
+
+  // Upload pending photos one by one. Failing an upload will still allow others to be uploaded
   for (const photo of photos.filter((item) => item.pending && item.ownerId === ownerId)) {
     try {
       if (photo.deleted) {
@@ -76,18 +89,27 @@ export async function removePhoto(observationId: string, photoId: string, ownerI
     await apiRequest(`/observations/${observationId}/photos/${photoId}`, { method: 'DELETE' })
     return false
   }
+
   const local = await offlineDb.photos.get(photoId)
   await offlineDb.photos.put({ ...local, id: photoId, observationId, ownerId, fieldKey: local?.fieldKey ?? null, blob: new Blob(), pending: true, deleted: true })
-  if (!persisted || !navigator.onLine) return true
+  if (!persisted || !navigator.onLine) {
+    return true
+  }
+
   try {
     await apiRequest(`/observations/${observationId}/photos/${photoId}`, { method: 'DELETE' })
     await offlineDb.photos.delete(photoId)
     return false
   } catch (error) {
-    if (isNetworkError(error)) return true
+    if (isNetworkError(error)) {
+      return true
+    }
     // A permissions error must leave the photo visible.
-    if (local) await offlineDb.photos.put(local)
-    else await offlineDb.photos.delete(photoId)
+    if (local) {
+      await offlineDb.photos.put(local)
+    } else {
+      await offlineDb.photos.delete(photoId)
+    }
     throw error
   }
 }

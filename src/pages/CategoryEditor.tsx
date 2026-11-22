@@ -40,8 +40,15 @@ export default function CategoryEditor() {
       setCategories(items)
       if (id) {
         const selected = items.find((item) => item.id === id)
-        if (!selected) throw new Error('This category could not be found on this device.')
-        setOriginal(selected); setName(selected.name); setDescription(selected.description ?? ''); setFields(structuredClone(selected.fields))
+        if (!selected) {
+          throw new Error('This category could not be found on this device.')
+        }
+
+        // Set the form to the selected category version
+        setOriginal(selected)
+        setName(selected.name)
+        setDescription(selected.description ?? '')
+        setFields(structuredClone(selected.fields))
       }
     }).catch((err) => { if (active) setError(errorMessage(err)) }).finally(() => { if (active) setLoading(false) })
     return () => { active = false }
@@ -51,26 +58,50 @@ export default function CategoryEditor() {
     setFields((current) => current.map((field) => field.key === key ? { ...field, ...changes } : field))
   }
 
+  // Save the category and return to the observation page with a notification of changes
   async function save(archived = false) {
     if (lock.current) return
     setError('')
-    if (!name.trim()) { setError('Enter a category name.'); return }
+    if (!name.trim()) { 
+      setError('Enter a category name.') 
+      return 
+  }
     if (fields.some((field) => !field.label.trim() || (field.type === 'select' && !field.options?.length))) {
       setError('Give every field a label and add at least one option to each dropdown.'); return
     }
     lock.current = true; setSaving(true)
     try {
+      // Ensure names are unique
       const all = [...categories, ...await deviceCategories()]
-      if (all.some((item) => item.id !== original?.id && item.name.trim().toLowerCase() === name.trim().toLowerCase())) throw new Error('A category with this name already exists. Choose a unique name.')
+      if (all.some((item) => item.id !== original?.id && item.name.trim().toLowerCase() === name.trim().toLowerCase())) {
+        throw new Error('A category with this name already exists. Choose a unique name.')
+      }
+
+      // Save the category to the device and server
       const saved = await saveCategory({
         id: original?.id ?? crypto.randomUUID(), categoryVersionId: crypto.randomUUID(),
-        name: name.trim(), description: description.trim() || null, fields: fields.map((field) => ({ ...field, label: field.label.trim(), ...(field.type === 'select' && { options: field.options?.filter((option) => option.label.trim()).map((option) => ({ ...option, label: option.label.trim() })) }) })),
+        name: name.trim(), description: description.trim() || null, fields: fields.map((field) => 
+          ({ ...field, 
+            label: field.label.trim(), 
+            ...(field.type === 'select' && { options: field.options?.filter(
+              (option) => option.label.trim()).map((option) => (
+                { ...option, label: option.label.trim() })) 
+              })     
+          })
+      ),
         isBuiltIn: original?.isBuiltIn ?? false, version: (original?.version ?? 0) + 1,
         ...(original && { baseVersion: original.version }), isArchived: archived,
       })
-      navigate('/new-observation', { state: { notice: saved.pending ? 'Category saved on this device. Upload pending.' : archived ? 'Category archived. Existing records are kept.' : 'Category saved successfully.' } })
-    } catch (err) { setError(errorMessage(err)) }
-    finally { lock.current = false; setSaving(false) }
+      // Go back to the observation page
+      navigate('/new-observation', { 
+        state: { notice: saved.pending ? 'Category saved on this device. Upload pending.' : archived ? 'Category archived. Existing records are kept.' : 'Category saved successfully.' } 
+      })
+    } catch (err) { 
+      setError(errorMessage(err)) 
+    }
+    finally { 
+      lock.current = false; setSaving(false) 
+    }
   }
   if (!seesEveryone(user)) {
     return <section className="mx-auto max-w-4xl space-y-6 px-5 py-7 pb-12 sm:px-10">
