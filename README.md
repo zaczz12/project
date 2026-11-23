@@ -4,7 +4,93 @@ COMP3900 capstone project (3900-W18D-APPLE).
 
 An offline-first web app for the Ngarrangarra-li Walaaybaa Ranger team (Dharriwaa Elders Group, Walgett) to record field observations on iPads instead of on paper. Observations are saved on the device first and synced to a central database once the device has a connection again.
 
+## Installation
+
+There are two ways to run the app without setting up a development environment: the live website, or Docker on your own computer. To work on the code instead, see Getting started below.
+
+### Live website
+
+Nothing needs to be installed. The current version is at https://ranger-field-data.vercel.app. It runs on the team's shared database, which only has sample data in it.
+
+| Username | Password | Role |
+| --- | --- | --- |
+| `admin1` | `COMP3900` | Administrator |
+
+An administrator can open every page. To see the app as a ranger or a supervisor, open the profile menu at the top right, choose **Manage users** and add a staff member with that role. Untick "Ask them to choose their own password when they next log in", then log out and log in as the new account.
+
+### Running with Docker
+
+This runs the whole app in containers with its own database, so it needs Docker and nothing else: no Node, no `.env` and no Supabase access.
+
+You need:
+
+- Docker Desktop, or Docker Engine with the Compose plugin. Check with `docker compose version`.
+- An internet connection for the first build, which downloads the base images and the npm packages.
+- Port 3000 free.
+
+Start Docker Desktop, then run this in the project folder (the one with `docker-compose.yml`):
+
+```bash
+docker compose up --build
+```
+
+Wait for `App running at http://localhost:3000` in the output, then open http://localhost:3000. The first build takes a few minutes and later starts are much quicker. The first start creates the tables, three demo accounts and the sample data:
+
+| Username | Password | Role |
+| --- | --- | --- |
+| `admin1` | `turtle nest site` | Administrator |
+| `supervisor1` | `emu creek camp` | Supervisor |
+| `carlson` | `brolga river` | Ranger |
+
+The passwords include the spaces. They are not the same as the live website, and `COMP3900` only works there.
+
+Quick checks:
+
+- http://localhost:3000/api/health should return `{"status":"ok"}`
+- http://localhost:3000/api/health/db should return `{"database":"ok"}`
+
+Stopping and starting again:
+
+```bash
+docker compose down      # stops the containers, the database is kept
+docker compose up        # starts again with the same data
+docker compose down -v   # stops the containers and deletes the database
+```
+
+What it starts:
+
+- `db`: Postgres 17, with its data in the `db-data` volume so it is still there after a restart.
+- `app`: the API and the built frontend on one port, from `server/serve.ts`. On every start it applies any new migrations and loads the sample data, which is safe to repeat.
+
+Photos do not work in this setup. The image files are kept in Supabase Storage, which the containers are not connected to, so attaching a photo saves it on the device and the upload waits. Everything else works. Use the live website to try photo upload.
+
+`docker compose` never touches the shared Supabase database. The database addresses are written into `docker-compose.yml` and your `.env` is not copied into the image.
+
+If something goes wrong:
+
+- "Cannot connect to the Docker daemon": Docker Desktop is not running. Start it and run the command again.
+- "port is already allocated": something else is using port 3000. Stop it, or change `"3000:3000"` to `"3001:3000"` in `docker-compose.yml` and open http://localhost:3001 instead.
+- The browser shows an old page or a different app: it has kept files from another project on the same port. Open a private window, or clear the site data for `localhost:3000`.
+
+To run the image against Supabase instead (for example to host the app somewhere other than Vercel), build it and pass the real settings in. No migrations or sample data are applied this way:
+
+```bash
+docker build -t ranger-field-data .
+docker run --env-file .env -p 3000:3000 ranger-field-data
+```
+
+### Running the tests
+
+The automated tests run outside Docker. They need Node.js 24 (24.15 or newer) and no database:
+
+```bash
+npm install
+npm test
+```
+
 ## Getting started
+
+This is the setup for working on the code. To just run the app, see Installation above.
 
 ### What you need
 
@@ -71,38 +157,6 @@ Quick checks:
 
 - http://localhost:3000/api/health should return `{"status":"ok"}` (API is running)
 - http://localhost:3000/api/health/db should return `{"database":"ok"}` (API can reach the database, needs `.env`)
-
-### Running with Docker
-
-This runs the whole app in containers with its own database, so it needs Docker and nothing else: no Node, no `.env` and no Supabase access.
-
-```bash
-docker compose up --build
-```
-
-Then open http://localhost:3000. The first start creates the tables, three demo accounts and the sample data:
-
-| Username | Password | Role |
-| --- | --- | --- |
-| `admin1` | `turtle nest site` | Administrator |
-| `supervisor1` | `emu creek camp` | Supervisor |
-| `carlson` | `brolga river` | Ranger |
-
-What it starts:
-
-- `db`: Postgres 17, with its data in the `db-data` volume so it is still there after a restart. `docker compose down -v` deletes it and starts again from empty.
-- `app`: the API and the built frontend on one port, from `server/serve.ts`. On every start it applies any new migrations and loads the sample data, which is safe to repeat.
-
-Photos do not work in this setup. The image files are kept in Supabase Storage, which the containers are not connected to, so attaching a photo saves it on the device and the upload waits. Everything else works.
-
-`docker compose` never touches the shared Supabase database. The database addresses are written into `docker-compose.yml` and your `.env` is not copied into the image.
-
-To run the image against Supabase instead (for example to host the app somewhere other than Vercel), build it and pass the real settings in. No migrations or sample data are applied this way:
-
-```bash
-docker build -t ranger-field-data .
-docker run --env-file .env -p 3000:3000 ranger-field-data
-```
 
 ## Project structure
 
